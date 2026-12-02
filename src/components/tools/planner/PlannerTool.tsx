@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Badge from '../../ui/Badge';
 import '../../../styles/tools.css';
 import { RECIPES, buildPlanZip, buildStepIncar, type Recipe } from '../../../lib/planner/plan';
@@ -6,6 +6,7 @@ import { energyPerFormulaUnit, neutralFormationEnergy, surfaceEnergy } from '../
 import { readStructure } from '../../../lib/crystal/io';
 import type { Structure } from '../../../lib/crystal/types';
 import { takeHandoff } from '../../../lib/handoff';
+import { loadCurrent, saveCurrent } from '../../../lib/currentStructure';
 
 function downloadBytes(bytes: Uint8Array, filename: string) {
   const copy = new Uint8Array(bytes.byteLength);
@@ -22,16 +23,17 @@ function downloadBytes(bytes: Uint8Array, filename: string) {
 export default function PlannerTool() {
   const [goalId, setGoalId] = useState<string>(RECIPES[0]!.id);
   const [enmax, setEnmax] = useState<number>(400);
-  const [structure, setStructure] = useState<Structure | null>(() => {
-    if (typeof window === 'undefined') return null;
+  const [structure, setStructure] = useState<Structure | null>(null);
+  const [structLabel, setStructLabel] = useState<string>('None loaded (optional POSCAR/CIF)');
+  // Read browser storage after hydration, so the server HTML and the first client render agree (React #418):
+  // a hand-off first, else the site's current structure (D-127).
+  useEffect(() => {
     const h = takeHandoff(['structure']);
-    return h && h.kind === 'structure' ? h.structure : null;
-  });
-  const [structLabel, setStructLabel] = useState<string>(
-    structure
-      ? `${structure.comment} (${structure.species.length} sites)`
-      : 'None loaded (optional POSCAR/CIF)',
-  );
+    const s = h && h.kind === 'structure' ? h.structure : (loadCurrent()?.structure ?? null);
+    if (!s) return;
+    setStructure(s);
+    setStructLabel(`${s.comment} (${s.species.length} sites)`);
+  }, []);
 
   // Small calculator state
   const [eSlab, setESlab] = useState(-90);
@@ -81,6 +83,7 @@ export default function PlannerTool() {
       const text = await file.text();
       const res = readStructure(file.name, text);
       setStructure(res.structure);
+      saveCurrent(res.structure, { label: file.name, from: 'planner' });
       setStructLabel(`${file.name} (${res.structure.species.length} sites)`);
     } catch {
       setStructLabel(`Could not parse ${file.name}`);

@@ -12,6 +12,16 @@ import { validate } from '../../lib/vasp/validate';
 import { stashHandoff, takeHandoff, type Handoff } from '../../lib/handoff';
 import type { Structure } from '../../lib/crystal/types';
 import { CRYSTAL_TEMPLATES } from '../tools/builder/crystalTemplates';
+import { loadCurrent, saveCurrent } from '../../lib/currentStructure';
+import { mpMagmom } from '../../lib/vasp/mpDefaults';
+import {
+  buildComposite,
+  buildOrdering,
+  magneticCandidates,
+  type CompositeInput,
+  type OrderingInput,
+} from './ordering';
+import { dSpacing, dope, planePolygons, rattle, strainLattice } from './design';
 import { ALL_ELEMENTS } from '../ui/PeriodicTable';
 import presetsFile from '../../data/incar-presets.json';
 
@@ -33,7 +43,7 @@ export const SITE_TOOLS = [
     id: 'magnetic',
     url: '/tools/magnetic/',
     label: 'Magnetic configurations',
-    why: 'Enumerated FM and AFM orderings, MAGMOM and the Heisenberg fit.',
+    why: 'Every distinct ordering enumerated, a zip of the runs, and the Heisenberg fit of their energies.',
   },
   {
     id: 'planner',
@@ -228,6 +238,48 @@ export const SiteBridge = {
   },
 
   sendSeries: (csv: string, label: string) => sendSeries(csv, label),
+
+  /** FM, A, C, G or rock-salt II on this POSCAR (src/lib/magnetism, D-127). */
+  ordering(poscar: string, inp: OrderingInput) {
+    return buildOrdering(readAny(poscar), inp);
+  },
+  /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
+  design: { dSpacing, dope, planePolygons, rattle, strainLattice },
+  /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
+  orderingPerElement(poscar: string, inp: CompositeInput) {
+    return buildComposite(readAny(poscar), inp);
+  },
+  /** d- and f-block elements of this POSCAR, the default magnetic sites. */
+  magneticCandidates(poscar: string): string[] {
+    try {
+      return magneticCandidates(readAny(poscar));
+    } catch {
+      return [];
+    }
+  },
+  /** Materials Project starting moments (S-034, D-111), a labelled fill the reader can change. */
+  mpMagmom: (elements: string[]) => mpMagmom(elements),
+
+  /** Keep this POSCAR (and MAGMOM) as the site's current structure, for every tool (D-127). */
+  saveCurrent(poscar: string, label: string, magmom?: string): boolean {
+    try {
+      return saveCurrent(readAny(poscar), { label, ...(magmom ? { magmom } : {}), from: 'builder' });
+    } catch {
+      return false;
+    }
+  },
+  /** The site's current structure as POSCAR text, or null. */
+  loadCurrent(): (Incoming & { savedAt: number }) | null {
+    const c = loadCurrent();
+    if (!c) return null;
+    return {
+      poscar: toPoscar(c.structure, c.structure.comment ?? c.label),
+      label: c.label,
+      from: c.from,
+      savedAt: c.savedAt,
+      ...(c.magmom ? { magmom: c.magmom } : {}),
+    };
+  },
 
   /** Read (and clear) a hand-off addressed to the Material Builder. */
   takeIncoming(): Incoming | null {

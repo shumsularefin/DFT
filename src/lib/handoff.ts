@@ -9,7 +9,8 @@ export type ToolId =
   | 'studio'
   | 'builder'
   | 'magnetic'
-  | 'dft-studio';
+  | 'dft-studio'
+  | 'planner';
 export const TOOL_IDS: readonly ToolId[] = [
   'tolerance-factor',
   'input-builder',
@@ -19,6 +20,7 @@ export const TOOL_IDS: readonly ToolId[] = [
   'builder',
   'magnetic',
   'dft-studio',
+  'planner',
 ];
 
 export interface SiteSpec {
@@ -71,7 +73,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const isVec3 = (x: unknown): x is Vec3 => Array.isArray(x) && x.length === 3 && x.every(isNum);
 
-function isStructure(x: unknown): x is Structure {
+export function isStructure(x: unknown): x is Structure {
   if (!isObj(x)) return false;
   const { lattice, species, frac, labels, selective, comment } = x;
   if (!Array.isArray(lattice) || lattice.length !== 3 || !lattice.every(isVec3)) return false;

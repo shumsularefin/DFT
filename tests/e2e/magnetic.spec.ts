@@ -77,7 +77,7 @@ test.describe('magnetic tool', () => {
     const g = mag.orderings[STO]!;
     await load(page, STO, g.magnetic_element);
     await page.getByLabel('Smallest cell per ordering').check();
-    await page.getByRole('tab', { name: 'G-type' }).click();
+    await page.getByLabel('Show the files of').selectOption({ label: 'G-type antiferromagnetic' });
     const t = page.getByRole('region', { name: 'What was computed' });
     const c = g.cases.G!.minimal_cell;
     await expect(t).toContainText(`Cell: ${c.n_atoms} atoms`);
@@ -135,30 +135,35 @@ test.describe('magnetic tool', () => {
   test('Pnma fixture: A-type picks the long axis', async ({ page }) => {
     const g = mag.orderings[PNMA]!;
     await load(page, PNMA, g.magnetic_element);
-    await page.getByRole('tab', { name: 'A-type' }).click();
     await expect(page.getByText(`longest lattice vector (${g.axis[0]})`)).toBeVisible();
+    await page.getByLabel('Show the files of').selectOption({ label: 'A-type antiferromagnetic' });
     await expect(page.getByRole('region', { name: 'What was computed' })).toContainText('atoms');
-    await expect(page.locator('svg').first()).toBeVisible();
   });
 
-  test('custom mode works with the keyboard only', async ({ page }) => {
+  // D-130: single orderings, their 3D view and per-site spins moved to the Material Builder
+  // (tests/e2e/builder-magnetic.spec.ts); this tool keeps the set, enumeration and analysis.
+  test('the tabs work with the keyboard, the set can drop an ordering, and the Builder is linked', async ({
+    page,
+  }) => {
     await load(page, STO, mag.orderings[STO]!.magnetic_element);
-    await page.getByRole('tab', { name: 'G-type' }).focus();
+    await page.getByRole('tab', { name: 'Standard set' }).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('tab', { name: 'Rock-salt II' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Enumerate' })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('tab', { name: 'Custom' })).toHaveAttribute('aria-selected', 'true');
-    await page.locator('#mg-site-1').focus();
-    await page.keyboard.press('u');
-    await expect(page.locator('#mg-site-1')).toHaveAttribute('aria-label', /spin up/);
-    await expect(page.getByTestId('magmom')).toContainText('4.0');
-    // a spin on a site with no moment entered is an error, never a guessed number
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('d');
-    await expect(page.locator('#mg-site-2')).toHaveAttribute('aria-label', /spin down/);
-    await expect(page.getByText('Enter a positive starting magnitude for O')).toBeVisible();
-    await page.keyboard.press('0');
-    await expect(page.getByTestId('magmom')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Analyse' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Standard set' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('checkbox', { name: 'C-type' }).uncheck();
+    await expect(page.getByLabel('Show the files of').locator('option')).toHaveText([
+      'Ferromagnetic',
+      'A-type antiferromagnetic',
+      'G-type antiferromagnetic',
+    ]);
+    await expect(page.getByRole('link', { name: 'Material Builder' }).first()).toHaveAttribute(
+      'href',
+      '/builder/',
+    );
+    await expect(page.getByRole('button', { name: 'Open in the Material Builder (3D spins)' })).toBeVisible();
   });
 
   test('enumerate: a 1x1x2 cell lists the golden number of classes', async ({ page }) => {
@@ -177,7 +182,7 @@ test.describe('magnetic tool', () => {
     page,
   }) => {
     await load(page, STO, mag.orderings[STO]!.magnetic_element);
-    await page.getByRole('tab', { name: 'FM' }).click();
+    await page.getByLabel('Show the files of').selectOption({ label: 'Ferromagnetic' });
     const magmom = (await page.getByTestId('magmom').textContent())!.trim();
     await page.getByRole('tab', { name: 'Analyse' }).click();
     const nMag = mag.common_supercell[STO]!.det;

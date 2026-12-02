@@ -4,6 +4,8 @@ import { ParseError } from '../../lib/crystal/errors';
 import { SymmetryClient } from '../../lib/crystal/symmetry-client';
 import { describeStandardization, type StandardizationReport } from '../../lib/crystal/standardize';
 import type { SymmetryResult } from '../../lib/crystal/symmetry';
+import { writePoscar } from '../../lib/crystal/poscar';
+import { loadCurrent, type CurrentStructure } from '../../lib/currentStructure';
 import '../ui/button.css';
 
 const EXAMPLE = `data_Cu
@@ -46,6 +48,16 @@ export default function SymmetryCheck({ headingLevel = 2 }: { headingLevel?: 2 |
   const [out, setOut] = useState<Outcome | null>(null);
   const client = useRef<SymmetryClient | null>(null);
   useEffect(() => () => client.current?.dispose(), []);
+  // The site's current structure (D-127): offered, not forced, so the example stays the lesson's default.
+  const [current, setCurrent] = useState<CurrentStructure | null>(null);
+  useEffect(() => setCurrent(loadCurrent()), []);
+  function pickCurrent() {
+    if (!current) return;
+    setName(`${current.label || 'current'}.vasp`);
+    setText(writePoscar(current.structure).text);
+    setOut(null);
+    setError(null);
+  }
 
   async function run() {
     setBusy(true);
@@ -80,6 +92,14 @@ export default function SymmetryCheck({ headingLevel = 2 }: { headingLevel?: 2 |
         Replace it with your own POSCAR, CIF or XYZ text, or choose a file. Files are read in your browser and
         are never uploaded.
       </p>
+      {current && (
+        <p>
+          <button type="button" className="btn" onClick={pickCurrent}>
+            Use my current structure ({current.label || 'Structure'}, {current.structure.species.length}{' '}
+            atoms)
+          </button>
+        </p>
+      )}
       <p>
         <label>
           File (POSCAR, CONTCAR, CIF, XYZ){' '}

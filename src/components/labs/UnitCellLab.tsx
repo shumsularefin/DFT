@@ -11,6 +11,7 @@ import { parallelepiped } from '../../lib/three/solid';
 import type { CellScene, CellSummary } from '../../lib/three/CellScene';
 import type { SceneController } from '../../lib/three/SceneController';
 import type { Structure } from '../../lib/crystal/types';
+import { loadCurrent, type CurrentStructure } from '../../lib/currentStructure';
 import '../ui/button.css';
 
 const load = (): Promise<SceneModule> => import('../../lib/three/CellScene');
@@ -77,10 +78,15 @@ export default function UnitCellLab({ headingLevel = 2 }: { headingLevel?: 2 | 3
   const [scene, setScene] = useState<CellScene | null>(null);
   const [summary, setSummary] = useState<CellSummary | null>(null);
 
+  // The site's current structure (D-127), offered in the menu once the page has read it.
+  const [current, setCurrent] = useState<CurrentStructure | null>(null);
+  useEffect(() => setCurrent(loadCurrent()), []);
+
   const structure = useMemo<Structure>(() => {
     if (exampleId === 'custom' && pasted) return pasted;
+    if (exampleId === 'current' && current) return current.structure;
     return readStructure('example.vasp', EXAMPLES[exampleId === 'custom' ? 'cu' : exampleId]!.text).structure;
-  }, [exampleId, pasted]);
+  }, [exampleId, pasted, current]);
 
   const onController = useCallback((c: SceneController | null) => {
     setScene(isCell(c) ? c : null);
@@ -141,6 +147,12 @@ export default function UnitCellLab({ headingLevel = 2 }: { headingLevel?: 2 | 3
                 </option>
               ))}
               {pasted && <option value="custom">Your POSCAR</option>}
+              {current && (
+                <option value="current">
+                  Your current structure: {current.label || 'Structure'} ({current.structure.species.length}{' '}
+                  atoms)
+                </option>
+              )}
             </select>
           </div>
           <details>

@@ -22,7 +22,7 @@ stage:
     - id: magnetic
       section: mistakes
       params: { tool: magnetic, ordering: G }
-      caption: 'The Magnetic tool builds collinear orders only: G-type Cu moments, up with solid heads and down with open heads, in the smallest cell that holds them. Try A and C to see which planes or chains align.'
+      caption: 'The Material Builder and the Magnetic tool build collinear orders only: G-type Cu moments, up with solid heads and down with open heads, in the smallest cell that holds them. Try A and C to see which planes or chains align.'
 title: Research tools overview
 module: 11
 order: 3
@@ -50,7 +50,7 @@ A project moves back and forth between building a structure, writing inputs, tes
 
 1. **Is the compound plausible?** The <a href="/tools/tolerance-factor/">Tolerance-factor explorer</a> takes A, B and X ions (mixed sites allowed) and computes $t$, $\mu$ and Bartel's $\tau$ from Shannon radii; its lanthanide sweep runs the whole $R$ series under a stated coordination policy. <a href="/studio/">Materials Screening</a> filters a materials table (synthetic demo data for now) and opens a Project Card.
 2. **Build the cell.** The <a href="/builder/">Material Builder</a> makes the cubic cell from a template, checks it (B001 to B012) and exports a POSCAR.
-3. **Magnetic cells.** The <a href="/tools/magnetic/">Magnetic configuration tool</a> builds ferromagnetic, A-, C- and G-type cells (and custom ones), finds the smallest supercell that holds the order, and writes POSCAR, `MAGMOM` and an INCAR fragment. Collinear only.
+3. **Magnetic cells.** The <a href="/builder/">Material Builder</a> (Magnetic tab) builds one ferromagnetic, A-, C-, G-type or rock-salt II cell at a time, with its own ordering for each magnetic element and a moment you can set on any atom, finds the smallest supercell that holds the order, draws the spins in 3D and writes POSCAR and `MAGMOM`. The <a href="/tools/magnetic/">Magnetic configuration tool</a> does the steps around the runs: it builds a set of orderings in one cell so their energies compare, enumerates every distinct arrangement in a supercell, writes them as one zip with INCAR fragments (and DFT+U), and afterwards ranks the finished runs and fits exchange constants. Collinear only.
 4. **Write the inputs.** The <a href="/tools/input-builder/">Input Builder</a> goes Structure, Task, Settings (with `MAGMOM` and DFT+U helpers per species), Check, K-points, Job script; its series panel writes a whole convergence or equation-of-state series as a zip. The <a href="/tools/planner/">Research Planner</a> starts from a goal instead and adds checks, pitfalls and a methods checklist.
 5. **Test the settings.** The <a href="/tools/convergence/">Convergence Plotter</a> reads `OSZICAR` or `OUTCAR` files (or a pasted table) and marks the first converged point.
 6. **Paths for bands.** The <a href="/tools/kpath/">k-path tool</a> finds the space group and writes a line-mode `KPOINTS`, `KPATH.in` and `KPOINTS_OPT` in the HPKOT or Setyawan-Curtarolo convention <Cite id="S-005" /> <Cite id="S-006" />.
@@ -107,7 +107,8 @@ where $V_\mathrm{vac}$ is the flat value in the vacuum and $E_F$ the Fermi energ
 | ----------------- | --------------------- | ------------------------------- | -------------------------------------------- |
 | Plausibility      | Tolerance explorer    | Ions and oxidation states       | $t$, $\mu$, $\tau$, a sweep CSV              |
 | Cell              | Material Builder      | Template or POSCAR/CIF          | POSCAR, CIF                                  |
-| G-type cell       | Magnetic tool         | POSCAR or CIF                   | POSCAR, `MAGMOM`, INCAR fragment             |
+| G-type cell       | Material Builder      | POSCAR or CIF                   | POSCAR, `MAGMOM`                             |
+| Ordering set      | Magnetic tool         | POSCAR or CIF; OSZICAR, OUTCAR  | Zip of orderings, energy ranking, $J$        |
 | Inputs and series | Input Builder         | POSCAR, your choices            | INCAR, KPOINTS, job script, series zip       |
 | Settings          | Convergence Plotter   | `OSZICAR` or `OUTCAR` per point | Converged setting, plot                      |
 | Run check         | Calculation Review    | Folder or zip of one run        | Pre- and post-flight checks, report          |
@@ -184,9 +185,9 @@ HPKOT and Setyawan-Curtarolo can label the same point differently and use differ
 
 </Callout>
 
-<Callout variant="mistake" title="Expecting the Magnetic tool to handle spirals">
+<Callout variant="mistake" title="Expecting the magnetic tools to handle spirals">
 
-The tool builds collinear orders only. Fix: for non-collinear states, set them up by hand with the noncollinear build of VASP (module 5).
+Both tools build collinear orders only. Fix: for non-collinear states, set them up by hand with the noncollinear build of VASP (module 5).
 
 </Callout>
 

@@ -1,0 +1,234 @@
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+// D-127: the Material Builder builds FM, A, C, G and rock-salt II orderings in its Magnetic tab with the site's
+// ordering code, the structure open in the Builder is the site's current structure (it survives a trip to another
+// tool and the other tools start from it), and files or folders dropped on the 3D viewer open there.
+
+// The Magnetic tool's illustrative cubic perovskite (magneticModel.ts EXAMPLE_POSCAR).
+const PEROVSKITE = `SrMnO3-like cubic perovskite (illustrative geometry)
+1.0
+3.905 0.0 0.0
+0.0 3.905 0.0
+0.0 0.0 3.905
+Sr Mn O
+1 1 3
+Direct
+0.0 0.0 0.0
+0.5 0.5 0.5
+0.5 0.0 0.5
+0.0 0.5 0.5
+0.5 0.5 0.0
+`;
+
+type V = { getStructure(): { name: string; atoms: unknown[] } };
+const atoms = (page: Page) =>
+  page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.getStructure().atoms.length);
+
+async function openBuilder(page: Page, errors: string[]) {
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/builder/');
+  await page.locator('html[data-studio-ready="true"]').waitFor({ timeout: 30_000 });
+}
+
+/** Drop files on the 3D viewer (a synthetic DataTransfer; Playwright cannot drag from the OS). */
+async function dropFiles(page: Page, files: { name: string; text: string }[]) {
+  await page.evaluate((fs) => {
+    const dt = new DataTransfer();
+    for (const f of fs) dt.items.add(new File([f.text], f.name));
+    const vp = document.getElementById('viewport-wrap')!;
+    for (const type of ['dragenter', 'dragover', 'drop'])
+      vp.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, files);
+}
+
+// D-128: a relaxed Pbnm NdCuO3 cell from the site owner (strongly distorted: Cu-Cu 3.59 A along c, 4.14 A in plane).
+const NDCUO3 = `Nd4 Cu4 O12
+1.0
+5.33507122 0 0
+0 6.34205783 0
+0 0 7.17680555
+Nd Cu O
+4 4 12
+direct
+0.97420635 0.89919155 0.75
+0.02579365 0.10080845 0.25
+0.47420635 0.60080845 0.25
+0.52579365 0.39919155 0.75
+0.5 0.0 0.5
+0.0 0.5 0.5
+0.5 0.0 0.0
+0.0 0.5 0.0
+0.10086249 0.5281695 0.75
+0.21750911 0.84044461 0.04457261
+0.21750911 0.84044461 0.45542739
+0.28249089 0.34044461 0.04457261
+0.28249089 0.34044461 0.45542739
+0.39913751 0.0281695 0.75
+0.60086249 0.97183050 0.25
+0.71750911 0.65955539 0.54457261
+0.71750911 0.65955539 0.95542739
+0.78249089 0.15955539 0.54457261
+0.78249089 0.15955539 0.95542739
+0.89913751 0.4718305 0.25
+`;
+
+test.describe('Material Builder: magnetic orderings, current structure, drop to open (D-127)', () => {
+  test('a dropped file opens; G and A orderings build on it with arrows and MAGMOM', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [{ name: 'SrMnO3.vasp', text: PEROVSKITE }]);
+    await expect(page.locator('#hud-title')).toHaveText(/SrMnO3 \(5 atoms\)/);
+    await expect(page.locator('#sample-select option:checked')).toHaveText(/Your structure/);
+
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await expect(page.locator('[data-mag-el="Mn"]')).toBeChecked();
+    await expect(page.locator('[data-mag-el="Sr"]')).not.toBeChecked();
+
+    // no magnitude typed: the tool asks instead of inventing one
+    await page.locator('[data-order="G"]').click();
+    await expect(page.locator('#mag-order-status')).toContainText('starting magnitude for Mn');
+
+    await page.locator('[data-mag-val="Mn"]').fill('4');
+    await page.locator('[data-order="G"]').click();
+    // G-type alone: 2 copies of the cubic cell, one Mn up and one down (src/components/studio/ordering.test.ts)
+    expect(await atoms(page)).toBe(10);
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 2*0.0   4 -4   6*0.0');
+    await expect(page.locator('[data-order="G"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // the next ordering starts from the 5-atom parent, in the cell shared with FM, A, C and G
+    await page.locator('#mag-order-cell').selectOption('common');
+    await page.locator('[data-order="A"]').click();
+    expect(await atoms(page)).toBe(20);
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 4*0.0   4 -4 4 -4   12*0.0');
+    await page.locator('#mag-order-parent').click();
+    expect(await atoms(page)).toBe(5);
+    await expect(page.locator('#mag-order-parent')).toBeHidden();
+
+    const axe = await new AxeBuilder({ page }).include('#right-tab-magnetic').analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('the structure survives a trip to the other tools, which start from it', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [{ name: 'SrMnO3.vasp', text: PEROVSKITE }]);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await page.locator('[data-mag-val="Mn"]').fill('4');
+    await page.locator('[data-order="G"]').click();
+    expect(await atoms(page)).toBe(10);
+
+    await page.goto('/tools/kpath/');
+    await expect(page.getByText(/Using your current structure "SrMnO3"/)).toBeVisible();
+    await page.goto('/tools/magnetic/');
+    await expect(page.getByText(/Using your current structure "SrMnO3"/)).toBeVisible();
+
+    await page.goto('/builder/');
+    await page.locator('html[data-studio-ready="true"]').waitFor({ timeout: 30_000 });
+    await expect(page.locator('#hud-title')).toHaveText(/SrMnO3 \(10 atoms\)/);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 2*0.0   4 -4   6*0.0');
+    expect(errors).toEqual([]);
+  });
+
+  test('visiting the Builder without changing the sample does not replace the current structure', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await page.goto('/tools/kpath/');
+    expect(await page.evaluate(() => localStorage.getItem('dft:current-structure'))).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  test('a dropped folder with several structures opens the CONTCAR and lists the rest', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [
+      { name: 'POSCAR', text: PEROVSKITE },
+      { name: 'CONTCAR', text: PEROVSKITE.replace('SrMnO3-like', 'Relaxed SrMnO3-like') },
+      { name: 'INCAR', text: 'ISPIN = 2\n' },
+    ]);
+    const picker = page.getByRole('dialog', { name: 'Choose a structure to open' });
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('button', { name: 'CONTCAR' })).toBeVisible();
+    await picker.getByRole('button', { name: 'POSCAR' }).click();
+    await expect(page.locator('#hud-title')).toHaveText(/POSCAR \(5 atoms\)/);
+    await picker.getByRole('button', { name: 'Close' }).click();
+    await expect(picker).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test('distorted NdCuO3: A, C, G on Cu, one ordering per element, arrows only once chosen (D-128)', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await expect(page.locator('#chk-vectors')).not.toBeChecked();
+    await dropFiles(page, [{ name: 'NdCuO3.vasp', text: NDCUO3 }]);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    // the rare earth is offered but not ticked while the cell has a d-block element
+    await expect(page.locator('[data-mag-el="Cu"]')).toBeChecked();
+    await expect(page.locator('[data-mag-el="Nd"]')).not.toBeChecked();
+    await page.locator('[data-mag-val="Cu"]').fill('1');
+    const want: Record<string, string> = {
+      G: 'MAGMOM = 4*0.0   1 -1 -1 1   12*0.0',
+      A: 'MAGMOM = 4*0.0   1 1 -1 -1   12*0.0',
+      C: 'MAGMOM = 4*0.0   1 -1 1 -1   12*0.0',
+      FM: 'MAGMOM = 4*0.0   1 1 1 1   12*0.0',
+    };
+    for (const [k, m] of Object.entries(want)) {
+      await page.locator(`[data-order="${k}"]`).click();
+      await expect(page.locator('#magmom-output')).toHaveValue(m);
+    }
+    await expect(page.locator('#chk-vectors')).toBeChecked();
+
+    await page.locator('[data-mag-el="Nd"]').check();
+    await page.locator('[data-mag-val="Nd"]').fill('3');
+    await page.locator('[data-mag-kind="Nd"]').selectOption('G');
+    await page.locator('[data-mag-kind="Cu"]').selectOption('G');
+    await page.locator('#mag-order-build').click();
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 3 -3 3 -3   1 -1 -1 1   12*0.0');
+
+    // any atom's moment can be typed
+    await page.locator('.mag-atom-val[data-idx="0"]').fill('5');
+    await page.locator('.mag-atom-val[data-idx="0"]').press('Enter');
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 5 -3 3 -3   1 -1 -1 1   12*0.0');
+
+    // zeroing the moments hides the arrows again
+    await page.locator('#btn-mag-zero').click();
+    await expect(page.locator('#chk-vectors')).not.toBeChecked();
+    const axe = await new AxeBuilder({ page }).include('#right-tab-magnetic').analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('the current structure is shown on every page and offered in the handbook labs (D-128)', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [{ name: 'SrMnO3.vasp', text: PEROVSKITE }]);
+    const chip = page.locator('[data-current-chip]');
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText('SrMnO3 (5 atoms)');
+
+    await page.goto('/handbook/06-vasp-files/poscar/');
+    await expect(page.locator('[data-current-chip]')).toContainText('SrMnO3 (5 atoms)');
+    await page.goto('/design/symmetry-check/');
+    await page.getByRole('button', { name: /Use my current structure \(SrMnO3, 5 atoms\)/ }).click();
+    await expect(page.locator('#sym-text')).toHaveValue(/Sr Mn O/);
+    await page.goto('/design/unit-cell-lab/');
+    const select = page.locator('#uc-ex');
+    await expect(select.locator('option[value="current"]')).toHaveText(
+      /Your current structure: SrMnO3 \(5 atoms\)/,
+    );
+    await select.selectOption('current');
+
+    await page.locator('[data-current-clear]').click();
+    await expect(page.locator('[data-current-chip]')).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('dft:current-structure'))).toBeNull();
+    expect(errors).toEqual([]);
+  });
+});

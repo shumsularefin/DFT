@@ -30,7 +30,7 @@ export const STAGES: WorkspaceStage[] = [
         id: 'builder',
         title: 'Material Builder',
         href: '/builder/',
-        text: 'View and edit a crystal in 3D, then run the VASP workflow: POTCAR, INCAR, KPOINTS, k-point convergence, run bundle and analysis.',
+        text: 'View and edit a crystal in 3D, build FM, A, C and G orderings with spin arrows, then run the VASP workflow: POTCAR, INCAR, KPOINTS, k-point convergence, run bundle and analysis.',
       },
       {
         id: 'molecule',
@@ -67,7 +67,7 @@ export const STAGES: WorkspaceStage[] = [
         id: 'magnetic',
         title: 'Magnetic configuration tool',
         href: '/tools/magnetic/',
-        text: 'Build ferromagnetic and antiferromagnetic orderings for your cell and download POSCAR, MAGMOM and INCAR files.',
+        text: 'Find the magnetic ground state: a comparable set of orderings or every distinct one, as one zip of VASP inputs, then rank the finished runs and fit exchange constants. Single orderings are built in the Material Builder.',
       },
     ],
   },

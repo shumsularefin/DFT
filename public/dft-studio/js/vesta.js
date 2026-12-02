@@ -367,7 +367,7 @@
     tool: 'rotate',          // rotate, select, pan, zoom, distance, angle, dihedral
     styleMode: 'ballstick',  // ballstick, polyhedral, spacefill, stick, wireframe
     showUnitCell: true,
-    showVectors: true,
+    showVectors: false, // spin arrows appear once an ordering or a moment is chosen (D-128)
     showLabels: false,
     showPolyEdges: true,
     isOrtho: true,
@@ -376,6 +376,9 @@
     bondCutoff: 1.18,
     polyOpacity: 0.48,
     vecScale: 0.95,
+    vecByMoment: false, // off: every arrow has the same length, whatever the element (D-129)
+    showBonds: true,
+    planes: null, // { hkl, polys: [{ n, corners }], d } lattice planes to draw (D-129)
     vecTiltDeg: 45,
     magUpColor: '#e11d48',
     magDnColor: '#0284c7',
@@ -1545,6 +1548,7 @@
           if (dist > 0.35 && dist <= maxD) {
             neighbors[i].push(aj.cart);
             neighbors[j].push(ai.cart);
+            if (!state.showBonds) continue; // neighbours still feed the polyhedra
             const p1 = new THREE.Vector3(...ai.cart);
             const p2 = new THREE.Vector3(...aj.cart);
             if (isWire) {
@@ -1617,6 +1621,10 @@
 
     // 5. Render Magnetic Moment Vectors (3D Arrows)
     if (state.showVectors) {
+      // Same length for every arrow unless the reader asks for |m| scaling, so a large atom (a rare earth) does
+      // not get a longer arrow than a small one (D-129).
+      const maxM = Math.max(1e-6, ...displayedAtoms.map(x => vNorm(x.mag)));
+      const baseLen = 3.0 * state.vecScale;
       displayedAtoms.forEach(da => {
         const mLen = vNorm(da.mag);
         if (mLen < 0.05) return;
@@ -1630,7 +1638,8 @@
           dir.set(-sign * Math.sin(rad) * diag, sign * Math.sin(rad) * diag, sign * Math.cos(rad)).normalize();
         }
         const atomRad = getElInfo(da.el).r * state.atomScale;
-        const totalLen = Math.max(atomRad * 3.8, mLen * state.vecScale + atomRad * 1.65);
+        const totalLen = state.vecByMoment ? Math.max(0.5, baseLen * mLen / maxM) : baseLen;
+        void atomRad;
         const headLen = Math.min(0.62, totalLen * 0.32);
         const shaftLen = Math.max(0.3, totalLen - headLen);
         const col = da.mag[2] >= -1e-4 ? state.magUpColor : state.magDnColor;
@@ -1664,6 +1673,21 @@
         const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p1), new THREE.Vector3(...p2)]);
         const m = new THREE.LineBasicMaterial({ color: col });
         rootGroup.add(new THREE.Line(g, m));
+      });
+    }
+
+    // 6b. Lattice planes (hkl) cutting the unit cell (D-129)
+    if (state.planes && state.planes.polys.length) {
+      const pm = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+      state.planes.polys.forEach(pl => {
+        const pts = pl.corners.map(f => fracToCart(f, L));
+        const pos = [];
+        for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        rootGroup.add(new THREE.Mesh(g, pm));
+        const loop = pts.concat([pts[0]]).map(p => new THREE.Vector3(...p));
+        rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color: 0x7c3aed })));
       });
     }
 
@@ -2314,31 +2338,52 @@
     const listEl = document.getElementById('mag-atom-list');
     listEl.innerHTML = '';
     let netZ = 0;
+    // Every atom gets a moment field so any site can be set by hand (D-128); very large cells list only the
+    // atoms that carry a moment, and the rest are set by element or selection above.
+    const LIST_ALL = 400;
+    const ncol = state.magMode === 'noncollinear';
     s.atoms.forEach((a, i) => {
       netZ += a.mag[2];
       const mLen = vNorm(a.mag);
-      if (mLen < 0.01 && s.atoms.length > 24) return;
+      if (mLen < 0.01 && s.atoms.length > LIST_ALL) return;
       const row = document.createElement('div');
-      row.className = 'flex items-center justify-between px-1.5 py-0.5 rounded hover:bg-[var(--st-bg-hover)]';
+      row.className = 'flex items-center justify-between gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--st-bg-hover)]';
       const colorCls = a.mag[2] > 0.05 ? 'text-rose-500 font-semibold' : (a.mag[2] < -0.05 ? 'text-sky-500 font-semibold' : 'text-mut');
+      const val = ncol
+        ? `<span class="${colorCls}">${a.mag.map(x=>x.toFixed(1)).join(',')}</span>`
+        : `<input type="number" step="0.1" value="${Number(a.mag[2].toFixed(3))}" class="v-input w-16 py-0 text-center font-mono-code text-[10px] ${colorCls} mag-atom-val" data-idx="${i}" aria-label="Moment of atom ${i+1} (${a.el}) in Bohr magnetons" />`;
       row.innerHTML = `
-        <span>#${i+1} <b>${a.el}</b></span>
-        <span class="${colorCls}">${state.magMode === 'noncollinear' ? a.mag.map(x=>x.toFixed(1)).join(',') : (a.mag[2]>=0?'+':'')+a.mag[2].toFixed(2)+' μB'}</span>
-        <button class="v-btn py-0 px-1.5 text-[10px] flip-spin-btn" data-idx="${i}" title="Flip Spin">±</button>
+        <span class="flex-1">#${i+1} <b>${a.el}</b></span>
+        ${val}
+        <button class="v-btn py-0 px-1.5 text-[10px] flip-spin-btn" data-idx="${i}" title="Flip spin" aria-label="Flip the spin of atom ${i+1}">±</button>
       `;
       listEl.appendChild(row);
     });
     if (listEl.children.length === 0) {
-      listEl.innerHTML = '<div class="text-mut text-center py-2">All moments are 0.0 μB; pick a preset above.</div>';
+      listEl.innerHTML = '<div class="text-mut text-center py-2">All moments are 0.0 μB; choose an ordering above.</div>';
     }
     listEl.querySelectorAll('.flip-spin-btn').forEach(btn => btn.addEventListener('click', e => {
       const idx = Number(e.currentTarget.dataset.idx);
       pushHistory();
       const a = state.structure.atoms[idx];
       a.mag = a.mag.map(x => -x);
+      setArrows(true);
       renderMagneticUI();
       refreshVaspPreview();
       rebuildScene();
+      notifyStudio();
+    }));
+    listEl.querySelectorAll('.mag-atom-val').forEach(inp => inp.addEventListener('change', e => {
+      const idx = Number(e.currentTarget.dataset.idx);
+      const v = Number(e.currentTarget.value);
+      if (!Number.isFinite(v)) return;
+      pushHistory();
+      state.structure.atoms[idx].mag = [0, 0, v];
+      setArrows(true);
+      renderMagneticUI();
+      refreshVaspPreview();
+      rebuildScene();
+      notifyStudio();
     }));
 
     document.getElementById('mag-total-net').textContent = `Net Mz: ${netZ.toFixed(2)} μB`;
@@ -2470,6 +2515,8 @@
 
   function loadSample(key) {
     state.structure = cloneStructure(SAMPLES[key]);
+    const sel = document.getElementById('sample-select');
+    if (sel) sel.value = key;
     state.history = [];
     state.future = [];
     syncHistoryButtons();
@@ -2487,7 +2534,7 @@
     const v = e.target.value;
     if (v.startsWith('site:')) {
       const t = window.SiteBridge && window.SiteBridge.templates.find(x => 'site:' + x.id === v);
-      if (t) { loadStructureText(t.poscar, 'POSCAR', t.label); setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]); fitCameraToStructure(); }
+      if (t) { loadStructureText(t.poscar, 'POSCAR', t.label); e.target.value = v; setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]); fitCameraToStructure(); }
       return;
     }
     loadSample(v);
@@ -2507,6 +2554,7 @@
         refreshAllUI(true);
         fitCameraToStructure();
         logConsole(`Imported ${file.name} (${state.structure.atoms.length} atoms)`, 'accent');
+        markOwnStructure();
         showToast(`Loaded ${file.name}`);
       } catch (err) {
         showToast(`Parse error: ${err.message}`);
@@ -2602,7 +2650,7 @@
 
   // Tool Strip
   const TOOL_HINTS = {
-    rotate: 'Drag to rotate · Right-drag to pan · Scroll to zoom',
+    rotate: 'Drag to rotate · Right-drag to pan · Scroll to zoom · Drop files or a folder to open',
     select: 'Click an atom to inspect/select · Shift+Click for multiple',
     pan: 'Drag to pan/translate the view',
     zoom: 'Drag up/down or scroll to zoom',
@@ -2653,6 +2701,81 @@
   });
   document.getElementById('chk-unitcell').addEventListener('change', e => { state.showUnitCell = e.target.checked; rebuildScene(); });
   document.getElementById('chk-vectors').addEventListener('change', e => { state.showVectors = e.target.checked; rebuildScene(); });
+  // Display: bonds on or off (atoms keep their ball size), arrow length rule, lattice planes (D-129).
+  // @source S-050 (d-spacing from the reciprocal lattice, design.ts), S-065 (ISIF = 2 relaxes ions at a fixed cell)
+  document.getElementById('chk-bonds').addEventListener('change', e => { state.showBonds = e.target.checked; rebuildScene(); });
+  document.getElementById('chk-vec-by-moment').addEventListener('change', e => { state.vecByMoment = e.target.checked; rebuildScene(); });
+  const D = () => (window.SiteBridge && window.SiteBridge.design) || null;
+  const designStatus = (t, err) => {
+    const el = document.getElementById('design-status');
+    if (el) { el.textContent = t; el.classList.toggle('text-red-500', !!err); }
+  };
+  document.getElementById('btn-plane-show').addEventListener('click', () => {
+    const hkl = ['plane-h', 'plane-k', 'plane-l'].map(id => Math.round(Number(document.getElementById(id).value) || 0));
+    const info = document.getElementById('plane-info');
+    try {
+      const polys = D().planePolygons(hkl);
+      const d = D().dSpacing(state.structure.lattice, hkl);
+      state.planes = { hkl, polys };
+      info.textContent = `(${hkl.join(' ')}): ${polys.length} plane${polys.length === 1 ? '' : 's'} cut the cell, spacing d = ${d.toFixed(4)} Å (d = 1/|h b1 + k b2 + l b3|).`;
+      info.classList.remove('text-red-500');
+    } catch (e) {
+      state.planes = null;
+      info.textContent = e.message; info.classList.add('text-red-500');
+    }
+    rebuildScene();
+  });
+  document.getElementById('btn-plane-hide').addEventListener('click', () => {
+    state.planes = null;
+    document.getElementById('plane-info').textContent = '';
+    rebuildScene();
+  });
+  const symOf = (v) => { const t = (v || '').trim(); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''; };
+  document.getElementById('btn-dope').addEventListener('click', () => {
+    const s = state.structure;
+    const from = symOf(document.getElementById('dope-from').value);
+    const to = symOf(document.getElementById('dope-to').value);
+    const count = Number(document.getElementById('dope-count').value);
+    const seed = Math.round(Number(document.getElementById('dope-seed').value) || 0);
+    try {
+      const r = D().dope(s.atoms.map(a => a.el), from, to, count, seed);
+      pushHistory();
+      r.changed.forEach(i => { s.atoms[i].el = to; });
+      s.cifSG = null;
+      refreshAllUI(true);
+      designStatus(`Replaced ${r.changed.length} of ${r.hostCount} ${from} sites by ${to} (atoms ${r.changed.map(i => i + 1).join(', ')}, seed ${seed}). This is one random arrangement: try other seeds and compare their energies.`);
+      showToast(`Doped ${r.changed.length} ${from} → ${to}`);
+    } catch (e) { designStatus(e.message, true); }
+  });
+  document.getElementById('btn-strain').addEventListener('click', () => {
+    const pct = ['strain-a', 'strain-b', 'strain-c'].map(id => Number(document.getElementById(id).value) || 0);
+    if (pct.some(x => x <= -50 || x >= 50)) { designStatus('Choose strains between -50 and 50 %.', true); return; }
+    if (pct.every(x => x === 0)) { designStatus('Enter a strain for at least one axis.', true); return; }
+    pushHistory();
+    state.structure.lattice = D().strainLattice(state.structure.lattice, pct);
+    state.structure.cifSG = null;
+    refreshAllUI(true);
+    designStatus(`Strained a, b, c by ${pct.map(x => `${x > 0 ? '+' : ''}${x}`).join(', ')} %. The atoms moved with the cell; relax the positions (ISIF = 2) at this fixed cell.`);
+  });
+  document.getElementById('btn-rattle').addEventListener('click', () => {
+    const amp = Number(document.getElementById('rattle-amp').value);
+    const seed = Math.round(Number(document.getElementById('rattle-seed').value) || 0);
+    const s = state.structure;
+    try {
+      const f = D().rattle(s.atoms.map(a => a.frac), s.lattice, amp, seed);
+      pushHistory();
+      s.atoms.forEach((a, i) => { a.frac = f[i]; });
+      s.cifSG = null;
+      refreshAllUI(true);
+      designStatus(`Moved every atom by up to ${amp} Å in each direction (seed ${seed}). The symmetry is now lower; relax before reading energies.`);
+    } catch (e) { designStatus(e.message, true); }
+  });
+  // Spin arrows are drawn once the reader chooses an ordering or sets a moment, not for every structure (D-128).
+  function setArrows(on) {
+    state.showVectors = !!on;
+    const c = document.getElementById('chk-vectors');
+    if (c) c.checked = !!on;
+  }
   document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
   document.getElementById('chk-ortho').addEventListener('change', e => { state.isOrtho = e.target.checked; updateCameraTransform(); });
@@ -3012,6 +3135,7 @@
   document.getElementById('btn-mag-zero').addEventListener('click', () => {
     pushHistory();
     state.structure.atoms.forEach(a => a.mag = [0, 0, 0]);
+    setArrows(false);
     updateMagModeBtns();
     rebuildScene();
     showToast('Zeroed all magnetic moments');
@@ -3028,6 +3152,7 @@
       const ang = (k % 3) * (2 * Math.PI / 3);
       s.atoms[idx].mag = [m * Math.cos(ang), m * Math.sin(ang), 0];
     });
+    setArrows(true);
     updateMagModeBtns();
     rebuildScene();
     logConsole(`120° in-plane start on ${idxs.length} atoms (|m| = ${m.toFixed(2)} μB, angles follow atom order)`, 'accent');
@@ -3050,6 +3175,7 @@
     pushHistory();
     if (Math.abs(mx) > 1e-4 || Math.abs(my) > 1e-4) state.magMode = 'noncollinear';
     idxs.forEach(i => { state.structure.atoms[i].mag = [mx, my, mz]; });
+    setArrows(true);
     updateMagModeBtns();
     rebuildScene();
     showToast(`Updated magnetic vector on ${idxs.length} atom(s)`);
@@ -3439,6 +3565,15 @@
     fitCameraToStructure();
     logConsole(`Loaded ${name} (${state.structure.atoms.length} atoms)`, 'accent');
     showToast(`Loaded ${name}`);
+    markOwnStructure();
+  }
+  // The structure menu names the sample on screen; after a file, a paste or a restore it says "Your structure".
+  function markOwnStructure() {
+    const sel = document.getElementById('sample-select');
+    const own = document.getElementById('sample-own');
+    if (!sel || !own) return;
+    own.textContent = `Your structure: ${state.structure.name || 'structure'}`.slice(0, 60);
+    sel.value = '__own';
   }
   window.VESTA = {
     onChange: fn => studioListeners.push(fn),
@@ -3476,7 +3611,19 @@
       if (!Array.isArray(vals) || vals.length !== state.structure.atoms.length) return false;
       state.magMode = 'collinear';
       state.structure.atoms.forEach((a, i) => { a.mag = [0, 0, Number(vals[i]) || 0]; });
+      setArrows(true);
       refreshAllUI(false);
+      updateMagModeBtns();
+      return true;
+    },
+    // Non-collinear MAGMOM: three numbers per atom, in atom order (D-127).
+    setVectorsByIndex: (vals) => {
+      if (!Array.isArray(vals) || vals.length !== 3 * state.structure.atoms.length) return false;
+      state.magMode = 'noncollinear';
+      state.structure.atoms.forEach((a, i) => { a.mag = [0, 1, 2].map(k => Number(vals[3 * i + k]) || 0); });
+      setArrows(true);
+      refreshAllUI(false);
+      updateMagModeBtns();
       return true;
     },
     poscarToAtomIndex: (idxs) => { const o = poscarOrder(state.structure.atoms); return idxs.map(i => o[i]).filter(i => i !== undefined); },
@@ -3492,7 +3639,9 @@
       pushHistory();
       state.magMode = 'collinear';
       state.structure.atoms.forEach(a => { a.mag = [0, 0, map[a.el] || 0]; });
+      setArrows(true);
       refreshAllUI(false);
+      updateMagModeBtns();
     },
     // Molecule mode (molecule.ts): read the selection, keep one structure per mode, and load without undo steps.
     getSelection: () => state.selectedAtomIndices.slice(),
@@ -3513,6 +3662,8 @@
     toast: showToast,
     log: logConsole,
     resize: () => setTimeout(updateCameraTransform, 30),
+    fit: () => fitCameraToStructure(),
+    showArrows: (on) => { setArrows(on); rebuildScene(); },
     isDark: () => state.dark,
     refresh: () => refreshVaspPreview()
   };

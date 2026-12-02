@@ -20,6 +20,7 @@ import type { Structure, Vec3 } from '../crystal/types';
 import {
   MagneticError,
   fccGrid,
+  hostedPseudocubicGrid,
   magneticNeighbours,
   pseudocubicGrid,
   selectMagneticSites,
@@ -113,7 +114,7 @@ function phaseFor(
       throw new MagneticError('bad-input', 'The (111) diagonal must have entries +1 or -1.');
     return { grid, w: d, den: 2 };
   }
-  const grid = pseudocubicGrid(s, sites, nopts);
+  const grid = pseudocubicOrHosted(s, sites, nopts);
   const ax = req.axis ?? grid.defaultAxis;
   const w: Int3 =
     req.kind === 'G'
@@ -128,6 +129,30 @@ function phaseFor(
     den: 1,
     ...(req.kind !== 'G' ? { axis: { index: ax, vector: grid.axes[ax]!, reason } } : {}),
   };
+}
+
+/**
+ * The sites' own pseudocubic grid, or, when they have none (the displaced A sites of a tilted perovskite), the cube
+ * centres of another element's pseudocubic grid with the same number of sites (D-128).
+ */
+function pseudocubicOrHosted(s: Structure, sites: number[], nopts?: NeighbourOptions): SiteGrid {
+  try {
+    return pseudocubicGrid(s, sites, nopts);
+  } catch (e) {
+    if (!(e instanceof MagneticError) || e.code !== 'not-pseudocubic') throw e;
+    const own = new Set(sites.map((i) => s.species[i]!));
+    for (const el of new Set(s.species)) {
+      if (own.has(el)) continue;
+      const host = s.species.flatMap((x, i) => (x === el ? [i] : []));
+      if (host.length !== sites.length) continue;
+      try {
+        return hostedPseudocubicGrid(s, sites, host, nopts);
+      } catch {
+        /* try the next element */
+      }
+    }
+    throw e;
+  }
 }
 
 const dotI = (a: Int3, b: Int3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -235,6 +260,10 @@ export function namedOrdering(
     return signOfPhase(phaseValue(p, c));
   });
   const notes: string[] = [];
+  if (g?.hostElement)
+    notes.push(
+      `These sites sit at the cube centres of the ${g.hostElement} pseudocubic grid (the A sites of a perovskite); the pattern is defined on that shifted grid.`,
+    );
   if (determinant(M) > 1)
     notes.push(`Built in a supercell of ${determinant(M)} copies of the input cell (k = ${fmtK(k)}).`);
   if (g && g.maxResidual > 0.05)

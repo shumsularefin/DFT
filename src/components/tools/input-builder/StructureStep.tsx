@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { latticeParameters, cellVolume, guessCellType } from '../../../lib/crystal/lattice';
 import { reducedFormula, speciesCounts } from '../../../lib/crystal/structure';
 import { takeHandoff } from '../../../lib/handoff';
+import { loadCurrent, saveCurrent } from '../../../lib/currentStructure';
 import { expandRepeats } from '../../../lib/vasp/incar';
 import { parseKpoints } from '../../../lib/vasp/kpoints';
 import StructureView from '../../structure/StructureView';
@@ -14,8 +15,22 @@ export default function StructureStep() {
   const magmom = useBuilder((st) => st.entries.find((e) => e.name === 'MAGMOM')?.value);
 
   useEffect(() => {
-    const h = takeHandoff(['structure']);
-    if (h && h.kind === 'structure') {
+    const sent = takeHandoff(['structure']);
+    let h = sent && sent.kind === 'structure' ? sent : null;
+    // Opened directly, with no share link: start from the site's current structure and its spins (D-127).
+    if (!h && !useBuilder.getState().structure && !/(?:^|[#&])s=/.test(location.hash)) {
+      const c = loadCurrent();
+      if (c)
+        h = {
+          v: 1,
+          kind: 'structure',
+          from: c.from,
+          structure: c.structure,
+          label: c.label,
+          ...(c.magmom ? { magmom: c.magmom } : {}),
+        };
+    }
+    if (h) {
       setStructure(h.structure, h.label);
       const st = useBuilder.getState();
       // What the previous tool already knows comes with the structure (D-108): ENMAX and the POTCAR variants from
@@ -69,6 +84,8 @@ export default function StructureStep() {
       return;
     }
     loadPoscar(await f.text());
+    const loaded = useBuilder.getState().structure;
+    if (loaded) saveCurrent(loaded, { label: f.name, from: 'input-builder' });
   };
 
   const lp = structure ? latticeParameters(structure.lattice) : null;

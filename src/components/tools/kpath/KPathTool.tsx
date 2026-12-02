@@ -28,6 +28,7 @@ import { SymmetryClient } from '../../../lib/crystal/symmetry-client';
 import type { SymmetryResult } from '../../../lib/crystal/symmetry';
 import type { Structure } from '../../../lib/crystal/types';
 import { sendHandoff, takeHandoff } from '../../../lib/handoff';
+import { loadCurrent, saveCurrent } from '../../../lib/currentStructure';
 import {
   MAX_POINTS,
   MIN_POINTS,
@@ -105,6 +106,14 @@ export default function KPathTool() {
       setHandoffStructure(h.structure);
       setHandoffLabel(h.label ?? `the ${h.from} tool`);
       setSource('file');
+      return;
+    }
+    // Opened directly: start from the site's current structure (D-127).
+    const c = loadCurrent();
+    if (c) {
+      setHandoffStructure(c.structure);
+      setHandoffLabel(`__current__${c.label}`);
+      setSource('file');
     }
   }, []);
 
@@ -134,6 +143,7 @@ export default function KPathTool() {
       setParsed(r.structure);
       setFileNotes(r.warnings);
       setFileError('');
+      saveCurrent(r.structure, { from: 'kpath' });
     } catch (e) {
       setParsed(null);
       setFileNotes([]);
@@ -393,7 +403,10 @@ export default function KPathTool() {
               >
                 {handoffLabel && text.trim() === '' && (
                   <p className="kp-note" role="status">
-                    A structure arrived from {handoffLabel}. Paste or choose a file to replace it.
+                    {handoffLabel.startsWith('__current__')
+                      ? `Using your current structure "${handoffLabel.slice(11)}".`
+                      : `A structure arrived from ${handoffLabel}.`}{' '}
+                    Paste or choose a file to replace it.
                   </p>
                 )}
                 <label htmlFor="kp-text">POSCAR or CIF text</label>

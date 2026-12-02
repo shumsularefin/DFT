@@ -157,11 +157,14 @@ export interface SiteGrid {
   sites: number[];
   /** Largest distance of a site or lattice row from its rounded grid point, in grid units (a distortion measure). */
   maxResidual: number;
+  /** Set when the grid was taken from another sublattice (an A site placed at the cube centres of the B grid). */
+  hostElement?: string;
 }
 
 const PAIR_TOL = 0.2; // |v + w| / |v| for an antipodal pair, and |v - e| / |e| for a match to an axis
 const ORTHO_TOL = 0.25; // |cos| between two axes
 const GRID_TOL = 0.25; // largest residual from a grid point, in grid units
+const NEAREST6_GAP = 0.1; // the seventh neighbour must be at least 10 % farther than the sixth (D-128)
 
 function axesFromVectors(vs: readonly Vec3[], label: string): Vec3[] {
   const used = new Set<number>();
@@ -286,13 +289,33 @@ export function pseudocubicGrid(
   sites: readonly number[],
   opts: NeighbourOptions = {},
 ): SiteGrid {
-  const { neighbours } = magneticNeighbours(s, sites, { ...opts, shells: 1 });
-  const first = neighbours[0]!.filter((n) => n.shell === 1).map((n) => n.vector);
-  if (first.length !== 6)
-    throw new MagneticError(
-      'not-pseudocubic',
-      `The first magnetic site has ${first.length} nearest magnetic neighbours; a pseudocubic sublattice has 6.`,
-    );
+  // The six nearest magnetic neighbours of each site, not one distance shell: in a tilted or Jahn-Teller distorted
+  // perovskite the B-O-B neighbours along one axis can be 10 to 20 % closer than along the others (D-128). The six
+  // must still be clearly separated from the seventh, come in opposite pairs and be close to perpendicular.
+  const { neighbours: all } = magneticNeighbours(s, sites, { ...opts, shells: 4 });
+  const neighbours: Neighbour[][] = all.map((l, i) => {
+    const sorted = [...l].sort((x, y) => x.distance - y.distance);
+    if (sorted.length < 6)
+      throw new MagneticError(
+        'not-pseudocubic',
+        `Magnetic site ${i + 1} has ${sorted.length} magnetic neighbours nearby; a pseudocubic sublattice has 6.`,
+      );
+    const d6 = sorted[5]!.distance;
+    const d7 = sorted[6]?.distance ?? Infinity;
+    const tied = sorted.filter((n) => n.distance <= sorted[0]!.distance * (1 + NEAREST6_GAP)).length;
+    if (tied > 6)
+      throw new MagneticError(
+        'not-pseudocubic',
+        `${i === 0 ? 'The first magnetic site' : `Magnetic site ${i + 1}`} has ${tied} nearest magnetic neighbours; a pseudocubic sublattice has 6.`,
+      );
+    if (d7 < d6 * (1 + NEAREST6_GAP))
+      throw new MagneticError(
+        'not-pseudocubic',
+        `The sixth and seventh nearest magnetic neighbours of site ${i + 1} are almost equally far (${d6.toFixed(2)} and ${d7.toFixed(2)} Angstrom), so the six pseudocubic neighbours are not defined.`,
+      );
+    return sorted.slice(0, 6).map((n) => ({ ...n, shell: 1 }));
+  });
+  const first = neighbours[0]!.map((n) => n.vector);
   const raw = axesFromVectors(first, 'nearest-neighbour');
   orthogonal(raw, 'not-pseudocubic', 'pseudocubic');
   const axes = orderAxes(raw, s.lattice);
@@ -353,5 +376,43 @@ export function fccGrid(s: Structure, sites: readonly number[], opts: NeighbourO
     defaultAxis: 2,
     defaultAxisReason: 'the [111] body diagonal of the grid',
     sites: [...sites],
+  };
+}
+
+/**
+ * Pseudocubic grid of an A-site sublattice placed on the grid of a B sublattice (D-128). In a perovskite each A site
+ * sits at the centre of a cube of eight B sites, so the A sites form the same simple cubic grid shifted by (1/2, 1/2,
+ * 1/2). The rare-earth sites of a tilted perovskite are displaced too far from their ideal positions to find their own
+ * axes, so each is assigned to its cube centre on the host grid; the displacement must stay under GRID_TOL.
+ */
+export function hostedPseudocubicGrid(
+  s: Structure,
+  sites: readonly number[],
+  hostSites: readonly number[],
+  opts: NeighbourOptions = {},
+): SiteGrid {
+  const host = pseudocubicGrid(s, hostSites, opts);
+  const Einv = inv3(host.axes);
+  const r0 = vecMat(s.frac[hostSites[0]!]!, s.lattice);
+  let maxResidual = host.maxResidual;
+  const abs = sites.map((j) => {
+    const c = vecMat(sub(vecMat(s.frac[j]!, s.lattice), r0), Einv).map((x) => x - 0.5);
+    const r = c.map(Math.round);
+    const res = Math.max(...c.map((v, i) => Math.abs(v - r[i]!)));
+    maxResidual = Math.max(maxResidual, res);
+    if (res > GRID_TOL)
+      throw new MagneticError(
+        'not-pseudocubic',
+        `Site ${j + 1} is ${res.toFixed(2)} grid units away from the centre of its cube of host sites; it does not sit on an A-site grid.`,
+      );
+    return r;
+  });
+  const coords = abs.map((r) => [0, 1, 2].map((i) => r[i]! - abs[0]![i]! + 0) as unknown as Int3);
+  return {
+    ...host,
+    coords,
+    maxResidual,
+    sites: [...sites],
+    hostElement: s.species[hostSites[0]!]!,
   };
 }
