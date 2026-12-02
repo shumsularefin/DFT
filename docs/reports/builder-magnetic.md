@@ -32,4 +32,4 @@
 | `npm run verify` (format, lint, typecheck, unit tests, guards, content lint, build, links, size, contrast) | pass |
 | New unit tests: `currentStructure.test.ts` (6), `ordering.test.ts` (8) | pass |
 | New e2e: `tests/e2e/builder-magnetic.spec.ts` (drop, G and A orderings with MAGMOM, parent cell, axe on the Magnetic tab, the structure surviving a trip through the k-path and Magnetic tools, the untouched sample not saved, folder drop picker) | pass |
-| Full e2e suite (Chromium) | see the pull request |
+| Full e2e suite (Chromium) | 465 passed, 9 skipped (existing skips), 0 failed |
