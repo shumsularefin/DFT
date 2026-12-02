@@ -8,6 +8,9 @@ All notable changes to the DFT Handbook are listed here. The format follows
 ### Added
 
 - Input Builder tag cards link to the handbook topics that cover each tag (D-125).
+- The Material Builder builds FM, A, C, G and rock-salt II orderings in its Magnetic tab, with spin arrows on the 3D cell, MAGMOM in POSCAR order, a shared cell so energies compare, and a way back to the parent cell (D-127).
+- The structure you open or build is kept in your browser: the Material Builder finds it again when you come back, and the Magnetic, k-path, Input Builder and Planner tools start from it (D-127).
+- Drop a POSCAR, CONTCAR, CIF or XYZ file, or a folder of them, on the Material Builder's 3D viewer to open it; POTCAR files dropped there go to the POTCAR library (D-127).
 - Every Workflow step has the handbook's live 3D view beside its text, following the step's sections, and the Workflow index shows the five-step protocol in 3D with an "On this page" list (D-126).
 - Input Builder climbing-image NEB preset, from the VTST documentation and Henkelman et al. 2000, with a plain VASP NEB variant, the tags IMAGES, SPRING, LCLIMB and IOPT, and NEB rules V036 to V041 (D-111).
 - Materials Project U values and starting moments as labelled, editable fills in the Input Builder and the Magnetic tool, with their sources and the fits that disagree (D-111).
@@ -18,6 +21,8 @@ All notable changes to the DFT Handbook are listed here. The format follows
 - The VASPkit page holds the Workflow Handbook's full command map; output files, troubleshooting, common errors and other calculations gain the rows they were missing.
 
 ### Changed
+
+- The Planner no longer throws a React hydration error when it opens with a structure, and the Material Builder's structure menu says "Your structure" after a file is opened instead of the sample's name (D-127).
 
 - No page calls finished work a draft or coming soon: the Draft badge is gone, How to use this site shows the real ENCUT lab, and an unknown lab id now fails the build (D-125).
 - Values aligned with the author's Workflow Handbook: EDIFFG -0.005 with EDIFF 1E-6, no LMAXMIX in the band INCAR, elastic as protocol step 4 (NFREE 4, EDIFF 1E-8, ±1 kB), optics (about 3× NBANDS, ALGO Normal, NEDOS 2001), E-V points as fixed-volume relaxations, TIME 0.4 and 0.2, ALGO Fast as a Sub-Space-Matrix cause (D-110).

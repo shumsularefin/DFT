@@ -2470,6 +2470,8 @@
 
   function loadSample(key) {
     state.structure = cloneStructure(SAMPLES[key]);
+    const sel = document.getElementById('sample-select');
+    if (sel) sel.value = key;
     state.history = [];
     state.future = [];
     syncHistoryButtons();
@@ -2487,7 +2489,7 @@
     const v = e.target.value;
     if (v.startsWith('site:')) {
       const t = window.SiteBridge && window.SiteBridge.templates.find(x => 'site:' + x.id === v);
-      if (t) { loadStructureText(t.poscar, 'POSCAR', t.label); setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]); fitCameraToStructure(); }
+      if (t) { loadStructureText(t.poscar, 'POSCAR', t.label); e.target.value = v; setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]); fitCameraToStructure(); }
       return;
     }
     loadSample(v);
@@ -2507,6 +2509,7 @@
         refreshAllUI(true);
         fitCameraToStructure();
         logConsole(`Imported ${file.name} (${state.structure.atoms.length} atoms)`, 'accent');
+        markOwnStructure();
         showToast(`Loaded ${file.name}`);
       } catch (err) {
         showToast(`Parse error: ${err.message}`);
@@ -2602,7 +2605,7 @@
 
   // Tool Strip
   const TOOL_HINTS = {
-    rotate: 'Drag to rotate · Right-drag to pan · Scroll to zoom',
+    rotate: 'Drag to rotate · Right-drag to pan · Scroll to zoom · Drop files or a folder to open',
     select: 'Click an atom to inspect/select · Shift+Click for multiple',
     pan: 'Drag to pan/translate the view',
     zoom: 'Drag up/down or scroll to zoom',
@@ -3439,6 +3442,15 @@
     fitCameraToStructure();
     logConsole(`Loaded ${name} (${state.structure.atoms.length} atoms)`, 'accent');
     showToast(`Loaded ${name}`);
+    markOwnStructure();
+  }
+  // The structure menu names the sample on screen; after a file, a paste or a restore it says "Your structure".
+  function markOwnStructure() {
+    const sel = document.getElementById('sample-select');
+    const own = document.getElementById('sample-own');
+    if (!sel || !own) return;
+    own.textContent = `Your structure: ${state.structure.name || 'structure'}`.slice(0, 60);
+    sel.value = '__own';
   }
   window.VESTA = {
     onChange: fn => studioListeners.push(fn),
@@ -3477,6 +3489,16 @@
       state.magMode = 'collinear';
       state.structure.atoms.forEach((a, i) => { a.mag = [0, 0, Number(vals[i]) || 0]; });
       refreshAllUI(false);
+      updateMagModeBtns();
+      return true;
+    },
+    // Non-collinear MAGMOM: three numbers per atom, in atom order (D-127).
+    setVectorsByIndex: (vals) => {
+      if (!Array.isArray(vals) || vals.length !== 3 * state.structure.atoms.length) return false;
+      state.magMode = 'noncollinear';
+      state.structure.atoms.forEach((a, i) => { a.mag = [0, 1, 2].map(k => Number(vals[3 * i + k]) || 0); });
+      refreshAllUI(false);
+      updateMagModeBtns();
       return true;
     },
     poscarToAtomIndex: (idxs) => { const o = poscarOrder(state.structure.atoms); return idxs.map(i => o[i]).filter(i => i !== undefined); },
@@ -3493,6 +3515,7 @@
       state.magMode = 'collinear';
       state.structure.atoms.forEach(a => { a.mag = [0, 0, map[a.el] || 0]; });
       refreshAllUI(false);
+      updateMagModeBtns();
     },
     // Molecule mode (molecule.ts): read the selection, keep one structure per mode, and load without undo steps.
     getSelection: () => state.selectedAtomIndices.slice(),
@@ -3513,6 +3536,7 @@
     toast: showToast,
     log: logConsole,
     resize: () => setTimeout(updateCameraTransform, 30),
+    fit: () => fitCameraToStructure(),
     isDark: () => state.dark,
     refresh: () => refreshVaspPreview()
   };

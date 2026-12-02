@@ -6,6 +6,7 @@ import { diagonalSupercell } from '../../../lib/crystal/supercell';
 import { SymmetryClient } from '../../../lib/crystal/symmetry-client';
 import type { Structure } from '../../../lib/crystal/types';
 import { sendHandoff, takeHandoff } from '../../../lib/handoff';
+import { loadCurrent, saveCurrent } from '../../../lib/currentStructure';
 import {
   buildFiles,
   buildOutputs,
@@ -98,6 +99,8 @@ export default function MagneticTool() {
   const [enumBusy, setEnumBusy] = useState(false);
   const [chosen, setChosen] = useState<number[]>([]);
   const [status, setStatus] = useState('');
+  // Where the cell came from when the text box is empty (a hand-off or the site's current structure, D-127).
+  const [sourceNote, setSourceNote] = useState('');
   const client = useRef<SymmetryClient | null>(null);
   useEffect(() => () => client.current?.dispose(), []);
 
@@ -106,7 +109,14 @@ export default function MagneticTool() {
     const h = takeHandoff(['structure']);
     if (h && h.kind === 'structure') {
       setStructure(h.structure);
-      setStatus(`Loaded a structure from the ${h.from} tool.`);
+      setSourceNote(`Loaded a structure from the ${h.from} tool. Paste or choose a file to replace it.`);
+      return;
+    }
+    // Opened directly: start from the site's current structure (D-127).
+    const c = loadCurrent();
+    if (c) {
+      setStructure(c.structure);
+      setSourceNote(`Using your current structure "${c.label}". Paste or choose a file to replace it.`);
     }
   }, []);
 
@@ -118,6 +128,8 @@ export default function MagneticTool() {
       setStructure(r.structure);
       setWarnings(r.warnings);
       setFileError('');
+      // The reader's own cell becomes the site's current structure; the illustrative example does not.
+      if (text !== EXAMPLE_POSCAR) saveCurrent(r.structure, { from: 'magnetic' });
     } catch (e) {
       setStructure(null);
       setWarnings([]);
@@ -351,6 +363,11 @@ export default function MagneticTool() {
             1. Your cell
           </h2>
           <div className="mg-drop">
+            {sourceNote && text.trim() === '' && (
+              <p className="mg-note" role="status">
+                {sourceNote}
+              </p>
+            )}
             <label htmlFor="mg-text">Paste a POSCAR or CIF, or choose a file</label>
             <textarea
               id="mg-text"

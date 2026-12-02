@@ -51,6 +51,7 @@
         class="v-input max-w-[170px] sm:max-w-[215px] font-medium"
         aria-label="Structure"
       >
+        <option value="__own" id="sample-own" hidden disabled>Your structure</option>
         <optgroup label="Samples">
           <option value="nio_afm">NiO (AFM-II Rocksalt)</option>
           <option value="batio3">BaTiO3 (Tetragonal Perovskite)</option>
@@ -484,7 +485,7 @@
           class="px-2 py-1 rounded-md text-[10.5px] text-sub border border-subtle backdrop-blur-sm"
           style="background: color-mix(in srgb, var(--st-bg-card) 82%, transparent)"
         >
-          Drag to rotate · Right-drag to pan · Scroll to zoom
+          Drag to rotate · Right-drag to pan · Scroll to zoom · Drop files or a folder to open
         </div>
       </div>
 
@@ -1368,25 +1369,103 @@
           </div>
         </div>
 
-        <!-- Orderings (FM, AFM-A/C/G and others) are built and compared in the site's Magnetic tool (D-108) -->
-        <div class="space-y-1">
-          <p class="text-[10px] leading-snug text-sub">
-            To try FM and AFM orderings, open this structure in the Magnetic tool. It builds every ordering in
-            the supercell you choose and compares their energies once the runs are done.
-          </p>
+        <!-- Orderings (FM, A, C, G, rock-salt II) are built here on the 3D cell, with the site's tested ordering code (D-127) -->
+        <div id="mag-order-card" class="space-y-1.5" data-mode-only="crystal">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-semibold uppercase text-mut">Magnetic ordering</span>
+            <a
+              class="text-[10px] text-blue-500 hover:underline"
+              href="/handbook/05-practical-choices/magnetic-orderings/"
+              >What FM, A, C, G mean</a
+            >
+          </div>
+          <div class="grid grid-cols-5 gap-1" role="group" aria-label="Build a magnetic ordering">
+            <button
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              data-order="FM"
+              title="Ferromagnetic: every magnetic site up"
+            >
+              FM
+            </button>
+            <button
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              data-order="A"
+              title="A-type: ferromagnetic planes, stacked up, down, up along one axis"
+            >
+              A
+            </button>
+            <button
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              data-order="C"
+              title="C-type: ferromagnetic chains along one axis, antiparallel to their neighbours"
+            >
+              C
+            </button>
+            <button
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              data-order="G"
+              title="G-type: every nearest magnetic neighbour antiparallel"
+            >
+              G
+            </button>
+            <button
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              data-order="RS2"
+              title="Rock-salt type II: ferromagnetic (111) planes stacked antiparallel, as in NiO and MnO"
+            >
+              RS-II
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="text-[9.5px] text-mut block"
+              >Cell
+              <select id="mag-order-cell" class="v-input w-full text-[10.5px]">
+                <option value="minimal">Smallest</option>
+                <option value="common" title="One cell that holds FM, A, C and G, so their energies compare">
+                  Shared FM/A/C/G
+                </option>
+                <option value="as-given">Keep this cell</option>
+              </select></label
+            >
+            <label class="text-[9.5px] text-mut block"
+              >A / C axis
+              <select id="mag-order-axis" class="v-input w-full text-[10.5px]">
+                <option value="auto">Automatic</option>
+                <option value="0">First grid axis</option>
+                <option value="1">Second grid axis</option>
+                <option value="2">Third grid axis</option>
+              </select></label
+            >
+          </div>
+          <div>
+            <div class="text-[9.5px] text-mut">Magnetic elements and starting moment (μB)</div>
+            <div id="mag-order-els" class="space-y-1 pt-0.5"></div>
+            <button type="button" id="mag-order-mp" class="text-[10px] text-blue-500 hover:underline">
+              Fill Materials Project starting moments
+            </button>
+          </div>
+          <p
+            id="mag-order-status"
+            class="text-[10px] leading-snug text-sub"
+            role="status"
+            aria-live="polite"
+          ></p>
+          <button type="button" id="mag-order-parent" class="v-btn w-full text-[10.5px] py-1" hidden>
+            Back to the parent cell
+          </button>
           <button
             type="button"
             id="btn-mag-to-tool"
-            class="v-btn w-full text-[10.5px] py-1"
-            title="Open this structure in the Magnetic configuration tool"
+            class="text-[10px] text-blue-500 hover:underline text-left"
+            title="Enumerate every distinct ordering, analyse finished runs and fit exchange constants in the Magnetic tool"
           >
-            Make orderings in the Magnetic tool
+            Enumerate all orderings or fit J in the Magnetic tool
           </button>
-          <a
-            class="block text-[10px] text-blue-500 hover:underline"
-            href="/handbook/05-practical-choices/magnetic-orderings/"
-            >What FM, A, C, G and type-II orderings mean (handbook)</a
-          >
           <div class="grid grid-cols-2 gap-1 pt-1">
             <button
               type="button"

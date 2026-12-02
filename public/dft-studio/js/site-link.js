@@ -17,19 +17,328 @@
   if (og) og.innerHTML = B.templates.map((t) => `<option value="site:${esc(t.id)}">${esc(t.label)}</option>`).join('');
 
   // ---------------------------------------------------------------- incoming hand-off from a site tool
+  const isCrystal = () => {
+    const r = document.getElementById('studio-root');
+    return !r || r.dataset.mode !== 'molecule';
+  };
+  const expand = (magmom) => {
+    const vals = [];
+    magmom.trim().split(/\s+/).forEach((tok) => {
+      const m = /^(\d+)\*(.+)$/.exec(tok);
+      if (m) for (let i = 0; i < Number(m[1]); i++) vals.push(Number(m[2]));
+      else vals.push(Number(tok));
+    });
+    return vals;
+  };
+  // MAGMOM in POSCAR order: N values (collinear) or 3N (non-collinear, applied as vectors).
+  function applyMagmom(magmom) {
+    if (!magmom) return false;
+    const vals = expand(magmom);
+    if (V.setMomentsByIndex(vals)) return true;
+    return !!(V.setVectorsByIndex && V.setVectorsByIndex(vals));
+  }
   const inc = B.takeIncoming();
   if (inc) {
     V.loadText(inc.poscar, 'POSCAR', inc.label);
-    if (inc.magmom) {
-      const vals = [];
-      inc.magmom.trim().split(/\s+/).forEach((tok) => {
-        const m = /^(\d+)\*(.+)$/.exec(tok);
-        if (m) for (let i = 0; i < Number(m[1]); i++) vals.push(Number(m[2]));
-        else vals.push(Number(tok));
-      });
-      if (V.setMomentsByIndex(vals)) V.log('MAGMOM from the hand-off applied to the atoms', 'accent');
-    }
+    if (applyMagmom(inc.magmom)) V.log('MAGMOM from the hand-off applied to the atoms', 'accent');
     V.log(`Opened "${inc.label}" from the site (${inc.from})`, 'accent');
+  }
+
+  // ---------------------------------------------------------------- the site's current structure (D-127)
+  // The crystal open here is kept in this browser (localStorage), so leaving for another tool and coming back
+  // finds it again, and the other tools start from it. Molecule mode keeps its own molecule.
+  const ago = (t) => {
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+  };
+  /** Load the current structure into the viewer; false when there is none. */
+  function restoreCurrent() {
+    const c = B.loadCurrent && B.loadCurrent();
+    if (!c) return false;
+    try {
+      V.loadFresh(c.poscar, 'POSCAR', c.label);
+    } catch (e) {
+      return false;
+    }
+    applyMagmom(c.magmom);
+    V.log(`Restored "${c.label}" (your current structure, saved ${ago(c.savedAt)})`, 'accent');
+    return true;
+  }
+  window.StudioRestoreCurrent = restoreCurrent;
+  const restored = !inc && isCrystal() && restoreCurrent();
+  // The untouched start-up sample is not the reader's structure: it is not saved over a real one.
+  const sig = () => `${V.getPOSCAR()}\n${V.getMAGMOM()}`;
+  const bootSig = !inc && !restored ? sig() : null;
+  const magmomNow = () => (V.hasMagnetism() ? V.getMAGMOM().replace(/^\s*MAGMOM\s*=\s*/i, '') : undefined);
+  let saveTimer = null;
+  let dirty = false;
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (!dirty || !isCrystal() || !B.saveCurrent) return;
+    dirty = false;
+    if (bootSig !== null && sig() === bootSig) return;
+    B.saveCurrent(V.getPOSCAR(), name(), magmomNow());
+  }
+  V.onChange(() => {
+    if (!isCrystal()) return;
+    dirty = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 300);
+  });
+  // Leaving the page (a link, another tool) must not lose the last edit still waiting for the timer.
+  window.addEventListener('pagehide', () => { dirty = true; saveNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { dirty = true; saveNow(); } });
+
+  // ---------------------------------------------------------------- magnetic orderings in the Magnetic tab (D-127)
+  // FM, A, C, G and rock-salt II are built with the site's ordering code (SiteBridge.ordering), so the cell,
+  // the signs and MAGMOM are the ones the Magnetic tool and its golden tests give. The cell an ordering was
+  // built from is kept as its parent: the next ordering starts from the parent, not from the supercell.
+  const ordEls = $('mag-order-els');
+  const ordStatus = $('mag-order-status');
+  const ordParentBtn = $('mag-order-parent');
+  let parent = null; // { poscar, name, vals } the cell the last ordering was built from
+  let lastOrdered = null; // getPOSCAR() of the ordered cell, to know it is still on screen
+  const typed = {}; // element -> typed magnitude text
+  const off = new Set(); // elements unticked by the reader
+  const on = new Set(); // non-default elements ticked by the reader
+  let elKey = '';
+  const baseCell = () => {
+    const p = V.getPOSCAR();
+    if (parent && p === lastOrdered) return parent;
+    return null;
+  };
+  const basePoscar = () => (baseCell() || { poscar: V.getPOSCAR() }).poscar;
+  function existingMag(el) {
+    const s = V.getStructure();
+    let m = 0;
+    s.atoms.forEach((a) => { if (a.el === el) m = Math.max(m, Math.hypot(a.mag[0], a.mag[1], a.mag[2])); });
+    return m > 1e-3 ? String(Number(m.toFixed(3))) : '';
+  }
+  function renderOrderEls(force) {
+    if (!ordEls) return;
+    const p = basePoscar();
+    const species = [...new Set(V.getStructure().atoms.map((a) => a.el))];
+    const cand = B.magneticCandidates(p);
+    const key = species.join(' ') + '|' + cand.join(' ');
+    if (!force && key === elKey) return;
+    elKey = key;
+    ordEls.innerHTML = species.map((el) => {
+      const ticked = (cand.includes(el) && !off.has(el)) || on.has(el);
+      const v = typed[el] !== undefined ? typed[el] : existingMag(el);
+      return `<div class="flex items-center gap-1.5 text-[10.5px]">
+        <label class="flex items-center gap-1 flex-1 text-sub"><input type="checkbox" data-mag-el="${esc(el)}" ${ticked ? 'checked' : ''} /> ${esc(el)}</label>
+        <input type="number" min="0" step="0.1" class="v-input w-20 text-center font-mono-code" data-mag-val="${esc(el)}" value="${esc(v)}" placeholder="μB" aria-label="Starting moment of ${esc(el)} in Bohr magnetons" ${ticked ? '' : 'disabled'} />
+      </div>`;
+    }).join('');
+    ordEls.querySelectorAll('[data-mag-el]').forEach((c) => {
+      c.onchange = () => {
+        const el = c.dataset.magEl;
+        const isCand = B.magneticCandidates(basePoscar()).includes(el);
+        if (c.checked) { off.delete(el); if (!isCand) on.add(el); } else { on.delete(el); if (isCand) off.add(el); }
+        const inp = ordEls.querySelector(`[data-mag-val="${CSS.escape(el)}"]`);
+        if (inp) inp.disabled = !c.checked;
+      };
+    });
+    ordEls.querySelectorAll('[data-mag-val]').forEach((i) => {
+      i.oninput = () => { typed[i.dataset.magVal] = i.value; };
+    });
+  }
+  function orderElements() {
+    return [...ordEls.querySelectorAll('[data-mag-el]')].filter((c) => c.checked).map((c) => c.dataset.magEl);
+  }
+  function setOrdStatus(text, isError) {
+    if (!ordStatus) return;
+    ordStatus.textContent = text;
+    ordStatus.classList.toggle('text-red-500', !!isError);
+  }
+  function syncParentBtn() {
+    if (!ordParentBtn) return;
+    const b = baseCell();
+    ordParentBtn.hidden = !b;
+    ordParentBtn.style.display = b ? '' : 'none'; // .v-btn sets display, which beats [hidden]
+    if (b) ordParentBtn.textContent = `Back to the parent cell (${b.natoms} atoms)`;
+  }
+  function buildOrder(kind) {
+    const base = baseCell() || (() => {
+      const s = V.getStructure();
+      const order = V.poscarToAtomIndex(s.atoms.map((_, i) => i));
+      return { poscar: V.getPOSCAR(), name: name(), natoms: s.atoms.length, mode: V.getMagMode(), mags: order.map((i) => s.atoms[i].mag.slice()) };
+    })();
+    const els = orderElements();
+    const magnitudes = {};
+    els.forEach((el) => {
+      const inp = ordEls.querySelector(`[data-mag-val="${CSS.escape(el)}"]`);
+      const v = inp ? Number(inp.value) : NaN;
+      if (inp && inp.value.trim() !== '' && v > 0) magnitudes[el] = v;
+    });
+    const axisSel = $('mag-order-axis').value;
+    const r = B.ordering(base.poscar, {
+      kind,
+      axis: axisSel === 'auto' ? 'auto' : Number(axisSel),
+      cell: $('mag-order-cell').value,
+      elements: els,
+      magnitudes,
+    });
+    if (!r.ok) { setOrdStatus(r.error, true); return; }
+    V.applyPOSCAR(r.poscar, `${r.label}: built from the ${base.natoms}-atom parent cell`);
+    V.setMomentsByIndex(r.values);
+    if (V.fit) V.fit();
+    parent = base;
+    lastOrdered = V.getPOSCAR();
+    const vec = $('chk-vectors');
+    if (vec && !vec.checked) vec.click();
+    const cells = r.det === 1 ? 'the same cell' : `${r.det} copies of the parent cell`;
+    setOrdStatus(`${r.label}: ${r.values.length} atoms (${cells}), ${r.up} up and ${r.down} down. Computed from your cell; MAGMOM below is in POSCAR order. ${r.notes.slice(0, 2).join(' ')}`);
+    document.querySelectorAll('[data-order]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === kind)));
+    syncParentBtn();
+    V.toast(`${r.label} built`);
+  }
+  if (ordEls) {
+    document.querySelectorAll('[data-order]').forEach((b) => {
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => buildOrder(b.dataset.order);
+    });
+    const mp = $('mag-order-mp');
+    if (mp) mp.onclick = () => {
+      const els = orderElements();
+      if (!els.length) { setOrdStatus('Tick a magnetic element first.', true); return; }
+      const vals = B.mpMagmom(els);
+      els.forEach((el) => { typed[el] = String(vals[el]); });
+      renderOrderEls(true);
+      setOrdStatus('Materials Project starting moments filled (S-034). They only seed the run: check the final moments in OUTCAR, and change them if your system needs another spin state.');
+    };
+    if (ordParentBtn) ordParentBtn.onclick = () => {
+      const b = baseCell();
+      if (!b) return;
+      V.applyPOSCAR(b.poscar, 'Back to the parent cell');
+      if (V.fit) V.fit();
+      if (b.mode === 'noncollinear') V.setVectorsByIndex(b.mags.flat()); else V.setMomentsByIndex(b.mags.map((m) => m[2]));
+      parent = null; lastOrdered = null;
+      document.querySelectorAll('[data-order]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+      setOrdStatus('');
+      syncParentBtn();
+    };
+    renderOrderEls(true);
+    syncParentBtn();
+    V.onChange(() => { renderOrderEls(false); syncParentBtn(); });
+  }
+
+  // ---------------------------------------------------------------- drop files or a folder on the 3D viewer (D-127)
+  // As in VESTA: drop a POSCAR, CONTCAR, CIF or XYZ (or a folder of them) on the viewer to open it. A folder
+  // with several structures shows a list to pick from; POTCAR files go to the POTCAR library (step 2).
+  // Files are read in this browser and never uploaded.
+  const vp = $('viewport-wrap');
+  const STRUCT_RE = /(^(POSCAR|CONTCAR)([._-].*)?$)|(\.(vasp|poscar|contcar|cif|xyz)$)/i;
+  const POT_RE = /^POTCAR([._-].*)?$/i;
+  const MAX_DROP = 2000; // files read from one folder drop
+  function readEntry(entry, path, out) {
+    return new Promise((resolve) => {
+      if (out.length >= MAX_DROP) { resolve(); return; }
+      if (entry.isFile) {
+        entry.file((f) => { out.push({ file: f, path: path + f.name }); resolve(); }, () => resolve());
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const all = [];
+        const more = () => reader.readEntries(async (batch) => {
+          if (!batch.length) {
+            for (const e of all) await readEntry(e, `${path}${entry.name}/`, out);
+            resolve();
+          } else { all.push(...batch); more(); }
+        }, () => resolve());
+        more();
+      } else resolve();
+    });
+  }
+  async function droppedFiles(dt) {
+    const out = [];
+    const items = dt.items ? [...dt.items] : [];
+    const entries = items.map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter(Boolean);
+    if (entries.length) {
+      for (const e of entries) await readEntry(e, '', out);
+      return out;
+    }
+    return [...(dt.files || [])].map((f) => ({ file: f, path: f.name }));
+  }
+  // Prefer the relaxed CONTCAR, then POSCAR, then the rest, shallow paths first.
+  const rank = (p) => {
+    const base = p.split('/').pop();
+    return (/^CONTCAR/i.test(base) ? 0 : /^POSCAR/i.test(base) ? 1 : 2) * 100 + p.split('/').length;
+  };
+  async function openDropped(item) {
+    try {
+      const text = await item.file.text();
+      const label = item.path.replace(/\.(cif|vasp|xyz|poscar|contcar)$/i, '');
+      V.loadText(text, item.file.name, label);
+      if (window.StudioKit && window.StudioKit.S && window.StudioKit.S.stage !== 'structure' && window.StudioKit.go) window.StudioKit.go('structure');
+    } catch (e) {
+      V.toast(`Could not read ${item.path}: ${e.message}`);
+    }
+  }
+  let picker = null;
+  function closePicker() { if (picker) { picker.remove(); picker = null; } }
+  function showPicker(list) {
+    closePicker();
+    picker = document.createElement('div');
+    picker.className = 'drop-picker';
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-label', 'Choose a structure to open');
+    picker.innerHTML = `<div class="drop-picker-head"><b>${list.length} structures found</b><button type="button" class="v-btn py-0.5 px-2 text-[10.5px]" data-close>Close</button></div>
+      <div class="drop-picker-list">${list.map((it, i) => `<button type="button" class="drop-picker-row font-mono-code" data-i="${i}">${esc(it.path)}</button>`).join('')}</div>`;
+    vp.appendChild(picker);
+    picker.querySelector('[data-close]').onclick = closePicker;
+    picker.querySelectorAll('[data-i]').forEach((b) => {
+      b.onclick = () => {
+        picker.querySelectorAll('[data-i]').forEach((x) => x.removeAttribute('aria-current'));
+        b.setAttribute('aria-current', 'true');
+        openDropped(list[Number(b.dataset.i)]);
+      };
+    });
+    picker.onkeydown = (e) => { if (e.key === 'Escape') { closePicker(); vp.focus(); } };
+    const first = picker.querySelector('[data-i]');
+    if (first) first.focus();
+  }
+  async function handleDrop(dt) {
+    const files = await droppedFiles(dt);
+    if (!files.length) return;
+    const structs = files.filter((f) => STRUCT_RE.test(f.path.split('/').pop())).sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
+    const pots = files.filter((f) => POT_RE.test(f.path.split('/').pop()));
+    const notes = [];
+    if (pots.length && T.importPotcarFiles) {
+      const fs = pots.map((p) => { try { Object.defineProperty(p.file, 'webkitRelativePath', { value: p.path }); } catch (e) { /* read-only in some browsers */ } return p.file; });
+      T.importPotcarFiles(fs).catch((e) => V.toast(`Could not read the POTCAR files: ${e.message}`));
+      notes.push(`${pots.length} POTCAR file${pots.length === 1 ? '' : 's'} sent to the POTCAR library`);
+    }
+    if (structs.length === 1 || (structs.length && files.length === 1)) await openDropped(structs[0]);
+    else if (structs.length > 1) { await openDropped(structs[0]); showPicker(structs); }
+    else if (files.length === 1 && !pots.length) {
+      // A file with another name (for example a renamed POSCAR): try it as a structure.
+      await openDropped(files[0]);
+    }
+    const others = files.length - structs.length - pots.length;
+    if (structs.length > 1) notes.push(`opened ${structs[0].path}; pick another from the list`);
+    if (others > 0 && files.length > 1) notes.push(`${others} other file${others === 1 ? '' : 's'} ignored (outputs open in step 5, Analyze, or in Calculation review)`);
+    if (!structs.length && !pots.length && files.length > 1) V.toast('No POSCAR, CONTCAR, CIF, XYZ or POTCAR file in what was dropped.');
+    if (notes.length) V.log(`Dropped ${files.length} file${files.length === 1 ? '' : 's'}: ${notes.join('; ')}.`, 'accent');
+  }
+  // A file dropped elsewhere in the workspace would make the browser open it and leave the page.
+  const root = document.getElementById('studio-root');
+  if (root) {
+    root.addEventListener('dragover', (e) => { if (vp && vp.contains(e.target)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; });
+    root.addEventListener('drop', (e) => { if (vp && vp.contains(e.target)) return; e.preventDefault(); });
+  }
+  if (vp) {
+    let depth = 0;
+    const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+    vp.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; vp.classList.add('drop-active'); });
+    vp.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    vp.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) vp.classList.remove('drop-active'); });
+    vp.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      vp.classList.remove('drop-active');
+      handleDrop(e.dataTransfer).catch((err) => V.toast(`Could not open what was dropped: ${err.message}`));
+    });
   }
 
   // ---------------------------------------------------------------- structure checks B001 to B012

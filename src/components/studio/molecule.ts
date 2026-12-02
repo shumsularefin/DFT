@@ -596,7 +596,9 @@ export function initMolecule(): void {
         const s = stash[next];
         if (s) V!.restore(s);
         else if (next === 'molecule') loadPreset('ethanol', 'fresh');
-        else V!.loadSampleKey('nio_afm');
+        // Back to crystal with nothing stashed: the site's current structure (D-127), else the sample.
+        else if (!(window as unknown as { StudioRestoreCurrent?: () => boolean }).StudioRestoreCurrent?.())
+          V!.loadSampleKey('nio_afm');
       }
     }
     for (const a of root!.querySelectorAll<HTMLAnchorElement>('.builder-mode-link')) {
