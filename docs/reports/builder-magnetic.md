@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-02
 - **Branch:** `claude/serene-tesla-v0jcr2` (from `main` at 875f6c5)
-- **Decisions:** D-127, D-128 and D-129 (follow-ups the same day). **Questions:** none opened.
+- **Decisions:** D-127, D-128, D-129 and D-130 (follow-ups the same day). **Questions:** none opened.
 
 ## What the owner asked
 
@@ -43,6 +43,10 @@ The owner tried the first version on a relaxed Pbnm NdCuO3 cell: only FM worked,
 - **Already there (answered to the owner):** per-element show and hide, colour and polyhedra (Boundary tab, Species & Polyhedra); visual boundary; Ball & Stick, Polyhedral, Space-Filling, Stick and Wireframe; atom, bond and polyhedra sliders; atom labels; supercell and transformation matrix, vacuum, slab, catalyst slab and overlayers (Cell and Catalyst tabs); substitution, vacancy, interstitial and selective dynamics (Atoms tab); symmetry; distance, angle and dihedral tools; undo; image snapshot; POSCAR and CIF export.
 - **Added:** Show Bonds; arrows of one length (option to follow |m|); lattice planes (hkl) with d-spacing; doping, strain and rattle with seeds; ordering notes in a disclosure; boundary fields wide enough for -0.05.
 - Unit tests: `src/components/studio/design.test.ts` (7: cubic and hexagonal d-spacing against the closed forms, plane polygons, strain, doping, rattle bounds, generator). e2e: `tests/e2e/builder-design.spec.ts`.
+
+## Follow-up (D-130): duplicates removed from the Magnetic tool
+
+The owner asked to keep the Magnetic tool only for what the Builder does not do. Removed: the FM, A-type, C-type, G-type and Rock-salt II tabs with their 3D views, and the Custom per-site tab. Kept: Standard set (which orderings go into one comparable cell and zip), Enumerate, Analyse, moments, cell policy, DFT+U, downloads and hand-offs, with a "Show the files of" menu and a link to the Builder. The handbook overview (module 11) and the tools list now say which tool does what. `tests/e2e/magnetic.spec.ts` was updated to the new tabs: the golden checks (atom counts, common cell, axis, enumeration classes, analysis) are unchanged; the keyboard test now walks the three tabs, and the per-site keyboard test moved with the feature to the Builder's per-atom test.
 
 ## Checks
 

@@ -67,7 +67,7 @@ export const STAGES: WorkspaceStage[] = [
         id: 'magnetic',
         title: 'Magnetic configuration tool',
         href: '/tools/magnetic/',
-        text: 'Enumerate every distinct collinear ordering of your cell, download POSCAR, MAGMOM and INCAR files for each, and fit exchange constants from the finished runs.',
+        text: 'Find the magnetic ground state: a comparable set of orderings or every distinct one, as one zip of VASP inputs, then rank the finished runs and fit exchange constants. Single orderings are built in the Material Builder.',
       },
     ],
   },

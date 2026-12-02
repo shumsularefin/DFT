@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import Scene from '../../scene/Scene';
 import Badge from '../../ui/Badge';
 import { readStructure } from '../../../lib/crystal/io';
 import { diagonalSupercell } from '../../../lib/crystal/supercell';
@@ -20,10 +19,8 @@ import { MP_MAGMOM_NOTES, MP_U_NOTES, mpLdau, mpMagmom } from '../../../lib/vasp
 import {
   bondStatistics,
   configurationFromClass,
-  customOrdering,
   enumerateCollinear,
   isTrulyAntiferro,
-  NAMED_LABEL,
   type MagneticConfiguration,
   type NamedKind,
 } from '../../../lib/magnetism/orderings';
@@ -41,7 +38,6 @@ import {
   EXAMPLE_POSCAR,
   NAMED,
   buildNamed,
-  sceneFor,
   suggestedElements,
   type Axis,
 } from './magneticModel';
@@ -51,18 +47,22 @@ import './magnetic.css';
 const AnalysePanel = lazy(() => import('./AnalysePanel'));
 
 const MAX_BYTES = 25 * 1024 * 1024;
-type BuildTab = NamedKind | 'custom' | 'enumerate';
+// D-130: single orderings, their 3D view and per-site spins are built in the Material Builder. This tool keeps
+// what the Builder does not do: a comparable set of orderings in one zip, enumeration, and the analysis of runs.
+type BuildTab = 'set' | 'enumerate';
 type Tab = BuildTab | 'analyse';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'FM', label: 'FM' },
-  { id: 'A', label: 'A-type' },
-  { id: 'C', label: 'C-type' },
-  { id: 'G', label: 'G-type' },
-  { id: 'RS2', label: 'Rock-salt II' },
-  { id: 'custom', label: 'Custom' },
+  { id: 'set', label: 'Standard set' },
   { id: 'enumerate', label: 'Enumerate' },
   { id: 'analyse', label: 'Analyse' },
 ];
+const KIND_LABEL: Record<NamedKind, string> = {
+  FM: 'FM',
+  A: 'A-type',
+  C: 'C-type',
+  G: 'G-type',
+  RS2: 'Rock-salt II',
+};
 const num = (t: string | undefined): number => (t === undefined || t.trim() === '' ? NaN : Number(t));
 
 /** The magnetic configuration tool (M13.2): cell in, collinear orderings and VASP files out. All in this page. */
@@ -74,9 +74,9 @@ export default function MagneticTool() {
   const [isExample, setIsExample] = useState(false);
   const [elements, setElements] = useState<string[]>([]);
   const [mags, setMags] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState<Tab>('G');
-  // The Analyse tab works on the set from the last build tab (named batch, custom or enumerated).
-  const [lastBuild, setLastBuild] = useState<BuildTab>('G');
+  const [tab, setTab] = useState<Tab>('set');
+  // The Analyse tab works on the set from the last build tab (standard set or enumerated).
+  const [lastBuild, setLastBuild] = useState<BuildTab>('set');
   useEffect(() => {
     if (tab !== 'analyse') setLastBuild(tab);
   }, [tab]);
@@ -84,15 +84,12 @@ export default function MagneticTool() {
   const [axis, setAxis] = useState<Axis>('auto');
   const [common, setCommon] = useState(true);
   const [batch, setBatch] = useState<NamedKind[]>([...BATCH_DEFAULT]);
-  const [poly, setPoly] = useState(false);
-  const [cells, setCells] = useState(false);
   const [ldauOn, setLdauOn] = useState(false);
   const [ldau, setLdau] = useState<Record<string, { l: string; u: string; j: string }>>({});
   const [ldauMsg, setLdauMsg] = useState('');
   const [split, setSplit] = useState(false);
-  const [signs, setSigns] = useState<number[]>([]);
-  const [siteMags, setSiteMags] = useState<string[]>([]);
-  const [sel, setSel] = useState(0);
+  // Which configuration's files are shown (index into the export set).
+  const [pick, setPick] = useState(0);
   const [dims, setDims] = useState<[number, number, number]>([1, 1, 1]);
   const [classes, setClasses] = useState<MagneticConfiguration[] | null>(null);
   const [enumMsg, setEnumMsg] = useState('');
@@ -142,9 +139,7 @@ export default function MagneticTool() {
     if (!structure) return;
     const sug = suggestedElements(structure);
     setElements(sug.length ? sug : []);
-    setSigns(structure.species.map(() => 0));
-    setSiteMags(structure.species.map(() => ''));
-    setSel(0);
+    setPick(0);
     setClasses(null);
     setChosen([]);
     setEnumMsg('');
@@ -161,46 +156,18 @@ export default function MagneticTool() {
   }, [elements, mags]);
   const missing = elements.filter((e) => !((magnitudes[e] ?? 0) > 0));
 
-  const named = bt !== 'custom' && bt !== 'enumerate';
+  const named = bt === 'set';
   const built = useMemo(
     () =>
-      structure && elements.length
-        ? buildNamed(structure, batch, named ? (bt as NamedKind) : null, axis, elements, common)
+      structure && elements.length && named
+        ? buildNamed(structure, batch, null, axis, elements, common)
         : { batch: [], det: 1 },
-    [structure, elements, batch, bt, named, axis, common],
+    [structure, elements, batch, named, axis, common],
   );
 
-  const customConfig = useMemo<MagneticConfiguration | null>(() => {
-    if (!structure || signs.length !== structure.species.length) return null;
-    try {
-      const m = siteMags.map((t) => (t.trim() === '' ? NaN : Number(t)));
-      const withMag = structure.species.map((el, j) => (m[j]! > 0 ? m[j]! : (magnitudes[el] ?? NaN)));
-      const ok = signs.every((s, j) => s === 0 || withMag[j]! > 0);
-      return customOrdering(
-        structure,
-        signs,
-        ok ? withMag.map((x, j) => (signs[j] === 0 ? 0 : x)) : undefined,
-      );
-    } catch {
-      return null;
-    }
-  }, [structure, signs, siteMags, magnitudes]);
-
-  const active: MagneticConfiguration | null =
-    bt === 'custom'
-      ? customConfig
-      : bt === 'enumerate'
-        ? (classes?.find((_, i) => chosen[0] === i) ?? classes?.[0] ?? null)
-        : (built.current ?? null);
-
   const exportSet: MagneticConfiguration[] =
-    bt === 'custom'
-      ? customConfig && customConfig.magneticSites.length
-        ? [customConfig]
-        : []
-      : bt === 'enumerate'
-        ? (classes ?? []).filter((_, i) => chosen.includes(i))
-        : built.batch;
+    bt === 'enumerate' ? (classes ?? []).filter((_, i) => chosen.includes(i)) : built.batch;
+  const active: MagneticConfiguration | null = exportSet[pick] ?? exportSet[0] ?? null;
 
   const ldauSpec = useMemo<LdauSpec | undefined>(() => {
     if (!ldauOn) return undefined;
@@ -237,22 +204,8 @@ export default function MagneticTool() {
   const activeOut = outputs.list.find((o) => o.config === active) ?? outputs.list[0];
   const files = useMemo(
     () =>
-      outputs.list.length
-        ? buildFiles(outputs.list, { magnitudes, separateCells: !common && bt !== 'custom' })
-        : [],
-    [outputs.list, magnitudes, common, bt],
-  );
-
-  const spec = useMemo(
-    () =>
-      active
-        ? sceneFor(active, magnitudes, {
-            polyhedra: poly,
-            repeat: cells,
-            ...(tab === 'custom' ? { selected: sel } : {}),
-          })
-        : null,
-    [active, magnitudes, poly, cells, tab, sel],
+      outputs.list.length ? buildFiles(outputs.list, { magnitudes, separateCells: !common && named }) : [],
+    [outputs.list, magnitudes, common, named],
   );
 
   const onFile = async (f: File | undefined) => {
@@ -266,7 +219,7 @@ export default function MagneticTool() {
   };
 
   const download = async (name: string, list: ConfigOutput[]) => {
-    const sub = buildFiles(list, { magnitudes, separateCells: !common && bt !== 'custom' });
+    const sub = buildFiles(list, { magnitudes, separateCells: !common && named });
     try {
       const zipped = totalBytes(sub) > ZIP_WORKER_THRESHOLD ? await zipProjectAsync(sub) : zipProject(sub);
       downloadBlob(name, zipped as BlobPart, 'application/zip');
@@ -309,25 +262,6 @@ export default function MagneticTool() {
     document.getElementById(`mg-tab-${next.id}`)?.focus();
   };
 
-  const onSiteKey = (e: React.KeyboardEvent, j: number) => {
-    if (!structure) return;
-    const set = (v: number) => {
-      e.preventDefault();
-      setSigns((s) => s.map((x, k) => (k === j ? v : x)));
-    };
-    const k = e.key.toLowerCase();
-    if (k === 'u') set(1);
-    else if (k === 'd') set(-1);
-    else if (k === '0') set(0);
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const n = structure.species.length;
-      const to = (j + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
-      setSel(to);
-      document.getElementById(`mg-site-${to}`)?.focus();
-    }
-  };
-
   const { nn, af } = useMemo(() => {
     if (!active || active.magneticSites.length === 0) return { nn: undefined, af: null as boolean | null };
     try {
@@ -351,9 +285,13 @@ export default function MagneticTool() {
         <div>
           <h1>Magnetic configuration tool</h1>
           <p>
-            Give a cell, pick an ordering, and get the supercell, the up and down arrows, and the POSCAR,
-            MAGMOM and INCAR lines for each configuration. Collinear orderings only. Nothing leaves your
-            browser.
+            Find the magnetic ground state: build a set of orderings in one comparable cell, or enumerate
+            every distinct arrangement, download them as one zip of VASP inputs, then rank the finished runs
+            and fit exchange constants. Collinear orderings only. Nothing leaves your browser.
+          </p>
+          <p className="mg-note">
+            To build or view one ordering with 3D spin arrows, or set a moment on any atom, use the{' '}
+            <a href="/builder/">Material Builder</a> (Magnetic tab).
           </p>
         </div>
       </header>
@@ -597,9 +535,9 @@ export default function MagneticTool() {
           </div>
           <section aria-labelledby="mg-view" className="card tool-card mg-card mg-centre">
             <h2 id="mg-view" className="card-h">
-              Ordering
+              Configurations
             </h2>
-            <div role="tablist" aria-label="Ordering" className="tabbar mg-tabs">
+            <div role="tablist" aria-label="Configurations" className="tabbar mg-tabs">
               {TABS.map((t, i) => (
                 <button
                   key={t.id}
@@ -617,28 +555,35 @@ export default function MagneticTool() {
             </div>
             <div role="tabpanel" aria-labelledby={`mg-tab-${tab}`} className="mg-panel">
               {!structure && <p>Give a cell on the left to see the ordering.</p>}
-              {structure && named && tab !== 'analyse' && (
+              {structure && tab === 'set' && (
                 <>
                   <p className="mg-note">
-                    {NAMED_LABEL[tab as NamedKind]}. <a href="/handbook/">Why orderings differ (handbook)</a>.
+                    Tick the orderings to build in one cell and download together. Their energies can then be
+                    compared directly.{' '}
+                    <a href="/handbook/05-practical-choices/magnetic-orderings/">What FM, A, C, G mean</a>.
                   </p>
-                  <label className="mg-check">
-                    <input
-                      type="checkbox"
-                      checked={batch.includes(tab as NamedKind)}
-                      onChange={(e) =>
-                        setBatch((b) =>
-                          e.target.checked
-                            ? NAMED.filter((k) => k === tab || b.includes(k))
-                            : b.filter((k) => k !== tab),
-                        )
-                      }
-                    />
-                    Include {TABS.find((t) => t.id === tab)!.label} in "Download all"
-                  </label>
-                  {(tab === 'A' || tab === 'C') && (
+                  <fieldset className="mg-fieldset">
+                    <legend>Orderings in the set</legend>
+                    {NAMED.map((k) => (
+                      <label key={k} className="mg-check">
+                        <input
+                          type="checkbox"
+                          checked={batch.includes(k)}
+                          onChange={(e) =>
+                            setBatch((b) =>
+                              e.target.checked
+                                ? NAMED.filter((x) => x === k || b.includes(x))
+                                : b.filter((x) => x !== k),
+                            )
+                          }
+                        />
+                        {KIND_LABEL[k]}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {(batch.includes('A') || batch.includes('C')) && (
                     <div className="mg-field">
-                      <label htmlFor="mg-axis">{tab === 'A' ? 'Stacking axis' : 'Chain axis'}</label>
+                      <label htmlFor="mg-axis">Stacking (A) and chain (C) axis</label>
                       <select
                         id="mg-axis"
                         value={String(axis)}
@@ -651,7 +596,9 @@ export default function MagneticTool() {
                         <option value="1">Second grid axis</option>
                         <option value="2">Third grid axis</option>
                       </select>
-                      {active?.axis && <p className="mg-note">{active.axis.reason}</p>}
+                      {built.batch.find((c) => c.axis)?.axis && (
+                        <p className="mg-note">{built.batch.find((c) => c.axis)!.axis!.reason}</p>
+                      )}
                     </div>
                   )}
                   {built.error && (
@@ -659,69 +606,11 @@ export default function MagneticTool() {
                       {built.error}
                     </p>
                   )}
-                </>
-              )}
-              {structure && tab === 'custom' && (
-                <>
-                  <p className="mg-note">
-                    Select a site, then press <kbd>U</kbd> for up, <kbd>D</kbd> for down or <kbd>0</kbd> for
-                    no moment. Arrow keys move between sites.
-                  </p>
-                  <table className="mg-table">
-                    <caption>Sites of your cell</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Site</th>
-                        <th scope="col">Element</th>
-                        <th scope="col">Spin</th>
-                        <th scope="col">Moment (μB)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {structure.species.map((el, j) => (
-                        <tr key={j} className={sel === j ? 'is-sel' : undefined}>
-                          <th scope="row">
-                            <button
-                              id={`mg-site-${j}`}
-                              type="button"
-                              className="mg-site"
-                              aria-pressed={sel === j}
-                              aria-label={`Site ${j + 1}, ${el}, spin ${signs[j] === 1 ? 'up' : signs[j] === -1 ? 'down' : 'none'}`}
-                              onClick={() => setSel(j)}
-                              onFocus={() => setSel(j)}
-                              onKeyDown={(e) => onSiteKey(e, j)}
-                            >
-                              {j + 1}
-                            </button>
-                          </th>
-                          <td>{el}</td>
-                          <td>
-                            <select
-                              aria-label={`Spin of site ${j + 1}`}
-                              value={String(signs[j] ?? 0)}
-                              onChange={(e) =>
-                                setSigns((s) => s.map((x, k) => (k === j ? Number(e.target.value) : x)))
-                              }
-                            >
-                              <option value="1">Up (+)</option>
-                              <option value="-1">Down (−)</option>
-                              <option value="0">None (0)</option>
-                            </select>
-                          </td>
-                          <td>
-                            <input
-                              aria-label={`Moment of site ${j + 1} in μB (blank uses the element value)`}
-                              inputMode="decimal"
-                              value={siteMags[j] ?? ''}
-                              onChange={(e) =>
-                                setSiteMags((m) => m.map((x, k) => (k === j ? e.target.value : x)))
-                              }
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {active && (
+                    <p className="mg-note">
+                      <strong>Why this cell:</strong> {whyThisCell(active, built.det, common, batch.length)}
+                    </p>
+                  )}
                 </>
               )}
               {structure && tab === 'enumerate' && (
@@ -794,8 +683,7 @@ export default function MagneticTool() {
                 <>
                   <p className="mg-note">
                     Analysing the {outputs.list.length} configuration(s) from the{' '}
-                    {TABS.find((x) => x.id === lastBuild)!.label} tab
-                    {named ? ' ("Download all" set)' : ''}. Their MAGMOM is the intended pattern.
+                    {TABS.find((x) => x.id === lastBuild)!.label} tab. Their MAGMOM is the intended pattern.
                   </p>
                   {outputs.list.length === 0 ? (
                     <p className="mg-note">{outputs.error || 'Build some configurations first.'}</p>
@@ -803,27 +691,6 @@ export default function MagneticTool() {
                     <Suspense fallback={<p>Loading the analysis...</p>}>
                       <AnalysePanel outputs={outputs.list} />
                     </Suspense>
-                  )}
-                </>
-              )}
-              {spec && tab !== 'analyse' && (
-                <>
-                  <div className="mg-toggles">
-                    <label className="mg-check">
-                      <input type="checkbox" checked={poly} onChange={(e) => setPoly(e.target.checked)} />
-                      Show coordination polyhedra
-                    </label>
-                    <label className="mg-check">
-                      <input type="checkbox" checked={cells} onChange={(e) => setCells(e.target.checked)} />
-                      Show neighbouring cells (2×2×2)
-                    </label>
-                  </div>
-                  <Scene key={`${tab}-${active?.structure.species.length}`} spec={spec} />
-                  {poly && <p className="mg-note">Polyhedra use a distance cutoff of 2.6 Å (Heuristic).</p>}
-                  {active && structure && (
-                    <p className="mg-note">
-                      <strong>Why this cell:</strong> {whyThisCell(active, built.det, common, batch.length)}
-                    </p>
                   )}
                 </>
               )}
@@ -835,6 +702,22 @@ export default function MagneticTool() {
               Output
             </h2>
             {!active && <p>Nothing to show yet.</p>}
+            {outputs.list.length > 1 && (
+              <div className="mg-field">
+                <label htmlFor="mg-pick">Show the files of</label>
+                <select
+                  id="mg-pick"
+                  value={String(Math.min(pick, exportSet.length - 1))}
+                  onChange={(e) => setPick(Number(e.target.value))}
+                >
+                  {exportSet.map((c, i) => (
+                    <option key={i} value={i}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {active && (
               <div className="mg-transcript" role="region" aria-label="What was computed" tabIndex={0}>
                 <p>

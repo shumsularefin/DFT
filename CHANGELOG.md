@@ -26,6 +26,8 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Changed
 
+- The Magnetic tool now does only what the Material Builder does not: a comparable set of orderings in one zip, enumeration of every distinct arrangement, and the analysis of finished runs with the exchange fit. Single orderings, their 3D view and per-site spins moved to the Material Builder's Magnetic tab (D-130).
+
 - The Planner no longer throws a React hydration error when it opens with a structure, and the Material Builder's structure menu says "Your structure" after a file is opened instead of the sample's name (D-127).
 - A, C and G orderings now build on strongly distorted perovskites (such as a relaxed NdCuO3) and on their rare-earth sites; before, only FM worked there. Spin arrows appear only once an ordering or a moment is chosen (D-128).
 
