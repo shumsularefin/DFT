@@ -114,6 +114,16 @@
     s.atoms.forEach((a) => { if (a.el === el) m = Math.max(m, Math.hypot(a.mag[0], a.mag[1], a.mag[2])); });
     return m > 1e-3 ? String(Number(m.toFixed(3))) : '';
   }
+  // Rare earths and actinides: ordered only when ticked by the reader if the cell also has a d-block element, since
+  // most RMO3 studies start from the B-site ordering; tick them to give them their own ordering (D-128).
+  const F_BLOCK = new Set('La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr'.split(' '));
+  const kinds = {}; // element -> ordering kind chosen in its row
+  const KIND_LABEL = { FM: 'FM', A: 'A', C: 'C', G: 'G', RS2: 'RS-II' };
+  function defaultTicked(el, cand) {
+    if (!cand.includes(el)) return false;
+    const hasD = cand.some((x) => !F_BLOCK.has(x));
+    return !(hasD && F_BLOCK.has(el));
+  }
   function renderOrderEls(force) {
     if (!ordEls) return;
     const p = basePoscar();
@@ -123,24 +133,29 @@
     if (!force && key === elKey) return;
     elKey = key;
     ordEls.innerHTML = species.map((el) => {
-      const ticked = (cand.includes(el) && !off.has(el)) || on.has(el);
+      const ticked = (defaultTicked(el, cand) && !off.has(el)) || on.has(el);
       const v = typed[el] !== undefined ? typed[el] : existingMag(el);
-      return `<div class="flex items-center gap-1.5 text-[10.5px]">
-        <label class="flex items-center gap-1 flex-1 text-sub"><input type="checkbox" data-mag-el="${esc(el)}" ${ticked ? 'checked' : ''} /> ${esc(el)}</label>
-        <input type="number" min="0" step="0.1" class="v-input w-20 text-center font-mono-code" data-mag-val="${esc(el)}" value="${esc(v)}" placeholder="μB" aria-label="Starting moment of ${esc(el)} in Bohr magnetons" ${ticked ? '' : 'disabled'} />
+      const k = kinds[el] || 'FM';
+      const opts = Object.keys(KIND_LABEL).map((x) => `<option value="${x}" ${x === k ? 'selected' : ''}>${KIND_LABEL[x]}</option>`).join('');
+      return `<div class="grid grid-cols-[1fr_4.5rem_4rem] gap-1 items-center text-[10.5px]">
+        <label class="flex items-center gap-1 text-sub"><input type="checkbox" data-mag-el="${esc(el)}" ${ticked ? 'checked' : ''} /> ${esc(el)}</label>
+        <select class="v-input text-[10.5px] py-0" data-mag-kind="${esc(el)}" aria-label="Ordering of the ${esc(el)} sublattice" ${ticked ? '' : 'disabled'}>${opts}</select>
+        <input type="number" step="0.1" class="v-input text-center font-mono-code" data-mag-val="${esc(el)}" value="${esc(v)}" placeholder="μB" aria-label="Starting moment of ${esc(el)} in Bohr magnetons" ${ticked ? '' : 'disabled'} />
       </div>`;
     }).join('');
     ordEls.querySelectorAll('[data-mag-el]').forEach((c) => {
       c.onchange = () => {
         const el = c.dataset.magEl;
-        const isCand = B.magneticCandidates(basePoscar()).includes(el);
-        if (c.checked) { off.delete(el); if (!isCand) on.add(el); } else { on.delete(el); if (isCand) off.add(el); }
-        const inp = ordEls.querySelector(`[data-mag-val="${CSS.escape(el)}"]`);
-        if (inp) inp.disabled = !c.checked;
+        const isDef = defaultTicked(el, B.magneticCandidates(basePoscar()));
+        if (c.checked) { off.delete(el); if (!isDef) on.add(el); } else { on.delete(el); if (isDef) off.add(el); }
+        ordEls.querySelectorAll(`[data-mag-val="${CSS.escape(el)}"], [data-mag-kind="${CSS.escape(el)}"]`).forEach((x) => { x.disabled = !c.checked; });
       };
     });
     ordEls.querySelectorAll('[data-mag-val]').forEach((i) => {
       i.oninput = () => { typed[i.dataset.magVal] = i.value; };
+    });
+    ordEls.querySelectorAll('[data-mag-kind]').forEach((sel) => {
+      sel.onchange = () => { kinds[sel.dataset.magKind] = sel.value; };
     });
   }
   function orderElements() {
@@ -165,31 +180,37 @@
       return { poscar: V.getPOSCAR(), name: name(), natoms: s.atoms.length, mode: V.getMagMode(), mags: order.map((i) => s.atoms[i].mag.slice()) };
     })();
     const els = orderElements();
-    const magnitudes = {};
-    els.forEach((el) => {
-      const inp = ordEls.querySelector(`[data-mag-val="${CSS.escape(el)}"]`);
-      const v = inp ? Number(inp.value) : NaN;
-      if (inp && inp.value.trim() !== '' && v > 0) magnitudes[el] = v;
+    if (!els.length) { setOrdStatus('Tick at least one magnetic element.', true); return; }
+    if (kind) els.forEach((el) => {
+      kinds[el] = kind;
+      const sel = ordEls.querySelector(`[data-mag-kind="${CSS.escape(el)}"]`);
+      if (sel) sel.value = kind;
     });
     const axisSel = $('mag-order-axis').value;
-    const r = B.ordering(base.poscar, {
-      kind,
-      axis: axisSel === 'auto' ? 'auto' : Number(axisSel),
-      cell: $('mag-order-cell').value,
-      elements: els,
-      magnitudes,
-    });
+    const axis = axisSel === 'auto' ? 'auto' : Number(axisSel);
+    const subs = [];
+    for (const el of els) {
+      const inp = ordEls.querySelector(`[data-mag-val="${CSS.escape(el)}"]`);
+      const v = inp ? Number(inp.value) : NaN;
+      if (!inp || inp.value.trim() === '' || !Number.isFinite(v) || v === 0) {
+        setOrdStatus(`Enter a starting magnitude for ${el} (in Bohr magnetons), or untick it. "Fill Materials Project starting moments" gives a labelled default.`, true);
+        if (inp) inp.focus();
+        return;
+      }
+      subs.push({ element: el, kind: kinds[el] || 'FM', axis, moment: v });
+    }
+    const r = B.orderingPerElement(base.poscar, { sublattices: subs, cell: $('mag-order-cell').value });
     if (!r.ok) { setOrdStatus(r.error, true); return; }
     V.applyPOSCAR(r.poscar, `${r.label}: built from the ${base.natoms}-atom parent cell`);
     V.setMomentsByIndex(r.values);
+    if (V.showArrows) V.showArrows(true);
     if (V.fit) V.fit();
     parent = base;
     lastOrdered = V.getPOSCAR();
-    const vec = $('chk-vectors');
-    if (vec && !vec.checked) vec.click();
     const cells = r.det === 1 ? 'the same cell' : `${r.det} copies of the parent cell`;
-    setOrdStatus(`${r.label}: ${r.values.length} atoms (${cells}), ${r.up} up and ${r.down} down. Computed from your cell; MAGMOM below is in POSCAR order. ${r.notes.slice(0, 2).join(' ')}`);
-    document.querySelectorAll('[data-order]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === kind)));
+    setOrdStatus(`${r.label}: ${r.values.length} atoms (${cells}), ${r.up} up and ${r.down} down. MAGMOM below is in POSCAR order. ${r.notes.slice(0, 3).join(' ')}`);
+    const same = subs.every((x) => x.kind === subs[0].kind) ? subs[0].kind : null;
+    document.querySelectorAll('[data-order]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === same)));
     syncParentBtn();
     V.toast(`${r.label} built`);
   }
@@ -198,6 +219,8 @@
       b.setAttribute('aria-pressed', 'false');
       b.onclick = () => buildOrder(b.dataset.order);
     });
+    const buildBtn = $('mag-order-build');
+    if (buildBtn) buildBtn.onclick = () => buildOrder(null);
     const mp = $('mag-order-mp');
     if (mp) mp.onclick = () => {
       const els = orderElements();

@@ -14,7 +14,13 @@ import type { Structure } from '../../lib/crystal/types';
 import { CRYSTAL_TEMPLATES } from '../tools/builder/crystalTemplates';
 import { loadCurrent, saveCurrent } from '../../lib/currentStructure';
 import { mpMagmom } from '../../lib/vasp/mpDefaults';
-import { buildOrdering, magneticCandidates, type OrderingInput } from './ordering';
+import {
+  buildComposite,
+  buildOrdering,
+  magneticCandidates,
+  type CompositeInput,
+  type OrderingInput,
+} from './ordering';
 import { ALL_ELEMENTS } from '../ui/PeriodicTable';
 import presetsFile from '../../data/incar-presets.json';
 
@@ -235,6 +241,10 @@ export const SiteBridge = {
   /** FM, A, C, G or rock-salt II on this POSCAR (src/lib/magnetism, D-127). */
   ordering(poscar: string, inp: OrderingInput) {
     return buildOrdering(readAny(poscar), inp);
+  },
+  /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
+  orderingPerElement(poscar: string, inp: CompositeInput) {
+    return buildComposite(readAny(poscar), inp);
   },
   /** d- and f-block elements of this POSCAR, the default magnetic sites. */
   magneticCandidates(poscar: string): string[] {

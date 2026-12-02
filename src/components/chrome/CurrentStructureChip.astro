@@ -1,0 +1,78 @@
+---
+// The site's current structure (D-127, D-128), shown on every page so the reader sees which cell the tools will
+// use. Filled by src/scripts/chrome.ts from localStorage; hidden when there is none or without JavaScript.
+---
+
+<div class="current-chip js-only" data-current-chip hidden>
+  <a href="/builder/" data-current-link title="Open your current structure in the Material Builder">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 7.5 12 3 3 7.5v9L12 21l9-4.5ZM3 7.5l9 4.5 9-4.5M12 12v9"></path>
+    </svg>
+    <span class="sr-only">Current structure:</span>
+    <span data-current-label></span>
+  </a>
+  <button
+    type="button"
+    data-current-clear
+    aria-label="Forget the current structure"
+    title="Forget the current structure"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 6l12 12M18 6 6 18"></path>
+    </svg>
+  </button>
+</div>
+
+<style>
+  .current-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 16rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+  .current-chip[hidden] {
+    display: none;
+  }
+  .current-chip a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: var(--target);
+    padding: 0 0.5rem;
+    min-width: 0;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.8125rem;
+  }
+  .current-chip a:hover {
+    text-decoration: underline;
+  }
+  .current-chip [data-current-label] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .current-chip svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .current-chip button {
+    display: inline-grid;
+    place-items: center;
+    min-width: var(--target);
+    min-height: var(--target);
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--border);
+    color: var(--text-muted, var(--text));
+    cursor: pointer;
+  }
+</style>

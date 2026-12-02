@@ -312,3 +312,40 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'm') toggleComplete();
   else if (['1', '2', '3'].includes(e.key)) setLevel(LEVELS[Number(e.key) - 1] as Level);
 });
+
+/* Current structure (D-127, D-128): the cell every tool starts from, shown in the top bar of every page. Read
+   directly from localStorage (only the label and atom count) so the chrome bundle stays small. */
+const chip = $<HTMLElement>('[data-current-chip]');
+function renderCurrentChip() {
+  if (!chip) return;
+  let label = '';
+  try {
+    const raw = localStorage.getItem('dft:current-structure');
+    const o = raw
+      ? (JSON.parse(raw) as { v?: number; label?: unknown; structure?: { species?: unknown } })
+      : null;
+    const n = o && o.v === 1 && Array.isArray(o.structure?.species) ? o.structure.species.length : 0;
+    if (n > 0) label = `${typeof o!.label === 'string' && o!.label ? o!.label : 'Structure'} (${n} atoms)`;
+  } catch {
+    label = '';
+  }
+  chip.hidden = !label;
+  const l = $<HTMLElement>('[data-current-label]', chip);
+  if (l) l.textContent = label;
+  const a = $<HTMLAnchorElement>('[data-current-link]', chip);
+  if (a)
+    a.title = `Your current structure, ${label}. The Material Builder, Magnetic, k-path, Input Builder and Planner tools and the handbook labs start from it. Open it in the Material Builder.`;
+}
+renderCurrentChip();
+window.addEventListener('storage', (e) => {
+  if (e.key === 'dft:current-structure') renderCurrentChip();
+});
+window.addEventListener('dft:current-structure', renderCurrentChip);
+$<HTMLButtonElement>('[data-current-clear]', chip ?? document)?.addEventListener('click', () => {
+  try {
+    localStorage.removeItem('dft:current-structure');
+  } catch {
+    /* storage unavailable */
+  }
+  renderCurrentChip();
+});

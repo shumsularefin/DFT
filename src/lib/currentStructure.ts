@@ -20,6 +20,12 @@ export interface CurrentStructure {
   savedAt: number;
 }
 
+/** Tell this page (the top-bar chip) that the current structure changed; other tabs get a storage event. */
+function announce(): void {
+  if (typeof window !== 'undefined' && typeof Event === 'function')
+    window.dispatchEvent(new Event('dft:current-structure'));
+}
+
 function defaultStore(): KV | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
@@ -71,6 +77,7 @@ export function saveCurrent(
   };
   try {
     store.setItem(CURRENT_KEY, JSON.stringify(value));
+    announce();
     return true;
   } catch {
     return false;

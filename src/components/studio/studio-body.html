@@ -255,7 +255,7 @@
         </label>
         <label class="flex items-center justify-between cursor-pointer">
           <span class="text-sub">Show Magnetic Vectors</span>
-          <input id="chk-vectors" type="checkbox" checked class="accent-blue-600" />
+          <input id="chk-vectors" type="checkbox" class="accent-blue-600" />
         </label>
         <label class="flex items-center justify-between cursor-pointer">
           <span class="text-sub">Show Atom Labels</span>
@@ -1379,7 +1379,12 @@
               >What FM, A, C, G mean</a
             >
           </div>
-          <div class="grid grid-cols-5 gap-1" role="group" aria-label="Build a magnetic ordering">
+          <div class="text-[9.5px] text-mut">Same ordering on every ticked element:</div>
+          <div
+            class="grid grid-cols-5 gap-1"
+            role="group"
+            aria-label="Build one ordering on every ticked element"
+          >
             <button
               type="button"
               class="v-btn text-[10.5px] py-1"
@@ -1443,8 +1448,21 @@
             >
           </div>
           <div>
-            <div class="text-[9.5px] text-mut">Magnetic elements and starting moment (μB)</div>
-            <div id="mag-order-els" class="space-y-1 pt-0.5"></div>
+            <div class="text-[9.5px] text-mut">
+              Or one ordering per element (for example G on Cu and G on Nd). A negative moment flips that
+              element's sublattice.
+            </div>
+            <div class="grid grid-cols-[1fr_4.5rem_4rem] gap-1 text-[9px] text-mut pt-0.5" aria-hidden="true">
+              <span>Element</span><span>Ordering</span><span>Moment (μB)</span>
+            </div>
+            <div id="mag-order-els" class="space-y-1"></div>
+            <button
+              type="button"
+              id="mag-order-build"
+              class="v-btn v-btn-primary w-full text-[10.5px] py-1 mt-1"
+            >
+              Build these orderings
+            </button>
             <button type="button" id="mag-order-mp" class="text-[10px] text-blue-500 hover:underline">
               Fill Materials Project starting moments
             </button>

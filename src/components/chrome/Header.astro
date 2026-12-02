@@ -4,6 +4,7 @@ import LevelSwitch from './LevelSwitch.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import ProgressTracker from './ProgressTracker.astro';
 import SearchBox from './SearchBox.astro';
+import CurrentStructureChip from './CurrentStructureChip.astro';
 
 interface Props {
   topicIds: string[];
@@ -111,6 +112,7 @@ const ICONS: Record<string, string> = {
           </p>
         </div>
         <div class="topbar-tools">
+          <CurrentStructureChip />
           <LevelSwitch />
           <div class="topbar-search">
             <SearchBox />

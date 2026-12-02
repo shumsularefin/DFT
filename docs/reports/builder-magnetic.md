@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-02
 - **Branch:** `claude/serene-tesla-v0jcr2` (from `main` at 875f6c5)
-- **Decision:** D-127. **Questions:** none opened.
+- **Decisions:** D-127, D-128 (follow-up the same day). **Questions:** none opened.
 
 ## What the owner asked
 
@@ -25,11 +25,25 @@
 - `docs/PROGRESS.md`: every stage is `done`. `docs/OPEN_QUESTIONS.md`: 47 questions are open, nearly all waiting on the owner (licences, one real VASP or VASPKIT run, WebKit and Firefox checks, auditor sign-off).
 - The local dev server (`npm run dev`) cannot boot the Builder ("@vitejs/plugin-react can't detect preamble"); the production build and `astro preview` work. Use a build to test the Builder.
 
+## Follow-up (D-128): the owner's NdCuO3 cell
+
+The owner tried the first version on a relaxed Pbnm NdCuO3 cell: only FM worked, every atom's moment could not be set, arrows were always on, and the current structure was not visible outside the tools.
+
+- **Why A, C and G failed.** (1) Nd and Cu were both ticked by default, so they were treated as one mixed sublattice, which is not a cubic grid. (2) The grid finder took one distance shell; in this cell each Cu has two Cu neighbours at 3.59 A and four at 4.14 A, so the shell held two. Fixed by using the six nearest neighbours (D-128); undistorted cells give the same result, so the golden tests are unchanged and still pass.
+- **Rare-earth sites.** Nd is displaced about 0.6 A from its ideal site and has no grid of its own; it is placed at the cube centres of the Cu grid. Unit test: the same signs as the same cell with Nd moved to its ideal sites, where Nd finds its own grid.
+- **Checked by hand against the definitions (S-058)** for this cell: Cu G `1 -1 -1 1`, A `1 1 -1 -1`, C `1 -1 1 -1`; Nd G `3 -3 3 -3`, A `3 -3 -3 3`, C `3 3 -3 -3`. Cu G with Nd G gives the owner's `MAGMOM = 3 -3 3 -3   1 -1 -1 1   12*0.0`. The unit tests check the Cu orderings against the golden Pnma neighbour counts.
+- **One ordering per element**, with its own moment; a negative moment flips that sublattice. Rare earths are offered but not ticked when a d-block element is present.
+- **Every atom's moment** has a number field in the Magnetic tab (cells up to 400 atoms list every atom).
+- **Arrows** are off until an ordering is built or a moment is set, and off again after Zero all moments.
+- **Current structure on every page:** a chip in the top bar (label and atom count) links to the Builder and has a Forget button. The symmetry and unit-cell labs offer "Use my current structure". The guided Learn page and the handbook topics use fixed teaching structures and were left as they are; the Convergence plotter takes energies, not a structure, so it shows only the chip.
+- The Magnetic tool uses the same library, so it also builds A, C and G on distorted cells now.
+
 ## Checks
 
 | Check | Result |
 | --- | --- |
 | `npm run verify` (format, lint, typecheck, unit tests, guards, content lint, build, links, size, contrast) | pass |
 | New unit tests: `currentStructure.test.ts` (6), `ordering.test.ts` (8) | pass |
-| New e2e: `tests/e2e/builder-magnetic.spec.ts` (drop, G and A orderings with MAGMOM, parent cell, axe on the Magnetic tab, the structure surviving a trip through the k-path and Magnetic tools, the untouched sample not saved, folder drop picker) | pass |
-| Full e2e suite (Chromium) | 465 passed, 9 skipped (existing skips), 0 failed |
+| New e2e: `tests/e2e/builder-magnetic.spec.ts` (drop, G and A orderings with MAGMOM, parent cell, axe on the Magnetic tab, the structure surviving a trip through the k-path and Magnetic tools, the untouched sample not saved, folder drop picker; D-128: NdCuO3 FM, A, C, G and per-element orderings, per-atom moment, arrows, top-bar chip and labs) | pass (6 tests) |
+| D-128 unit tests: `src/lib/magnetism/distorted.test.ts` (13) | pass |
+| Full e2e suite (Chromium), after D-128 | 467 passed, 9 skipped (existing skips), 0 failed |

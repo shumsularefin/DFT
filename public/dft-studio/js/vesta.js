@@ -367,7 +367,7 @@
     tool: 'rotate',          // rotate, select, pan, zoom, distance, angle, dihedral
     styleMode: 'ballstick',  // ballstick, polyhedral, spacefill, stick, wireframe
     showUnitCell: true,
-    showVectors: true,
+    showVectors: false, // spin arrows appear once an ordering or a moment is chosen (D-128)
     showLabels: false,
     showPolyEdges: true,
     isOrtho: true,
@@ -2314,31 +2314,52 @@
     const listEl = document.getElementById('mag-atom-list');
     listEl.innerHTML = '';
     let netZ = 0;
+    // Every atom gets a moment field so any site can be set by hand (D-128); very large cells list only the
+    // atoms that carry a moment, and the rest are set by element or selection above.
+    const LIST_ALL = 400;
+    const ncol = state.magMode === 'noncollinear';
     s.atoms.forEach((a, i) => {
       netZ += a.mag[2];
       const mLen = vNorm(a.mag);
-      if (mLen < 0.01 && s.atoms.length > 24) return;
+      if (mLen < 0.01 && s.atoms.length > LIST_ALL) return;
       const row = document.createElement('div');
-      row.className = 'flex items-center justify-between px-1.5 py-0.5 rounded hover:bg-[var(--st-bg-hover)]';
+      row.className = 'flex items-center justify-between gap-1 px-1.5 py-0.5 rounded hover:bg-[var(--st-bg-hover)]';
       const colorCls = a.mag[2] > 0.05 ? 'text-rose-500 font-semibold' : (a.mag[2] < -0.05 ? 'text-sky-500 font-semibold' : 'text-mut');
+      const val = ncol
+        ? `<span class="${colorCls}">${a.mag.map(x=>x.toFixed(1)).join(',')}</span>`
+        : `<input type="number" step="0.1" value="${Number(a.mag[2].toFixed(3))}" class="v-input w-16 py-0 text-center font-mono-code text-[10px] ${colorCls} mag-atom-val" data-idx="${i}" aria-label="Moment of atom ${i+1} (${a.el}) in Bohr magnetons" />`;
       row.innerHTML = `
-        <span>#${i+1} <b>${a.el}</b></span>
-        <span class="${colorCls}">${state.magMode === 'noncollinear' ? a.mag.map(x=>x.toFixed(1)).join(',') : (a.mag[2]>=0?'+':'')+a.mag[2].toFixed(2)+' μB'}</span>
-        <button class="v-btn py-0 px-1.5 text-[10px] flip-spin-btn" data-idx="${i}" title="Flip Spin">±</button>
+        <span class="flex-1">#${i+1} <b>${a.el}</b></span>
+        ${val}
+        <button class="v-btn py-0 px-1.5 text-[10px] flip-spin-btn" data-idx="${i}" title="Flip spin" aria-label="Flip the spin of atom ${i+1}">±</button>
       `;
       listEl.appendChild(row);
     });
     if (listEl.children.length === 0) {
-      listEl.innerHTML = '<div class="text-mut text-center py-2">All moments are 0.0 μB; pick a preset above.</div>';
+      listEl.innerHTML = '<div class="text-mut text-center py-2">All moments are 0.0 μB; choose an ordering above.</div>';
     }
     listEl.querySelectorAll('.flip-spin-btn').forEach(btn => btn.addEventListener('click', e => {
       const idx = Number(e.currentTarget.dataset.idx);
       pushHistory();
       const a = state.structure.atoms[idx];
       a.mag = a.mag.map(x => -x);
+      setArrows(true);
       renderMagneticUI();
       refreshVaspPreview();
       rebuildScene();
+      notifyStudio();
+    }));
+    listEl.querySelectorAll('.mag-atom-val').forEach(inp => inp.addEventListener('change', e => {
+      const idx = Number(e.currentTarget.dataset.idx);
+      const v = Number(e.currentTarget.value);
+      if (!Number.isFinite(v)) return;
+      pushHistory();
+      state.structure.atoms[idx].mag = [0, 0, v];
+      setArrows(true);
+      renderMagneticUI();
+      refreshVaspPreview();
+      rebuildScene();
+      notifyStudio();
     }));
 
     document.getElementById('mag-total-net').textContent = `Net Mz: ${netZ.toFixed(2)} μB`;
@@ -2656,6 +2677,12 @@
   });
   document.getElementById('chk-unitcell').addEventListener('change', e => { state.showUnitCell = e.target.checked; rebuildScene(); });
   document.getElementById('chk-vectors').addEventListener('change', e => { state.showVectors = e.target.checked; rebuildScene(); });
+  // Spin arrows are drawn once the reader chooses an ordering or sets a moment, not for every structure (D-128).
+  function setArrows(on) {
+    state.showVectors = !!on;
+    const c = document.getElementById('chk-vectors');
+    if (c) c.checked = !!on;
+  }
   document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
   document.getElementById('chk-ortho').addEventListener('change', e => { state.isOrtho = e.target.checked; updateCameraTransform(); });
@@ -3015,6 +3042,7 @@
   document.getElementById('btn-mag-zero').addEventListener('click', () => {
     pushHistory();
     state.structure.atoms.forEach(a => a.mag = [0, 0, 0]);
+    setArrows(false);
     updateMagModeBtns();
     rebuildScene();
     showToast('Zeroed all magnetic moments');
@@ -3031,6 +3059,7 @@
       const ang = (k % 3) * (2 * Math.PI / 3);
       s.atoms[idx].mag = [m * Math.cos(ang), m * Math.sin(ang), 0];
     });
+    setArrows(true);
     updateMagModeBtns();
     rebuildScene();
     logConsole(`120° in-plane start on ${idxs.length} atoms (|m| = ${m.toFixed(2)} μB, angles follow atom order)`, 'accent');
@@ -3053,6 +3082,7 @@
     pushHistory();
     if (Math.abs(mx) > 1e-4 || Math.abs(my) > 1e-4) state.magMode = 'noncollinear';
     idxs.forEach(i => { state.structure.atoms[i].mag = [mx, my, mz]; });
+    setArrows(true);
     updateMagModeBtns();
     rebuildScene();
     showToast(`Updated magnetic vector on ${idxs.length} atom(s)`);
@@ -3488,6 +3518,7 @@
       if (!Array.isArray(vals) || vals.length !== state.structure.atoms.length) return false;
       state.magMode = 'collinear';
       state.structure.atoms.forEach((a, i) => { a.mag = [0, 0, Number(vals[i]) || 0]; });
+      setArrows(true);
       refreshAllUI(false);
       updateMagModeBtns();
       return true;
@@ -3497,6 +3528,7 @@
       if (!Array.isArray(vals) || vals.length !== 3 * state.structure.atoms.length) return false;
       state.magMode = 'noncollinear';
       state.structure.atoms.forEach((a, i) => { a.mag = [0, 1, 2].map(k => Number(vals[3 * i + k]) || 0); });
+      setArrows(true);
       refreshAllUI(false);
       updateMagModeBtns();
       return true;
@@ -3514,6 +3546,7 @@
       pushHistory();
       state.magMode = 'collinear';
       state.structure.atoms.forEach(a => { a.mag = [0, 0, map[a.el] || 0]; });
+      setArrows(true);
       refreshAllUI(false);
       updateMagModeBtns();
     },
@@ -3537,6 +3570,7 @@
     log: logConsole,
     resize: () => setTimeout(updateCameraTransform, 30),
     fit: () => fitCameraToStructure(),
+    showArrows: (on) => { setArrows(on); rebuildScene(); },
     isDark: () => state.dark,
     refresh: () => refreshVaspPreview()
   };
