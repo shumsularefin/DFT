@@ -376,6 +376,9 @@
     bondCutoff: 1.18,
     polyOpacity: 0.48,
     vecScale: 0.95,
+    vecByMoment: false, // off: every arrow has the same length, whatever the element (D-129)
+    showBonds: true,
+    planes: null, // { hkl, polys: [{ n, corners }], d } lattice planes to draw (D-129)
     vecTiltDeg: 45,
     magUpColor: '#e11d48',
     magDnColor: '#0284c7',
@@ -1545,6 +1548,7 @@
           if (dist > 0.35 && dist <= maxD) {
             neighbors[i].push(aj.cart);
             neighbors[j].push(ai.cart);
+            if (!state.showBonds) continue; // neighbours still feed the polyhedra
             const p1 = new THREE.Vector3(...ai.cart);
             const p2 = new THREE.Vector3(...aj.cart);
             if (isWire) {
@@ -1617,6 +1621,10 @@
 
     // 5. Render Magnetic Moment Vectors (3D Arrows)
     if (state.showVectors) {
+      // Same length for every arrow unless the reader asks for |m| scaling, so a large atom (a rare earth) does
+      // not get a longer arrow than a small one (D-129).
+      const maxM = Math.max(1e-6, ...displayedAtoms.map(x => vNorm(x.mag)));
+      const baseLen = 3.0 * state.vecScale;
       displayedAtoms.forEach(da => {
         const mLen = vNorm(da.mag);
         if (mLen < 0.05) return;
@@ -1630,7 +1638,8 @@
           dir.set(-sign * Math.sin(rad) * diag, sign * Math.sin(rad) * diag, sign * Math.cos(rad)).normalize();
         }
         const atomRad = getElInfo(da.el).r * state.atomScale;
-        const totalLen = Math.max(atomRad * 3.8, mLen * state.vecScale + atomRad * 1.65);
+        const totalLen = state.vecByMoment ? Math.max(0.5, baseLen * mLen / maxM) : baseLen;
+        void atomRad;
         const headLen = Math.min(0.62, totalLen * 0.32);
         const shaftLen = Math.max(0.3, totalLen - headLen);
         const col = da.mag[2] >= -1e-4 ? state.magUpColor : state.magDnColor;
@@ -1664,6 +1673,21 @@
         const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p1), new THREE.Vector3(...p2)]);
         const m = new THREE.LineBasicMaterial({ color: col });
         rootGroup.add(new THREE.Line(g, m));
+      });
+    }
+
+    // 6b. Lattice planes (hkl) cutting the unit cell (D-129)
+    if (state.planes && state.planes.polys.length) {
+      const pm = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+      state.planes.polys.forEach(pl => {
+        const pts = pl.corners.map(f => fracToCart(f, L));
+        const pos = [];
+        for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        rootGroup.add(new THREE.Mesh(g, pm));
+        const loop = pts.concat([pts[0]]).map(p => new THREE.Vector3(...p));
+        rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color: 0x7c3aed })));
       });
     }
 
@@ -2677,6 +2701,75 @@
   });
   document.getElementById('chk-unitcell').addEventListener('change', e => { state.showUnitCell = e.target.checked; rebuildScene(); });
   document.getElementById('chk-vectors').addEventListener('change', e => { state.showVectors = e.target.checked; rebuildScene(); });
+  // Display: bonds on or off (atoms keep their ball size), arrow length rule, lattice planes (D-129).
+  // @source S-050 (d-spacing from the reciprocal lattice, design.ts), S-065 (ISIF = 2 relaxes ions at a fixed cell)
+  document.getElementById('chk-bonds').addEventListener('change', e => { state.showBonds = e.target.checked; rebuildScene(); });
+  document.getElementById('chk-vec-by-moment').addEventListener('change', e => { state.vecByMoment = e.target.checked; rebuildScene(); });
+  const D = () => (window.SiteBridge && window.SiteBridge.design) || null;
+  const designStatus = (t, err) => {
+    const el = document.getElementById('design-status');
+    if (el) { el.textContent = t; el.classList.toggle('text-red-500', !!err); }
+  };
+  document.getElementById('btn-plane-show').addEventListener('click', () => {
+    const hkl = ['plane-h', 'plane-k', 'plane-l'].map(id => Math.round(Number(document.getElementById(id).value) || 0));
+    const info = document.getElementById('plane-info');
+    try {
+      const polys = D().planePolygons(hkl);
+      const d = D().dSpacing(state.structure.lattice, hkl);
+      state.planes = { hkl, polys };
+      info.textContent = `(${hkl.join(' ')}): ${polys.length} plane${polys.length === 1 ? '' : 's'} cut the cell, spacing d = ${d.toFixed(4)} Å (d = 1/|h b1 + k b2 + l b3|).`;
+      info.classList.remove('text-red-500');
+    } catch (e) {
+      state.planes = null;
+      info.textContent = e.message; info.classList.add('text-red-500');
+    }
+    rebuildScene();
+  });
+  document.getElementById('btn-plane-hide').addEventListener('click', () => {
+    state.planes = null;
+    document.getElementById('plane-info').textContent = '';
+    rebuildScene();
+  });
+  const symOf = (v) => { const t = (v || '').trim(); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''; };
+  document.getElementById('btn-dope').addEventListener('click', () => {
+    const s = state.structure;
+    const from = symOf(document.getElementById('dope-from').value);
+    const to = symOf(document.getElementById('dope-to').value);
+    const count = Number(document.getElementById('dope-count').value);
+    const seed = Math.round(Number(document.getElementById('dope-seed').value) || 0);
+    try {
+      const r = D().dope(s.atoms.map(a => a.el), from, to, count, seed);
+      pushHistory();
+      r.changed.forEach(i => { s.atoms[i].el = to; });
+      s.cifSG = null;
+      refreshAllUI(true);
+      designStatus(`Replaced ${r.changed.length} of ${r.hostCount} ${from} sites by ${to} (atoms ${r.changed.map(i => i + 1).join(', ')}, seed ${seed}). This is one random arrangement: try other seeds and compare their energies.`);
+      showToast(`Doped ${r.changed.length} ${from} → ${to}`);
+    } catch (e) { designStatus(e.message, true); }
+  });
+  document.getElementById('btn-strain').addEventListener('click', () => {
+    const pct = ['strain-a', 'strain-b', 'strain-c'].map(id => Number(document.getElementById(id).value) || 0);
+    if (pct.some(x => x <= -50 || x >= 50)) { designStatus('Choose strains between -50 and 50 %.', true); return; }
+    if (pct.every(x => x === 0)) { designStatus('Enter a strain for at least one axis.', true); return; }
+    pushHistory();
+    state.structure.lattice = D().strainLattice(state.structure.lattice, pct);
+    state.structure.cifSG = null;
+    refreshAllUI(true);
+    designStatus(`Strained a, b, c by ${pct.map(x => `${x > 0 ? '+' : ''}${x}`).join(', ')} %. The atoms moved with the cell; relax the positions (ISIF = 2) at this fixed cell.`);
+  });
+  document.getElementById('btn-rattle').addEventListener('click', () => {
+    const amp = Number(document.getElementById('rattle-amp').value);
+    const seed = Math.round(Number(document.getElementById('rattle-seed').value) || 0);
+    const s = state.structure;
+    try {
+      const f = D().rattle(s.atoms.map(a => a.frac), s.lattice, amp, seed);
+      pushHistory();
+      s.atoms.forEach((a, i) => { a.frac = f[i]; });
+      s.cifSG = null;
+      refreshAllUI(true);
+      designStatus(`Moved every atom by up to ${amp} Å in each direction (seed ${seed}). The symmetry is now lower; relax before reading energies.`);
+    } catch (e) { designStatus(e.message, true); }
+  });
   // Spin arrows are drawn once the reader chooses an ordering or sets a moment, not for every structure (D-128).
   function setArrows(on) {
     state.showVectors = !!on;

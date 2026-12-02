@@ -254,6 +254,10 @@
           <input id="chk-unitcell" type="checkbox" checked class="accent-blue-600" />
         </label>
         <label class="flex items-center justify-between cursor-pointer">
+          <span class="text-sub">Show Bonds</span>
+          <input id="chk-bonds" type="checkbox" checked class="accent-blue-600" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer">
           <span class="text-sub">Show Magnetic Vectors</span>
           <input id="chk-vectors" type="checkbox" class="accent-blue-600" />
         </label>
@@ -362,7 +366,7 @@
             type="number"
             step="0.1"
             value="-0.05"
-            class="v-input text-center font-mono-code"
+            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
           />
           <input
             id="bnd-xmax"
@@ -370,7 +374,7 @@
             type="number"
             step="0.1"
             value="1.05"
-            class="v-input text-center font-mono-code"
+            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
           />
 
           <div class="flex items-center justify-center font-mono-code font-bold text-green-600">y (b)</div>
@@ -380,7 +384,7 @@
             type="number"
             step="0.1"
             value="-0.05"
-            class="v-input text-center font-mono-code"
+            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
           />
           <input
             id="bnd-ymax"
@@ -388,7 +392,7 @@
             type="number"
             step="0.1"
             value="1.05"
-            class="v-input text-center font-mono-code"
+            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
           />
 
           <div class="flex items-center justify-center font-mono-code font-bold text-blue-500">z (c)</div>
@@ -398,7 +402,7 @@
             type="number"
             step="0.1"
             value="-0.05"
-            class="v-input text-center font-mono-code"
+            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
           />
           <input
             id="bnd-zmax"
@@ -406,7 +410,7 @@
             type="number"
             step="0.1"
             value="1.05"
-            class="v-input text-center font-mono-code"
+            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
           />
         </div>
         <button id="btn-apply-boundary" class="v-btn v-btn-primary w-full mt-1">Apply Boundary</button>
@@ -417,6 +421,40 @@
           Species &amp; Polyhedra
         </div>
         <div id="species-list" class="space-y-1.5"></div>
+      </div>
+      <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5">
+        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Lattice Planes (hkl)</div>
+        <div class="grid grid-cols-3 gap-1 font-mono-code">
+          <input
+            id="plane-h"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input text-center"
+            aria-label="Miller index h"
+          />
+          <input
+            id="plane-k"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input text-center"
+            aria-label="Miller index k"
+          />
+          <input
+            id="plane-l"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input text-center"
+            aria-label="Miller index l"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <button type="button" id="btn-plane-show" class="v-btn text-[10.5px] py-1">Show planes</button>
+          <button type="button" id="btn-plane-hide" class="v-btn text-[10.5px] py-1">Hide</button>
+        </div>
+        <p id="plane-info" class="text-[10px] text-sub leading-snug" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -1473,6 +1511,10 @@
             role="status"
             aria-live="polite"
           ></p>
+          <details id="mag-order-notes" class="text-[10px] text-sub leading-snug" hidden>
+            <summary class="cursor-pointer text-mut">Notes on this ordering</summary>
+            <ul class="list-disc pl-4 space-y-0.5 pt-0.5"></ul>
+          </details>
           <button type="button" id="mag-order-parent" class="v-btn w-full text-[10.5px] py-1" hidden>
             Back to the parent cell
           </button>
@@ -1586,6 +1628,10 @@
           45° visual tilt keeps collinear arrows clear of vertical [001] bonds while preserving exact VASP
           MAGMOM values.
         </div>
+        <label class="flex items-center justify-between gap-2 text-[10px] text-sub cursor-pointer">
+          <span>Arrow length follows |m| (off: every arrow the same size)</span>
+          <input id="chk-vec-by-moment" type="checkbox" class="accent-blue-600" />
+        </label>
       </div>
 
       <!-- Atom Spin Quick Flip List -->
@@ -1640,6 +1686,109 @@
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
         </div>
+      </div>
+
+      <!-- Design a new material (D-129): doping, strain, rattle. Geometry only; relax the result in VASP. -->
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="design-card">
+        <div class="text-[11px] font-bold text-main">Design: dope, strain, rattle</div>
+        <div class="space-y-1">
+          <div class="text-[9.5px] text-mut">
+            Replace some sites of one element (random, reproducible with the seed)
+          </div>
+          <div class="grid grid-cols-4 gap-1 font-mono-code">
+            <input
+              id="dope-from"
+              type="text"
+              placeholder="La"
+              class="v-input text-center"
+              aria-label="Host element to replace"
+            />
+            <input
+              id="dope-to"
+              type="text"
+              placeholder="Sr"
+              class="v-input text-center"
+              aria-label="New element"
+            />
+            <input
+              id="dope-count"
+              type="number"
+              min="1"
+              step="1"
+              value="1"
+              class="v-input text-center"
+              aria-label="Number of sites to replace"
+            />
+            <input
+              id="dope-seed"
+              type="number"
+              step="1"
+              value="1"
+              class="v-input text-center"
+              aria-label="Random seed"
+            />
+          </div>
+          <button type="button" id="btn-dope" class="v-btn w-full text-[10.5px] py-1">Dope</button>
+        </div>
+        <div class="space-y-1">
+          <div class="text-[9.5px] text-mut">
+            Strain a, b, c (%; positive stretches, atoms follow the cell)
+          </div>
+          <div class="grid grid-cols-3 gap-1 font-mono-code">
+            <input
+              id="strain-a"
+              type="number"
+              step="0.5"
+              value="0"
+              class="v-input text-center"
+              aria-label="Strain along a in percent"
+            />
+            <input
+              id="strain-b"
+              type="number"
+              step="0.5"
+              value="0"
+              class="v-input text-center"
+              aria-label="Strain along b in percent"
+            />
+            <input
+              id="strain-c"
+              type="number"
+              step="0.5"
+              value="0"
+              class="v-input text-center"
+              aria-label="Strain along c in percent"
+            />
+          </div>
+          <button type="button" id="btn-strain" class="v-btn w-full text-[10.5px] py-1">Apply strain</button>
+        </div>
+        <div class="space-y-1">
+          <div class="text-[9.5px] text-mut">
+            Rattle: move every atom randomly by up to (Å), to break symmetry before a relaxation
+          </div>
+          <div class="grid grid-cols-3 gap-1 font-mono-code">
+            <input
+              id="rattle-amp"
+              type="number"
+              min="0.01"
+              max="0.5"
+              step="0.01"
+              value="0.05"
+              class="v-input text-center"
+              aria-label="Rattle amplitude in Angstrom"
+            />
+            <input
+              id="rattle-seed"
+              type="number"
+              step="1"
+              value="1"
+              class="v-input text-center"
+              aria-label="Random seed"
+            />
+            <button type="button" id="btn-rattle" class="v-btn text-[10.5px] py-1">Rattle</button>
+          </div>
+        </div>
+        <p id="design-status" class="text-[10px] text-sub leading-snug" role="status" aria-live="polite"></p>
       </div>
 
       <!-- Add Interstitial Atom -->

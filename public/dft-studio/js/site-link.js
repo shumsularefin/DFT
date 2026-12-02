@@ -161,7 +161,16 @@
   function orderElements() {
     return [...ordEls.querySelectorAll('[data-mag-el]')].filter((c) => c.checked).map((c) => c.dataset.magEl);
   }
+  function setOrdNotes(notes) {
+    const d = $('mag-order-notes');
+    if (!d) return;
+    const ul = d.querySelector('ul');
+    ul.innerHTML = '';
+    (notes || []).forEach((n) => { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
+    d.hidden = !(notes && notes.length);
+  }
   function setOrdStatus(text, isError) {
+    if (isError || !text) setOrdNotes([]);
     if (!ordStatus) return;
     ordStatus.textContent = text;
     ordStatus.classList.toggle('text-red-500', !!isError);
@@ -208,7 +217,8 @@
     parent = base;
     lastOrdered = V.getPOSCAR();
     const cells = r.det === 1 ? 'the same cell' : `${r.det} copies of the parent cell`;
-    setOrdStatus(`${r.label}: ${r.values.length} atoms (${cells}), ${r.up} up and ${r.down} down. MAGMOM below is in POSCAR order. ${r.notes.slice(0, 3).join(' ')}`);
+    setOrdStatus(`${r.label}: ${r.values.length} atoms (${cells}), ${r.up} up and ${r.down} down. MAGMOM below is in POSCAR order.`);
+    setOrdNotes(r.notes);
     const same = subs.every((x) => x.kind === subs[0].kind) ? subs[0].kind : null;
     document.querySelectorAll('[data-order]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === same)));
     syncParentBtn();

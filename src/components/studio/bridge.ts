@@ -21,6 +21,7 @@ import {
   type CompositeInput,
   type OrderingInput,
 } from './ordering';
+import { dSpacing, dope, planePolygons, rattle, strainLattice } from './design';
 import { ALL_ELEMENTS } from '../ui/PeriodicTable';
 import presetsFile from '../../data/incar-presets.json';
 
@@ -242,6 +243,8 @@ export const SiteBridge = {
   ordering(poscar: string, inp: OrderingInput) {
     return buildOrdering(readAny(poscar), inp);
   },
+  /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
+  design: { dSpacing, dope, planePolygons, rattle, strainLattice },
   /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
   orderingPerElement(poscar: string, inp: CompositeInput) {
     return buildComposite(readAny(poscar), inp);

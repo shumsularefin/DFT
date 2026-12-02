@@ -13,6 +13,8 @@ All notable changes to the DFT Handbook are listed here. The format follows
 - Drop a POSCAR, CONTCAR, CIF or XYZ file, or a folder of them, on the Material Builder's 3D viewer to open it; POTCAR files dropped there go to the POTCAR library (D-127).
 - Each magnetic element in the Material Builder can have its own ordering and starting moment, for example G-type on Cu and G-type on Nd in NdCuO3; a negative moment flips that element's sublattice. Every atom's moment can be typed by hand (D-128).
 - The top bar of every page shows your current structure, with a link back to the Material Builder and a button to forget it; the symmetry and unit-cell labs offer it too (D-128).
+- The Material Builder can hide all bonds (Style tab, Show Bonds), draw lattice planes (hkl) with their spacing (Boundary tab), and dope, strain or rattle a cell from the Design card in the Atoms tab (D-129).
+- Spin arrows in the Material Builder now have the same length for every element; tick "Arrow length follows |m|" to scale them by the moment (D-129).
 - Every Workflow step has the handbook's live 3D view beside its text, following the step's sections, and the Workflow index shows the five-step protocol in 3D with an "On this page" list (D-126).
 - Input Builder climbing-image NEB preset, from the VTST documentation and Henkelman et al. 2000, with a plain VASP NEB variant, the tags IMAGES, SPRING, LCLIMB and IOPT, and NEB rules V036 to V041 (D-111).
 - Materials Project U values and starting moments as labelled, editable fills in the Input Builder and the Magnetic tool, with their sources and the fits that disagree (D-111).

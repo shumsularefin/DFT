@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-02
 - **Branch:** `claude/serene-tesla-v0jcr2` (from `main` at 875f6c5)
-- **Decisions:** D-127, D-128 (follow-up the same day). **Questions:** none opened.
+- **Decisions:** D-127, D-128 and D-129 (follow-ups the same day). **Questions:** none opened.
 
 ## What the owner asked
 
@@ -37,6 +37,12 @@ The owner tried the first version on a relaxed Pbnm NdCuO3 cell: only FM worked,
 - **Arrows** are off until an ordering is built or a moment is set, and off again after Zero all moments.
 - **Current structure on every page:** a chip in the top bar (label and atom count) links to the Builder and has a Forget button. The symmetry and unit-cell labs offer "Use my current structure". The guided Learn page and the handbook topics use fixed teaching structures and were left as they are; the Convergence plotter takes energies, not a structure, so it shows only the chip.
 - The Magnetic tool uses the same library, so it also builds A, C and G on distorted cells now.
+
+## Follow-up (D-129): design tools and display
+
+- **Already there (answered to the owner):** per-element show and hide, colour and polyhedra (Boundary tab, Species & Polyhedra); visual boundary; Ball & Stick, Polyhedral, Space-Filling, Stick and Wireframe; atom, bond and polyhedra sliders; atom labels; supercell and transformation matrix, vacuum, slab, catalyst slab and overlayers (Cell and Catalyst tabs); substitution, vacancy, interstitial and selective dynamics (Atoms tab); symmetry; distance, angle and dihedral tools; undo; image snapshot; POSCAR and CIF export.
+- **Added:** Show Bonds; arrows of one length (option to follow |m|); lattice planes (hkl) with d-spacing; doping, strain and rattle with seeds; ordering notes in a disclosure; boundary fields wide enough for -0.05.
+- Unit tests: `src/components/studio/design.test.ts` (7: cubic and hexagonal d-spacing against the closed forms, plane polygons, strain, doping, rattle bounds, generator). e2e: `tests/e2e/builder-design.spec.ts`.
 
 ## Checks
 
