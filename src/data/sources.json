@@ -816,6 +816,14 @@
     "notes": "The page also says to read its section on lanthanides with fixed valence."
   },
   {
+    "id": "S-179",
+    "citation": "IUCr Commission on Magnetic Structures, magCIF dictionary (magnetic extension of CIF), as used by the Bilbao MAGNDATA database",
+    "usedFor": "Magnetic CIF export of the Builder: P1 magnetic operation \"x,y,z,+1\" and the atom moment loop with components in Bohr magnetons along unit vectors parallel to a, b, c (D-134)",
+    "access": "open (dictionary not read this session)",
+    "status": "cited-from-memory",
+    "notes": "The tag spellings written (`_space_group_symop_magn_operation_xyz`, `_space_group_symop_magn_centering_xyz`, `_atom_site_moment_label`, `_atom_site_moment_crystalaxis_x/y/z`) were checked on 2026-12-03 against the tag strings inside VESTA 3.5.8 (libVESTA.so, Linux GTK3 download from jp-minerals.org); the file has not been opened in VESTA itself (Q-080)."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

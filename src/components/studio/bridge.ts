@@ -4,6 +4,7 @@
 // @source S-021, S-034, S-042 (structure checks), S-019, S-041 (INCAR rules)
 import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
 import { readStructure } from '../../lib/crystal/io';
+import { writeMcif, type McifInput } from '../../lib/magnetism/mcif';
 import { check, composition, exportGate, withOverrideComment, type Issue } from '../../lib/chem/validity';
 import { gentleRelax, mergeDuplicates, wrap, type OpResult } from '../../lib/crystal/ops';
 import { parseIncar, expandRepeats, writeIncar } from '../../lib/vasp/incar';
@@ -246,6 +247,10 @@ export const SiteBridge = {
   /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
   design: { dSpacing, dope, planePolygons, rattle, strainLattice },
   /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
+  /** A magnetic CIF of the Builder's structure and moments, for VESTA (D-134). */
+  mcif(inp: McifInput): string {
+    return writeMcif(inp);
+  },
   /** A VESTA (.vesta) file as POSCAR text for the Builder (D-132); throws with a line number when malformed. */
   vestaToPoscar(text: string): { poscar: string; warnings: string[] } {
     const r = readStructure('structure.vesta', text);

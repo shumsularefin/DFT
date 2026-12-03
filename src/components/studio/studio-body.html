@@ -1655,9 +1655,18 @@
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1">
         <div class="flex items-center justify-between">
           <span class="text-[10.5px] font-bold text-main">VASP INCAR MAGMOM</span>
-          <button id="btn-copy-magmom" class="v-btn py-0.5 px-2 text-[10px]">
-            <i data-lucide="copy" class="w-3 h-3"></i> Copy
-          </button>
+          <span class="flex gap-1">
+            <button id="btn-copy-magmom" class="v-btn py-0.5 px-2 text-[10px]">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copy
+            </button>
+            <button
+              id="btn-mcif-magnetic"
+              class="v-btn py-0.5 px-2 text-[10px]"
+              title="Magnetic CIF with the moments, opens in VESTA with arrows"
+            >
+              <i data-lucide="download" class="w-3 h-3"></i> For VESTA (.mcif)
+            </button>
+          </span>
         </div>
         <textarea
           id="magmom-output"
@@ -1873,6 +1882,13 @@
           </select>
         </label>
         <button id="btn-export-cif" class="v-btn text-[10.5px] py-0.5">Export .CIF</button>
+        <button
+          id="btn-export-mcif"
+          class="v-btn text-[10.5px] py-0.5"
+          title="Magnetic CIF with the moments, opens in VESTA with arrows"
+        >
+          Export .mcif (VESTA)
+        </button>
       </div>
 
       <div class="route-card">

@@ -2635,6 +2635,27 @@
     else downloadTextFile('POSCAR', withMoments(generatePOSCAR()));
   });
   document.getElementById('btn-export-cif').addEventListener('click', () => downloadTextFile('structure.cif', generateCIF()));
+  // Magnetic CIF (D-134): VESTA reads the moments from it and draws them as arrows. Atoms in POSCAR order.
+  function exportMcif() {
+    const s = state.structure;
+    if (!s || !window.SiteBridge || !window.SiteBridge.mcif) { showToast('The exporter is still loading. Try again in a moment.'); return; }
+    const order = poscarOrder(s.atoms).map((i) => s.atoms[i]);
+    const nc = state.magMode === 'noncollinear';
+    try {
+      const text = window.SiteBridge.mcif({
+        structure: { lattice: s.lattice, species: order.map((a) => a.el), frac: order.map((a) => a.frac) },
+        moments: order.map((a) => (nc ? a.mag.slice(0, 3) : a.mag[2])),
+        title: s.name || 'structure',
+      });
+      const base = (s.name || 'structure').replace(/[^a-z0-9_-]+/gi, '_');
+      downloadTextFile(`${base}.mcif`, text);
+      if (!s.atoms.some((a) => a.mag.some((x) => Math.abs(x) > 1e-4))) showToast('No moments set: the file has no arrows');
+    } catch (e) {
+      showToast(`Could not write the .mcif: ${e.message}`);
+    }
+  }
+  document.getElementById('btn-export-mcif').addEventListener('click', exportMcif);
+  document.getElementById('btn-mcif-magnetic').addEventListener('click', exportMcif);
   document.getElementById('btn-snapshot').addEventListener('click', () => {
     renderer.render(scene, activeCam);
     const a = document.createElement('a');

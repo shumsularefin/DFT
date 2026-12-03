@@ -138,6 +138,27 @@ test.describe('Material Builder: magnetic orderings, current structure, drop to 
     expect(errors).toEqual([]);
   });
 
+  // D-134: a magnetic CIF for VESTA with the moments of the ordering, in POSCAR order
+  test('the .mcif export carries the moments for VESTA', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [{ name: 'SrMnO3.vasp', text: PEROVSKITE }]);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await page.locator('[data-mag-val="Mn"]').fill('4');
+    await page.locator('[data-order="G"]').click();
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#btn-mcif-magnetic').click(),
+    ]);
+    expect(dl.suggestedFilename()).toMatch(/\.mcif$/);
+    const text = readFileSync(await dl.path(), 'utf8');
+    expect(text).toContain('_atom_site_moment_crystalaxis_z');
+    expect(text).toMatch(/^Mn1 0\.0000 0\.0000 4\.0000$/m);
+    expect(text).toMatch(/^Mn2 0\.0000 0\.0000 -4\.0000$/m);
+    expect(text.match(/^(Sr|O)\d+ [-\d.]+ [-\d.]+ [-\d.]+$/gm)).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
   // D-132: VESTA's own file format opens, and its symmetry operations are applied
   test('a dropped .vesta file opens as its full cell', async ({ page }) => {
     const errors: string[] = [];

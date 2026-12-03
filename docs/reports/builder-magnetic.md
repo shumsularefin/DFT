@@ -87,3 +87,11 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 | Check | Result |
 | --- | --- |
 | New unit tests in `distorted.test.ts`: repeat counting, A, C, G on five supercells match the parent site by site (16) | pass |
+
+## D-134 follow-up (2026-12-03): magnetic CIF for VESTA
+
+- The VESTA examples (VESTA-Examples.zip) hold no vectors, and the manual does not describe the .vesta vector sections, so the export is a magnetic CIF. Its tag spellings were checked against VESTA 3.5.8's own tag strings; opening the file in VESTA is Q-080.
+
+| Check | Result |
+| --- | --- |
+| New unit tests `src/lib/magnetism/mcif.test.ts` (3) and e2e `.mcif export carries the moments` | pass |
