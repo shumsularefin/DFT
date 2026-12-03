@@ -261,7 +261,7 @@
   // with several structures shows a list to pick from; POTCAR files go to the POTCAR library (step 2).
   // Files are read in this browser and never uploaded.
   const vp = $('viewport-wrap');
-  const STRUCT_RE = /(^(POSCAR|CONTCAR)([._-].*)?$)|(\.(vasp|poscar|contcar|cif|xyz)$)/i;
+  const STRUCT_RE = /(^(POSCAR|CONTCAR)([._-].*)?$)|(\.(vasp|poscar|contcar|cif|xyz|vesta)$)/i;
   const POT_RE = /^POTCAR([._-].*)?$/i;
   const MAX_DROP = 2000; // files read from one folder drop
   function readEntry(entry, path, out) {
@@ -300,7 +300,7 @@
   async function openDropped(item) {
     try {
       const text = await item.file.text();
-      const label = item.path.replace(/\.(cif|vasp|xyz|poscar|contcar)$/i, '');
+      const label = item.path.replace(/\.(cif|vasp|xyz|poscar|contcar|vesta)$/i, '');
       V.loadText(text, item.file.name, label);
       if (window.StudioKit && window.StudioKit.S && window.StudioKit.S.stage !== 'structure' && window.StudioKit.go) window.StudioKit.go('structure');
     } catch (e) {

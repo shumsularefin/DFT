@@ -509,7 +509,24 @@
       atoms.push({ el: species[spIdx], frac, mag:[0,0,0], sel });
       spCount++;
     }
-    return { name, cifSG: null, lattice: L, selectiveDynamics: selDyn, polyCenters: [], atoms };
+    // A POSCAR written by this Builder keeps the moments in its comment line: "name | MAGMOM = ..." (D-132).
+    // VASP ignores the comment line; MAGMOM itself belongs in INCAR.
+    let fileName = name, magFromFile = null;
+    const mm = /^(.*?)\s*\|\s*MAGMOM\s*=\s*(.+)$/i.exec(name);
+    if (mm) {
+      const vals = [];
+      for (const tok of mm[2].trim().split(/\s+/)) {
+        const r = /^(\d+)\*(.+)$/.exec(tok);
+        if (r) for (let k = 0; k < +r[1]; k++) vals.push(Number(r[2]));
+        else vals.push(Number(tok));
+      }
+      if (vals.every(Number.isFinite)) {
+        if (vals.length === atoms.length) { atoms.forEach((a, i) => { a.mag = [0, 0, vals[i]]; }); magFromFile = 'collinear'; }
+        else if (vals.length === 3 * atoms.length) { atoms.forEach((a, i) => { a.mag = vals.slice(3 * i, 3 * i + 3); }); magFromFile = 'noncollinear'; }
+      }
+      if (magFromFile) fileName = mm[1] || fallbackName || 'Imported POSCAR';
+    }
+    return { name: fileName, cifSG: null, lattice: L, selectiveDynamics: selDyn, polyCenters: [], atoms, magFromFile };
   }
 
   function parseXYZ(text, fallbackName) {
@@ -639,6 +656,13 @@
 
   function autoParseStructure(text, fileName) {
     const lower = (fileName || '').toLowerCase();
+    // VESTA's own file (D-132): the site's reader builds the full cell, then it is read as POSCAR
+    if (lower.endsWith('.vesta') || /^\s*#VESTA_FORMAT_VERSION/m.test(text)) {
+      if (!window.SiteBridge || !window.SiteBridge.vestaToPoscar) throw new Error('The VESTA reader is still loading. Try again in a moment.');
+      const r = window.SiteBridge.vestaToPoscar(text);
+      r.warnings.forEach((w) => logConsole(w, 'warn'));
+      return parsePOSCAR(r.poscar, fileName);
+    }
     if (lower.endsWith('.cif') || text.includes('_cell_length_a')) return parseCIF(text, fileName);
     if (lower.endsWith('.xyz')) return parseXYZ(text, fileName);
     // Check if first line is integer atom count (XYZ)
@@ -2597,10 +2621,41 @@
 
   // The site export gate (B-rule errors need a reason) wraps the download when the bridge is present.
   document.getElementById('btn-export-poscar').addEventListener('click', () => {
-    if (window.StudioExportGate) window.StudioExportGate(generatePOSCAR(), (text) => downloadTextFile('POSCAR', text));
-    else downloadTextFile('POSCAR', generatePOSCAR());
+    // POSCAR has no field for moments: when any is set, MAGMOM goes into the comment line so the file keeps them
+    // (VASP ignores that line; the Builder reads them back). D-132.
+    const withMoments = (text) => {
+      const s = state.structure;
+      if (!s || !s.atoms.some((a) => a.mag.some((v) => Math.abs(v) > 1e-4))) return text;
+      const nl = text.indexOf('\n');
+      const m = generateMAGMOMString();
+      showToast('MAGMOM saved in the POSCAR comment line; copy it into INCAR');
+      return `${text.slice(0, nl).trim()} | ${m}${text.slice(nl)}`;
+    };
+    if (window.StudioExportGate) window.StudioExportGate(generatePOSCAR(), (text) => downloadTextFile('POSCAR', withMoments(text)));
+    else downloadTextFile('POSCAR', withMoments(generatePOSCAR()));
   });
   document.getElementById('btn-export-cif').addEventListener('click', () => downloadTextFile('structure.cif', generateCIF()));
+  // Magnetic CIF (D-134): VESTA reads the moments from it and draws them as arrows. Atoms in POSCAR order.
+  function exportMcif() {
+    const s = state.structure;
+    if (!s || !window.SiteBridge || !window.SiteBridge.mcif) { showToast('The exporter is still loading. Try again in a moment.'); return; }
+    const order = poscarOrder(s.atoms).map((i) => s.atoms[i]);
+    const nc = state.magMode === 'noncollinear';
+    try {
+      const text = window.SiteBridge.mcif({
+        structure: { lattice: s.lattice, species: order.map((a) => a.el), frac: order.map((a) => a.frac) },
+        moments: order.map((a) => (nc ? a.mag.slice(0, 3) : a.mag[2])),
+        title: s.name || 'structure',
+      });
+      const base = (s.name || 'structure').replace(/[^a-z0-9_-]+/gi, '_');
+      downloadTextFile(`${base}.mcif`, text);
+      if (!s.atoms.some((a) => a.mag.some((x) => Math.abs(x) > 1e-4))) showToast('No moments set: the file has no arrows');
+    } catch (e) {
+      showToast(`Could not write the .mcif: ${e.message}`);
+    }
+  }
+  document.getElementById('btn-export-mcif').addEventListener('click', exportMcif);
+  document.getElementById('btn-mcif-magnetic').addEventListener('click', exportMcif);
   document.getElementById('btn-snapshot').addEventListener('click', () => {
     renderer.render(scene, activeCam);
     const a = document.createElement('a');
@@ -3558,6 +3613,13 @@
     pushHistory();
     state.structure = autoParseStructure(text, name);
     if (displayName) state.structure.name = displayName;
+    const magFromFile = state.structure.magFromFile;
+    delete state.structure.magFromFile;
+    if (magFromFile) {
+      state.magMode = magFromFile;
+      setArrows(true);
+      logConsole('Restored the magnetic moments saved in the POSCAR comment line.', 'accent');
+    }
     state.selectedAtomIndices = [];
     state.measurements = [];
     state.speciesConfig = {};

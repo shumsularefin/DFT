@@ -1,7 +1,7 @@
 // Input Builder state (zustand) and pure selectors. No logic lives in the components: they call these.
 import { create } from 'zustand';
 import presetsFile from '../../../data/incar-presets.json';
-import { parsePoscar } from '../../../lib/crystal/poscar';
+import { groupBySpecies, parsePoscar } from '../../../lib/crystal/poscar';
 import { ParseError } from '../../../lib/crystal/errors';
 import type { Structure } from '../../../lib/crystal/types';
 import {
@@ -139,11 +139,19 @@ export const useBuilder = create<BuilderState & BuilderActions>((set, get) => {
       }
       try {
         const r = parsePoscar(text);
+        const g = groupBySpecies(r.structure);
+        const regrouped = g.permutation.some((o, i) => o !== i);
         set({
           poscarText: text,
-          structure: r.structure,
+          // Sites in written POSCAR order, so MAGMOM and LDAU line up with the downloaded POSCAR (D-136).
+          structure: g.structure,
           parseError: null,
-          parseWarnings: r.warnings,
+          parseWarnings: regrouped
+            ? [
+                ...r.warnings,
+                'This file lists one species in more than one block, so the sites are regrouped by species, as in the POSCAR you download. Per-atom MAGMOM values follow the regrouped order.',
+              ]
+            : r.warnings,
           magmom: {},
           ldau: {},
           lineKpoints: '',
@@ -160,7 +168,7 @@ export const useBuilder = create<BuilderState & BuilderActions>((set, get) => {
     },
     setStructure: (s) =>
       set({
-        structure: s,
+        structure: groupBySpecies(s).structure,
         parseError: null,
         parseWarnings: [],
         magmom: {},

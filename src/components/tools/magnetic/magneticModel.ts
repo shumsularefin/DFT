@@ -4,12 +4,16 @@ import type { Structure } from '../../../lib/crystal/types';
 import { MagneticError, selectMagneticSites } from '../../../lib/magnetism/sublattice';
 import {
   commonSupercell,
+  customOrdering,
   namedOrdering,
+  requiredK,
   type MagneticConfiguration,
   type NamedKind,
   type OrderingRequest,
 } from '../../../lib/magnetism/orderings';
-import { determinant } from '../../../lib/crystal/supercell';
+import { determinant, minimalCommonSupercell } from '../../../lib/crystal/supercell';
+import type { IntMat3 } from '../../../lib/crystal/reduction';
+import type { Vec3 } from '../../../lib/crystal/types';
 import type { SceneSpec } from '../../../lib/scene/spec';
 
 export const NAMED: readonly NamedKind[] = ['FM', 'A', 'C', 'G', 'RS2'];
@@ -45,13 +49,86 @@ export interface Built {
   error?: string;
 }
 
-/** Elements that could carry a moment, as a starting suggestion. */
+const F_BLOCK = new Set(
+  'La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr'.split(' '),
+);
+
+/**
+ * Elements that could carry a moment, as a starting suggestion. When a d-block element is present the rare earths
+ * start unticked (the usual first study orders the transition-metal sublattice only), as in the Material Builder.
+ */
 export function suggestedElements(s: Structure): string[] {
   try {
-    return [...new Set(selectMagneticSites(s).map((i) => s.species[i]!))];
+    const all = [...new Set(selectMagneticSites(s).map((i) => s.species[i]!))];
+    const hasD = all.some((e) => !F_BLOCK.has(e));
+    return hasD ? all.filter((e) => !F_BLOCK.has(e)) : all;
   } catch {
     return [];
   }
+}
+
+const LABEL: Record<NamedKind, string> = {
+  FM: 'Ferromagnetic',
+  A: 'A-type antiferromagnetic',
+  C: 'C-type antiferromagnetic',
+  G: 'G-type antiferromagnetic',
+  RS2: 'Rock-salt II antiferromagnetic',
+};
+
+/**
+ * The same named ordering on each element's own sublattice, in one cell (D-131). Used when the ticked elements do
+ * not form one sublattice (for example Nd on the A site and Cu on the B site of a perovskite).
+ */
+function perElement(
+  s: Structure,
+  kinds: readonly NamedKind[],
+  axis: Axis,
+  elements: readonly string[],
+  common: boolean,
+): Map<NamedKind, MagneticConfiguration> {
+  const kOf = (k: NamedKind, el: string): Vec3 => {
+    try {
+      return requiredK(s, request(k, axis), { elements: [el] });
+    } catch (e) {
+      throw new Error(`${el}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+    }
+  };
+  const cellFor = (ks: readonly NamedKind[]): IntMat3 =>
+    minimalCommonSupercell(
+      s,
+      ks.flatMap((k) => elements.map((el) => kOf(k, el))),
+      { maxDet: 16 },
+    ).matrix;
+  const shared = common ? cellFor(kinds) : null;
+  const out = new Map<NamedKind, MagneticConfiguration>();
+  for (const kind of kinds) {
+    const M = shared ?? cellFor([kind]);
+    const cfgs = elements.map((el) =>
+      namedOrdering(s, request(kind, axis) as never, { elements: [el], cell: M }),
+    );
+    const big = cfgs[0]!.structure;
+    const signs = big.species.map(() => 0);
+    for (const c of cfgs) for (const j of c.magneticSites) signs[j] = c.signs[j]!;
+    const base = customOrdering(big, signs);
+    const notes = [
+      `Each element is ordered on its own sublattice: ${elements.join(', ')}.`,
+      ...cfgs.flatMap((c, i) =>
+        c.notes.filter((n) => !n.startsWith('Built in a supercell')).map((n) => `${elements[i]}: ${n}`),
+      ),
+    ];
+    if (determinant(M) > 1)
+      notes.unshift(`Built in a supercell of ${determinant(M)} copies of the input cell.`);
+    out.set(kind, {
+      ...base,
+      kind,
+      label: LABEL[kind],
+      matrix: M,
+      k: cfgs[0]!.k,
+      ...(cfgs[0]!.axis ? { axis: cfgs[0]!.axis } : {}),
+      notes,
+    });
+  }
+  return out;
 }
 
 const fail = (e: unknown): Built => ({
@@ -73,6 +150,27 @@ export function buildNamed(
     const all = [...new Set([...kinds, ...(current ? [current] : [])])];
     if (all.length === 0) return { batch: [], det: 1 };
     const opts = { elements };
+    if (elements.length > 1) {
+      // One shared sublattice first (a B-site double perovskite); else each element on its own (D-131).
+      try {
+        if (common)
+          commonSupercell(
+            s,
+            all.map((k) => request(k, axis)),
+            opts,
+          );
+        else for (const k of all) namedOrdering(s, request(k, axis) as never, opts);
+      } catch {
+        const by = perElement(s, all, axis, elements, common);
+        const cur = current ? by.get(current)! : undefined;
+        const first = by.get(all[0]!)!;
+        return {
+          ...(cur ? { current: cur } : {}),
+          batch: kinds.map((k) => by.get(k)!),
+          det: determinant((cur ?? first).matrix),
+        };
+      }
+    }
     if (common) {
       const { matrix, configurations } = commonSupercell(
         s,

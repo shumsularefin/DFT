@@ -57,3 +57,47 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 | New e2e: `tests/e2e/builder-magnetic.spec.ts` (drop, G and A orderings with MAGMOM, parent cell, axe on the Magnetic tab, the structure surviving a trip through the k-path and Magnetic tools, the untouched sample not saved, folder drop picker; D-128: NdCuO3 FM, A, C, G and per-element orderings, per-atom moment, arrows, top-bar chip and labs) | pass (6 tests) |
 | D-128 unit tests: `src/lib/magnetism/distorted.test.ts` (13) | pass |
 | Full e2e suite (Chromium), after D-128 | 467 passed, 9 skipped (existing skips), 0 failed |
+
+## D-131 follow-up (2026-12-03): Magnetic tool fix and motion polish
+
+- Cause of "the Magnetic tool does not work": for NdCuO3 both Nd and Cu were ticked and ordered as one mixed sublattice; the eight sites have no six-neighbour pseudocubic grid, so every ordering failed with an error. The example cell built orderings but showed no MAGMOM until a moment was typed.
+- Fix: rare earths start unticked next to a d-block element; several elements that are not one sublattice are each ordered on their own in one shared cell (`magneticModel.ts`, `perElement`); moments prefilled from the Materials Project table.
+- Motion: `Viewer3D` morph between options; `StageView` poster underlay fades into the live canvas; CSS view transitions and hover prefetch.
+
+| Check | Result |
+| --- | --- |
+| New unit tests: NdCuO3 suggestion and per-element parity with `buildComposite` (2), viewer morph and reduced-motion (2) | pass |
+| New e2e: `magnetic.spec.ts` NdCuO3 (Cu G, A, C MAGMOM; Nd plus Cu per element) | pass |
+| Targeted e2e: magnetic, learn, module-02 | 30 passed |
+
+## D-132 follow-up (2026-12-03): VESTA files and moments in the POSCAR download
+
+- `.vesta` reader (`src/lib/crystal/vesta.ts`, 4 unit tests: identity-only file, face-centring operations giving 8 atoms, a non-group refused, a missing section). The VESTA manual was fetched but does not describe the file format; the SYMOP layout is Q-079.
+- POSCAR download: `name | MAGMOM = ...` comment line when moments are set; read back on opening.
+
+| Check | Result |
+| --- | --- |
+| New e2e in `builder-magnetic.spec.ts`: POSCAR download keeps MAGMOM and reopening restores it; dropped .vesta opens as 8 atoms | pass (8 of 8 in the file) |
+
+## D-133 follow-up (2026-12-03): A-type axis on supercells
+
+- Reproduced: A-type on NdCuO3 supercells 2x1x1, 1x2x1 and 2x2x1 stacked along a or b (the longest vector of the supercell), not along the parent's c. Fixed with `repeatsAlong` in `src/lib/magnetism/sublattice.ts`.
+- Sources read this session: VASP wiki MAGMOM (format, 1.2 to 1.5 times the expected moment, final state depends on the start), VASP wiki Available pseudopotentials (Nd_3: 4f in core), arXiv abstracts for LaMnO3 A-type (S-177) and LaCuO3 (S-176). The Bilbao MAGNDATA server failed TLS through the session proxy and was not used; the VASP forum was not searched.
+
+| Check | Result |
+| --- | --- |
+| New unit tests in `distorted.test.ts`: repeat counting, A, C, G on five supercells match the parent site by site (16) | pass |
+
+## D-134 follow-up (2026-12-03): magnetic CIF for VESTA
+
+- The VESTA examples (VESTA-Examples.zip) hold no vectors, and the manual does not describe the .vesta vector sections, so the export is a magnetic CIF. Its tag spellings were checked against VESTA 3.5.8's own tag strings; opening the file in VESTA is Q-080.
+
+| Check | Result |
+| --- | --- |
+| New unit tests `src/lib/magnetism/mcif.test.ts` (3) and e2e `.mcif export carries the moments` | pass |
+
+## D-135 and D-136 follow-up (2026-12-03): robustness audit
+
+- Named orderings are checked by an independent oracle (brute-force nearest magnetic neighbours, S-058, S-177): FM 6/0, A 4/2, C 2/4, G 0/6, rock-salt II 6/6 of 12, the A or C axis the same line at every site, compensation, and MAGMOM in POSCAR order. Structures: cubic and tetragonal perovskite, Pnma, Pbnm NdCuO3, rock salt, each as given, 2x1x1, 1x2x1, 1x1x2, 2x2x2, rotated sqrt2 x sqrt2 x 1, shuffled and shifted; plus all 39 reference structures (correct or refused with a MagneticError).
+- Bug found and fixed: the rotated supercell of Pnma put the axis on c. The axis is now chosen on the repeating cell (`repeatUnit`).
+- Input Builder audit: MAGMOM count and order, LDAU count and order, handoff MAGMOM (collinear and non-collinear), convergence series. Bugs found and fixed: interleaved species (MAGMOM in file order while the POSCAR was regrouped) and labelled groups (LDAU short by one value). New tests in `src/lib/vasp/order.test.ts`.

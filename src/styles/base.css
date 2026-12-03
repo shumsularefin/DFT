@@ -86,3 +86,21 @@ pre {
 .prose-page li {
   margin-block: var(--space-2);
 }
+
+/* D-131: page to page navigation cross-fades the content while the header stays put (same-origin view transitions,
+   CSS only, no script). Browsers without support navigate as before; reduced motion turns it off. */
+@view-transition {
+  navigation: auto;
+}
+.site-header {
+  view-transition-name: site-header;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}

@@ -31,6 +31,8 @@ function studioVersion(dir = 'public/dft-studio') {
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL ?? 'https://example.invalid',
   trailingSlash: 'always',
+  // D-131: fetch a page when the pointer rests on its link, so the next page opens at once
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   build: { format: 'directory' },
   integrations: [react(), mdx(), sitemap({ filter: (page) => !/\/(design|offline)\/$/.test(page) })],
   vite: { define: { __STUDIO_VERSION__: JSON.stringify(studioVersion()) } },

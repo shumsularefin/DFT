@@ -140,6 +140,54 @@ test.describe('magnetic tool', () => {
     await expect(page.getByRole('region', { name: 'What was computed' })).toContainText('atoms');
   });
 
+  // D-131: the owner's relaxed Pbnm NdCuO3. Cu alone is suggested, its moment is filled in, and A, C, G all give a
+  // MAGMOM; ticking Nd orders each element on its own sublattice instead of failing.
+  test('NdCuO3: Cu orderings work at once, and Nd plus Cu builds per element', async ({ page }) => {
+    await page.goto(URL);
+    await page.locator('textarea').first().fill(`Nd4 Cu4 O12
+1.0
+5.33507122 0 0
+0 6.34205783 0
+0 0 7.17680555
+Nd Cu O
+4 4 12
+direct
+0.97420635 0.89919155 0.75
+0.02579365 0.10080845 0.25
+0.47420635 0.60080845 0.25
+0.52579365 0.39919155 0.75
+0.5 0.0 0.5
+0.0 0.5 0.5
+0.5 0.0 0.0
+0.0 0.5 0.0
+0.10086249 0.5281695 0.75
+0.21750911 0.84044461 0.04457261
+0.21750911 0.84044461 0.45542739
+0.28249089 0.34044461 0.04457261
+0.28249089 0.34044461 0.45542739
+0.39913751 0.0281695 0.75
+0.60086249 0.97183050 0.25
+0.71750911 0.65955539 0.54457261
+0.71750911 0.65955539 0.95542739
+0.78249089 0.15955539 0.54457261
+0.78249089 0.15955539 0.95542739
+0.89913751 0.4718305 0.25
+`);
+    const out = page.locator('section[aria-labelledby="mg-out"]');
+    await expect(page.getByRole('checkbox', { name: 'Nd', exact: true })).not.toBeChecked();
+    const pick = page.getByLabel('Show the files of');
+    await pick.selectOption({ label: 'G-type antiferromagnetic' });
+    await expect(out).toContainText('4*0.0 0.6 2*-0.6 0.6 12*0.0');
+    await pick.selectOption({ label: 'A-type antiferromagnetic' });
+    await expect(out).toContainText('4*0.0 2*0.6 2*-0.6 12*0.0');
+    await pick.selectOption({ label: 'C-type antiferromagnetic' });
+    await expect(out).toContainText('4*0.0 0.6 -0.6 0.6 -0.6 12*0.0');
+    await page.getByRole('checkbox', { name: 'Nd', exact: true }).check();
+    await pick.selectOption({ label: 'G-type antiferromagnetic' });
+    await expect(out).toContainText('Each element is ordered on its own sublattice');
+    await expect(out).toContainText('MAGMOM');
+  });
+
   // D-130: single orderings, their 3D view and per-site spins moved to the Material Builder
   // (tests/e2e/builder-magnetic.spec.ts); this tool keeps the set, enumeration and analysis.
   test('the tabs work with the keyboard, the set can drop an ordering, and the Builder is linked', async ({

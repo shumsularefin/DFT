@@ -216,20 +216,114 @@ function orderAxes(axes: Vec3[], L: Mat3): Mat3 {
   return keyed.map((k) => k.e) as unknown as Mat3;
 }
 
-function defaultAxisFor(axes: Mat3, L: Mat3): { axis: 0 | 1 | 2; reason: string } {
-  const lens = L.map(norm);
-  const ortho = guessCellType(L, 1e-3, 1e-2) === 'orthorhombic';
-  const row = ortho ? lens.indexOf(Math.max(...lens)) : 2;
-  const r = L[row]!;
-  const cos = axes.map((e) => Math.abs(r[0] * e[0] + r[1] * e[1] + r[2] * e[2]) / (norm(r) * norm(e)));
-  const axis = cos.indexOf(Math.max(...cos)) as 0 | 1 | 2;
-  const name = 'abc'[row];
-  return {
-    axis,
-    reason: ortho
-      ? `orthorhombic cell: the axis along the longest lattice vector (${name})`
-      : `the axis closest to the lattice vector c`,
+/**
+ * How many times the cell repeats along lattice row i: the largest n <= 6 for which L[i] / n is a translation of
+ * the whole structure (every atom lands on an atom of the same element). 1 for a cell that is not a supercell along i.
+ */
+export function repeatsAlong(s: Structure, i: 0 | 1 | 2, tol = 1e-3): number {
+  const near = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 1;
+    return d < tol || 1 - d < tol;
   };
+  const maps = (n: number) =>
+    s.frac.every((f, j) => {
+      const g = f.map((x, k) => (k === i ? x + 1 / n : x));
+      return s.frac.some(
+        (h, k) =>
+          s.species[k] === s.species[j] && near(h[0], g[0]!) && near(h[1], g[1]!) && near(h[2], g[2]!),
+      );
+    });
+  for (let n = 6; n >= 2; n--) if (maps(n)) return n;
+  return 1;
+}
+
+/**
+ * The smallest repeating cell of a structure (D-135): the pure translations that map every atom onto an atom of the
+ * same element, then the three shortest independent translations whose cell holds one copy. Supercells, rotated
+ * supercells, shuffled atoms and a shifted origin all give the same cell (up to the order and sign of its vectors).
+ */
+export function repeatUnit(s: Structure, tol = 1e-3): { lattice: Mat3; copies: number } {
+  const L = s.lattice;
+  const near = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 1;
+    return d < tol || 1 - d < tol;
+  };
+  const counts = new Map<string, number[]>();
+  s.species.forEach((e, i) => counts.set(e, [...(counts.get(e) ?? []), i]));
+  const ref = [...counts.values()].sort((a, b) => a.length - b.length)[0]!;
+  const f0 = s.frac[ref[0]!]!;
+  const T: Vec3[] = [];
+  for (const j of ref) {
+    const t = s.frac[j]!.map((x, k) => x - f0[k]!) as unknown as Vec3;
+    const ok = s.frac.every((f, a) =>
+      s.frac.some(
+        (h, b) =>
+          s.species[b] === s.species[a] &&
+          near(h[0], f[0] + t[0]) &&
+          near(h[1], f[1] + t[1]) &&
+          near(h[2], f[2] + t[2]),
+      ),
+    );
+    if (ok) T.push(t.map((x) => x - Math.round(x)) as unknown as Vec3);
+  }
+  const copies = T.length;
+  if (copies === 1) return { lattice: L, copies };
+  const vol = Math.abs(dot3(L[0], cross3(L[1], L[2]))) / copies;
+  const cands: Vec3[] = [];
+  for (const t of T)
+    for (let i = -2; i <= 2; i++)
+      for (let j = -2; j <= 2; j++)
+        for (let k = -2; k <= 2; k++) {
+          const f: Vec3 = [t[0] + i, t[1] + j, t[2] + k];
+          const c = [0, 1, 2].map(
+            (m) => f[0] * L[0][m]! + f[1] * L[1][m]! + f[2] * L[2][m]!,
+          ) as unknown as Vec3;
+          if (norm(c) > 1e-6) cands.push(c);
+        }
+  cands.sort((a, b) => norm(a) - norm(b));
+  const v1 = cands[0]!;
+  const v2 = cands.find((c) => norm(cross3(v1, c)) > 1e-4 * norm(v1) * norm(c))!;
+  const v3 = cands.find((c) => Math.abs(Math.abs(dot3(cross3(v1, v2), c)) - vol) < 1e-3 * vol);
+  return v3 ? { lattice: [v1, v2, v3], copies } : { lattice: L, copies: 1 };
+}
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+function defaultAxisFor(axes: Mat3, s: Structure): { axis: 0 | 1 | 2; reason: string } {
+  const L = s.lattice;
+  // D-133, D-135: the axis comes from the smallest repeating cell, not from the cell as given, so every supercell
+  // (diagonal or rotated) of a Pbnm or Pnma perovskite keeps the parent's long axis (S-058, S-177).
+  const P = repeatUnit(s);
+  const lens = P.lattice.map(norm);
+  const type = guessCellType(P.lattice, 1e-3, 1e-2);
+  let dir: Vec3 = L[2];
+  let why = 'the axis closest to the lattice vector c';
+  if (type === 'orthorhombic') {
+    dir = P.lattice[lens.indexOf(Math.max(...lens))]!;
+    why = 'orthorhombic cell: the axis along the longest lattice vector';
+  } else if (type === 'tetragonal') {
+    const odd = [0, 1, 2].find((i) =>
+      [0, 1, 2].every((j) => j === i || Math.abs(lens[i]! - lens[j]!) > 1e-3),
+    );
+    if (odd !== undefined) {
+      dir = P.lattice[odd]!;
+      why = 'tetragonal cell: the axis along the unique lattice vector';
+    }
+  }
+  const cosTo = (r: Vec3) => (e: Vec3) => Math.abs(dot3(r, e)) / (norm(r) * norm(e));
+  const cos = axes.map(cosTo(dir));
+  const axis = cos.indexOf(Math.max(...cos)) as 0 | 1 | 2;
+  if (why.startsWith('the axis closest')) return { axis, reason: why };
+  // name the lattice vector of the cell as given that lies along the axis, when there is one
+  const rc = L.map((r) => cosTo(dir)(r));
+  const row = rc.indexOf(Math.max(...rc));
+  const name = rc[row]! > 0.999 ? 'abc'[row] : null;
+  const sup = P.copies > 1 ? `; this cell holds ${P.copies} copies of the repeating cell` : '';
+  return { axis, reason: name ? `${why} (${name}${sup})` : `${why} of the repeating cell${sup}` };
 }
 
 function gridCoords(s: Structure, sites: readonly number[], axes: Mat3, code: 'not-pseudocubic' | 'not-fcc') {
@@ -327,7 +421,7 @@ export function pseudocubicGrid(
     'nearest',
   );
   const g = gridCoords(s, sites, axes, 'not-pseudocubic');
-  const d = defaultAxisFor(axes, s.lattice);
+  const d = defaultAxisFor(axes, s);
   return {
     kind: 'pseudocubic',
     axes,

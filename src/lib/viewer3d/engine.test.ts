@@ -178,6 +178,29 @@ describe('Viewer3D', () => {
     expect(b.v.isReducedMotion).toBe(true);
   });
 
+  it('morphs to a new option of the same picture (old shrinks, new grows) and settles at full size (D-131)', () => {
+    const { v, drain, run } = setup();
+    v.setFrame(cube);
+    drain();
+    const inner = v as unknown as {
+      morph?: unknown;
+      built?: { root: { scale: { x: number }; position: { x: number } } };
+    };
+    v.setFrame(cube, null, 'refit', true);
+    expect(inner.morph).toBeDefined();
+    run(50);
+    expect(inner.built!.root.scale.x).toBeLessThan(1);
+    drain();
+    expect(inner.morph).toBeUndefined();
+    expect(inner.built!.root.scale.x).toBe(1);
+    expect(inner.built!.root.position.x).toBe(0);
+  });
+  it('switches at once under reduced motion (no morph)', () => {
+    const { v } = setup({ reduced: true });
+    v.setFrame(cube);
+    v.setFrame(cube, null, 'refit', true);
+    expect((v as unknown as { morph?: unknown }).morph).toBeUndefined();
+  });
   it('refits a bigger or smaller picture: same direction and relative zoom, centred, with a reset view framed on it', () => {
     const { v } = setup({ reduced: true });
     v.setFrame(cube);
