@@ -3,7 +3,7 @@
 // @source S-041, S-042
 import { speciesCounts } from '../crystal/structure';
 import type { Structure } from '../crystal/types';
-import { writePoscar } from '../crystal/poscar';
+import { groupBySpecies, writePoscar } from '../crystal/poscar';
 import { writeIncar, type IncarEntry } from './incar';
 import { POTCAR_NOTE, jobScript, potcarCommand, submitCommand, type JobOptions } from './jobscript';
 import type { SystemType, VaspVersion } from './validate';
@@ -108,15 +108,29 @@ export function compressRepeats(values: readonly string[]): string {
   return out.join(' ');
 }
 
-/** One value per atom in POSCAR order from per-species values. Returns null while any species has no value. */
+/**
+ * One value per atom in the order writePoscar writes the sites (grouped by species, D-136), from per-species values.
+ * Returns null while any species has no value.
+ */
 export function perAtomValues(s: Structure, perSpecies: Readonly<Record<string, string>>): string[] | null {
   const out: string[] = [];
-  for (const sp of s.species) {
+  for (const sp of groupBySpecies(s).structure.species) {
     const v = perSpecies[sp]?.trim();
     if (!v) return null;
     out.push(v);
   }
   return out;
+}
+
+/**
+ * Per-atom values given in the order of s (one per atom, or three per atom for non-collinear MAGMOM) moved to the
+ * order writePoscar writes the sites (D-136). Any other count is returned unchanged for the validator to flag.
+ */
+export function toWrittenOrder<T>(s: Structure, values: readonly T[]): T[] {
+  const n = s.species.length;
+  const per = values.length === n ? 1 : values.length === 3 * n ? 3 : 0;
+  if (!per) return [...values];
+  return groupBySpecies(s).permutation.flatMap((o) => values.slice(o * per, o * per + per));
 }
 
 /** MAGMOM text (compressed) from per-species moments, or null when incomplete. */
@@ -130,12 +144,18 @@ export interface LdauRow {
   u: string;
   j: string;
 }
-/** LDAUL, LDAUU and LDAUJ values, one per species in POSCAR order; null while a row is incomplete. */
+/**
+ * LDAUL, LDAUU and LDAUJ values, one per species entry of the written POSCAR (S-065: one value per POTCAR); null
+ * while a row is incomplete. Two groups of one element (labels "Fe_up Fe_dn", two POTCAR entries) each get the
+ * element's row, so the count always equals the number of species entries (D-136).
+ */
 export function ldauFromSpecies(
   s: Structure,
   rows: Readonly<Record<string, LdauRow>>,
 ): { LDAUL: string; LDAUU: string; LDAUJ: string } | null {
-  const order = speciesOrder(s);
+  const order = potcarLabels(s).map(
+    (k) => s.species[s.species.findIndex((_, i) => (s.labels?.[i] ?? s.species[i]) === k)]!,
+  );
   const pick = (f: keyof LdauRow) => order.map((sp) => rows[sp]?.[f]?.trim() ?? '');
   const l = pick('l'),
     u = pick('u'),

@@ -148,6 +148,39 @@ export interface WritePoscarResult {
 /** Site group key: the raw label when present, else the element symbol. */
 const keyOf = (s: Structure, i: number) => s.labels?.[i] ?? s.species[i]!;
 
+/**
+ * The structure with its sites in the order writePoscar writes them (grouped by species, or by raw label, in order of
+ * first appearance), and permutation[newIndex] = oldIndex. Tools that write per-atom tags (MAGMOM) or per-species
+ * tags (LDAU*) next to a POSCAR work on this order, so the tags and the written file always line up (D-136).
+ */
+export function groupBySpecies(s: Structure): { structure: Structure; permutation: number[] } {
+  const order: string[] = [];
+  const groups = new Map<string, number[]>();
+  s.frac.forEach((_, i) => {
+    const k = keyOf(s, i);
+    if (!groups.has(k)) {
+      groups.set(k, []);
+      order.push(k);
+    }
+    groups.get(k)!.push(i);
+  });
+  const permutation = order.flatMap((k) => groups.get(k)!);
+  if (permutation.every((old, i) => old === i)) return { structure: s, permutation };
+  const pick = <T>(a: readonly T[] | undefined) => (a ? permutation.map((o) => a[o]!) : undefined);
+  const labels = pick(s.labels);
+  const selective = pick(s.selective);
+  return {
+    structure: {
+      ...s,
+      species: pick(s.species)!,
+      frac: pick(s.frac)!,
+      ...(labels ? { labels } : {}),
+      ...(selective ? { selective } : {}),
+    },
+    permutation,
+  };
+}
+
 /** Write VASP 5 POSCAR text: Direct coordinates, sites grouped by species in order of first appearance. */
 export function writePoscar(s: Structure, opts: WritePoscarOptions = {}): WritePoscarResult {
   const dec = opts.decimals ?? 16;

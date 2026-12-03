@@ -4,6 +4,7 @@ import { reducedFormula, speciesCounts } from '../../../lib/crystal/structure';
 import { takeHandoff } from '../../../lib/handoff';
 import { loadCurrent, saveCurrent } from '../../../lib/currentStructure';
 import { expandRepeats } from '../../../lib/vasp/incar';
+import { compressRepeats, toWrittenOrder } from '../../../lib/vasp/builder';
 import { parseKpoints } from '../../../lib/vasp/kpoints';
 import StructureView from '../../structure/StructureView';
 import { MAX_POSCAR_BYTES, PRESETS, useBuilder } from './store';
@@ -58,17 +59,19 @@ export default function StructureStep() {
         // collinear moments are written along z, as the Material Builder did before D-108.
         const now = useBuilder.getState();
         const on = (n: string) => /^\.?t/i.test(now.entries.find((e) => e.name === n)?.value.trim() ?? '');
-        const m = expandRepeats(h.magmom);
+        // The handoff MAGMOM follows h.structure's order; the builder keeps its sites in written POSCAR order (D-136).
         const n = h.structure.species.length;
+        const m = toWrittenOrder(h.structure, expandRepeats(h.magmom));
+        const text = compressRepeats(m.map(String));
         if (on('LSORBIT') || on('LNONCOLLINEAR')) {
-          now.setEntry('MAGMOM', m.length === n ? m.map((x) => `0 0 ${x}`).join('  ') : h.magmom);
+          now.setEntry('MAGMOM', m.length === n ? m.map((x) => `0 0 ${x}`).join('  ') : text);
         } else if (m.length === 3 * n) {
           // Three numbers per atom: non-collinear moments from the Builder (S-065, LNONCOLLINEAR).
           now.setEntry('LNONCOLLINEAR', '.TRUE.');
-          now.setEntry('MAGMOM', h.magmom);
+          now.setEntry('MAGMOM', text);
         } else {
           now.setEntry('ISPIN', '2');
-          now.setEntry('MAGMOM', h.magmom);
+          now.setEntry('MAGMOM', text);
         }
       }
     }

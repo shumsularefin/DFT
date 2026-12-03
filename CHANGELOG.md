@@ -31,6 +31,8 @@ All notable changes to the DFT Handbook are listed here. The format follows
 - VESTA files (.vesta) open in the Material Builder and the tools. A POSCAR downloaded from the Builder keeps the magnetic moments in its first line, and opening it again brings the arrows back (D-132).
 - Fixed: A-type and C-type orderings on a supercell (for example 2x1x1 or 2x2x1 of Pbnm NdCuO3) stacked along the wrong axis; they now keep the parent cell's axis (D-133).
 - The Material Builder exports a magnetic CIF (.mcif) with the moments, which VESTA opens with the arrows (D-134).
+- Fixed: the A and C axis of a rotated supercell of a Pnma perovskite now stays on the long axis (D-135).
+- Fixed: the Input Builder MAGMOM and LDAU values now follow the downloaded POSCAR when a file lists a species in more than one block or uses labelled groups (D-136).
 
 - The Planner no longer throws a React hydration error when it opens with a structure, and the Material Builder's structure menu says "Your structure" after a file is opened instead of the sample's name (D-127).
 - A, C and G orderings now build on strongly distorted perovskites (such as a relaxed NdCuO3) and on their rare-earth sites; before, only FM worked there. Spin arrows appear only once an ordering or a moment is chosen (D-128).

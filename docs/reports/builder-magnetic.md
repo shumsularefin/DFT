@@ -95,3 +95,9 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 | Check | Result |
 | --- | --- |
 | New unit tests `src/lib/magnetism/mcif.test.ts` (3) and e2e `.mcif export carries the moments` | pass |
+
+## D-135 and D-136 follow-up (2026-12-03): robustness audit
+
+- Named orderings are checked by an independent oracle (brute-force nearest magnetic neighbours, S-058, S-177): FM 6/0, A 4/2, C 2/4, G 0/6, rock-salt II 6/6 of 12, the A or C axis the same line at every site, compensation, and MAGMOM in POSCAR order. Structures: cubic and tetragonal perovskite, Pnma, Pbnm NdCuO3, rock salt, each as given, 2x1x1, 1x2x1, 1x1x2, 2x2x2, rotated sqrt2 x sqrt2 x 1, shuffled and shifted; plus all 39 reference structures (correct or refused with a MagneticError).
+- Bug found and fixed: the rotated supercell of Pnma put the axis on c. The axis is now chosen on the repeating cell (`repeatUnit`).
+- Input Builder audit: MAGMOM count and order, LDAU count and order, handoff MAGMOM (collinear and non-collinear), convergence series. Bugs found and fixed: interleaved species (MAGMOM in file order while the POSCAR was regrouped) and labelled groups (LDAU short by one value). New tests in `src/lib/vasp/order.test.ts`.
