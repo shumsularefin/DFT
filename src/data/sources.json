@@ -792,6 +792,30 @@
     "notes": "Qualitative statement only; no gap values are quoted"
   },
   {
+    "id": "S-176",
+    "citation": "J. He, C. Franchini, \"Screened hybrid functional applied to 3d0 to 3d8 transition-metal perovskites LaMO3 (M = Sc-Cu)\", Phys. Rev. B 86, 235117 (2012), arXiv:1209.0486",
+    "usedFor": "LaCuO3 (the nearest studied relative of NdCuO3) is a correlated paramagnetic metal, so a magnetic ordering of RCuO3 is a trial, not a known ground state (D-133)",
+    "access": "open (arXiv abstract read 2026-12-03)",
+    "status": "cross-checked",
+    "notes": "Abstract only; the magnetic state is stated there. No NdCuO3 magnetic structure was found on arXiv (2026-12-03)."
+  },
+  {
+    "id": "S-177",
+    "citation": "arXiv:1303.3112 (LaMnO3, 17O NMR: Mn spin correlations ferromagnetic in the ab plane and antiferromagnetic along c) and arXiv:1106.0161 (LaMnO3: nearest-neighbour Mn3+ coupling ferromagnetic in the basal ab plane, antiferromagnetic along c)",
+    "usedFor": "Open statement of A-type in the Pbnm setting: ferromagnetic ab planes stacked antiparallel along the long c axis; checks S-058 and the A-type stacking axis (D-133)",
+    "access": "open (arXiv abstracts read 2026-12-03)",
+    "status": "cross-checked",
+    "notes": "Supports S-058 for A-type; C and G still rest on S-058."
+  },
+  {
+    "id": "S-178",
+    "citation": "VASP wiki, \"Available pseudopotentials\" (page read 2026-12-03)",
+    "usedFor": "Nd_3 and the other _3 lanthanide potentials put the 4f electrons in the frozen core (valence 5s2 5p6 5d1 6s2), so the rare earth has no 4f moment and its MAGMOM is 0 (D-133)",
+    "access": "open web (vasp.at)",
+    "status": "cross-checked",
+    "notes": "The page also says to read its section on lanthanides with fixed valence."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

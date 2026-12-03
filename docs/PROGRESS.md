@@ -191,3 +191,4 @@ See `docs/SETUP_FIREBASE.md` and the "author" rows of `docs/OPEN_QUESTIONS.md` (
 - 2026-12-02, D-130: the Magnetic tool's single-ordering tabs, 3D view and Custom tab removed (the Builder does them); it keeps Standard set, Enumerate and Analyse. See [report](reports/builder-magnetic.md).
 - 2026-12-03, D-131: the Magnetic tool works on NdCuO3 (per-element sublattices, rare earths unticked by default, moments prefilled); 3D morph between options, poster fade into 3D on Learn, page cross-fade and hover prefetch. See [report](reports/builder-magnetic.md).
 - 2026-12-03, D-132: .vesta files open in the Builder and tools; the Builder's POSCAR download keeps MAGMOM in its comment line and restores the arrows on reopening. See [report](reports/builder-magnetic.md).
+- 2026-12-03, D-133: A-type and C-type keep the parent's stacking axis on supercells (NdCuO3 2x1x1, 2x2x1 were stacked along a or b). See [report](reports/builder-magnetic.md).

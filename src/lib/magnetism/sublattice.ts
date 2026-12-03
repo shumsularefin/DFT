@@ -216,8 +216,33 @@ function orderAxes(axes: Vec3[], L: Mat3): Mat3 {
   return keyed.map((k) => k.e) as unknown as Mat3;
 }
 
-function defaultAxisFor(axes: Mat3, L: Mat3): { axis: 0 | 1 | 2; reason: string } {
-  const lens = L.map(norm);
+/**
+ * How many times the cell repeats along lattice row i: the largest n <= 6 for which L[i] / n is a translation of
+ * the whole structure (every atom lands on an atom of the same element). 1 for a cell that is not a supercell along i.
+ */
+export function repeatsAlong(s: Structure, i: 0 | 1 | 2, tol = 1e-3): number {
+  const near = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 1;
+    return d < tol || 1 - d < tol;
+  };
+  const maps = (n: number) =>
+    s.frac.every((f, j) => {
+      const g = f.map((x, k) => (k === i ? x + 1 / n : x));
+      return s.frac.some(
+        (h, k) =>
+          s.species[k] === s.species[j] && near(h[0], g[0]!) && near(h[1], g[1]!) && near(h[2], g[2]!),
+      );
+    });
+  for (let n = 6; n >= 2; n--) if (maps(n)) return n;
+  return 1;
+}
+
+function defaultAxisFor(axes: Mat3, s: Structure): { axis: 0 | 1 | 2; reason: string } {
+  const L = s.lattice;
+  // D-133: compare the lengths of the repeat unit, not of the cell, so a 2x1x1 or 2x2x1 supercell of a Pbnm
+  // perovskite keeps the same axis as its parent (the long c axis of the parent, S-058, S-177).
+  const reps = ([0, 1, 2] as const).map((i) => repeatsAlong(s, i));
+  const lens = L.map((r, i) => norm(r) / reps[i]!);
   const ortho = guessCellType(L, 1e-3, 1e-2) === 'orthorhombic';
   const row = ortho ? lens.indexOf(Math.max(...lens)) : 2;
   const r = L[row]!;
@@ -227,7 +252,9 @@ function defaultAxisFor(axes: Mat3, L: Mat3): { axis: 0 | 1 | 2; reason: string 
   return {
     axis,
     reason: ortho
-      ? `orthorhombic cell: the axis along the longest lattice vector (${name})`
+      ? reps.some((n) => n > 1)
+        ? `orthorhombic cell: the axis along the longest lattice vector of the repeating unit (${name}; this cell is a ${reps.join('x')} supercell of it)`
+        : `orthorhombic cell: the axis along the longest lattice vector (${name})`
       : `the axis closest to the lattice vector c`,
   };
 }
@@ -327,7 +354,7 @@ export function pseudocubicGrid(
     'nearest',
   );
   const g = gridCoords(s, sites, axes, 'not-pseudocubic');
-  const d = defaultAxisFor(axes, s.lattice);
+  const d = defaultAxisFor(axes, s);
   return {
     kind: 'pseudocubic',
     axes,

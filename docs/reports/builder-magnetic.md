@@ -78,3 +78,12 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 | Check | Result |
 | --- | --- |
 | New e2e in `builder-magnetic.spec.ts`: POSCAR download keeps MAGMOM and reopening restores it; dropped .vesta opens as 8 atoms | pass (8 of 8 in the file) |
+
+## D-133 follow-up (2026-12-03): A-type axis on supercells
+
+- Reproduced: A-type on NdCuO3 supercells 2x1x1, 1x2x1 and 2x2x1 stacked along a or b (the longest vector of the supercell), not along the parent's c. Fixed with `repeatsAlong` in `src/lib/magnetism/sublattice.ts`.
+- Sources read this session: VASP wiki MAGMOM (format, 1.2 to 1.5 times the expected moment, final state depends on the start), VASP wiki Available pseudopotentials (Nd_3: 4f in core), arXiv abstracts for LaMnO3 A-type (S-177) and LaCuO3 (S-176). The Bilbao MAGNDATA server failed TLS through the session proxy and was not used; the VASP forum was not searched.
+
+| Check | Result |
+| --- | --- |
+| New unit tests in `distorted.test.ts`: repeat counting, A, C, G on five supercells match the parent site by site (16) | pass |

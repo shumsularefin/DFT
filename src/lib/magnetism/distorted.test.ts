@@ -4,9 +4,16 @@
 import { describe, expect, it } from 'vitest';
 import golden from '../../../tests/reference/magnetic_reference.json';
 import { parsePoscar } from '../crystal/poscar';
+import { supercell } from '../crystal/structure';
 import type { Structure } from '../crystal/types';
 import { bondStatistics, namedOrdering, type NamedKind } from './orderings';
-import { MagneticError, hostedPseudocubicGrid, pseudocubicGrid, selectMagneticSites } from './sublattice';
+import {
+  MagneticError,
+  hostedPseudocubicGrid,
+  repeatsAlong,
+  pseudocubicGrid,
+  selectMagneticSites,
+} from './sublattice';
 import { buildComposite, buildOrdering } from '../../components/studio/ordering';
 
 // A relaxed Pbnm NdCuO3 cell supplied by the site owner (c is the long axis). Each Cu has two Cu neighbours at
@@ -171,4 +178,46 @@ describe('one ordering per element (Builder, D-128)', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(/starting magnitude for Cu/);
   });
+});
+
+// D-133: the owner found A-type wrong on NdCuO3 supercells. The stacking axis was chosen as the longest vector of
+// the cell, so a 2x1x1 cell (a = 10.67 A) stacked along a. Every supercell must give the parent's pattern: each Cu
+// has the sign of the parent Cu it repeats (up to one global flip).
+describe('NdCuO3 supercells keep the parent ordering (D-133)', () => {
+  const parent = nd();
+  const near = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 1;
+    return d < 1e-3 || 1 - d < 1e-3;
+  };
+  it('counts the repeats of a supercell along each axis', () => {
+    expect(([0, 1, 2] as const).map((i) => repeatsAlong(parent, i))).toEqual([1, 1, 1]);
+    expect(([0, 1, 2] as const).map((i) => repeatsAlong(supercell(parent, 2, 3, 1), i))).toEqual([2, 3, 1]);
+  });
+  for (const d of [
+    [2, 1, 1],
+    [1, 2, 1],
+    [1, 1, 2],
+    [2, 2, 1],
+    [2, 2, 2],
+  ] as const)
+    for (const kind of ['A', 'C', 'G'] as const)
+      it(`${d.join('x')}: ${kind}-type matches the parent cell site by site`, () => {
+        const ref = namedOrdering(parent, { kind }, { elements: ['Cu'] });
+        expect(ref.matrix).toEqual([
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ]);
+        const big = supercell(parent, d[0], d[1], d[2]);
+        const c = namedOrdering(big, { kind }, { elements: ['Cu'], cell: 'as-given' });
+        let flip = 0;
+        for (const j of c.magneticSites) {
+          const f = c.structure.frac[j]!.map((x, i) => x * d[i]!);
+          const k = ref.magneticSites.find((m) => ref.structure.frac[m]!.every((x, i) => near(x, f[i]!)))!;
+          expect(k).toBeDefined();
+          const rel = c.signs[j]! * ref.signs[k]!;
+          if (flip === 0) flip = rel;
+          expect(rel).toBe(flip);
+        }
+      });
 });
