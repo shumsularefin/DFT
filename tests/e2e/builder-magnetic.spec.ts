@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -107,6 +108,51 @@ test.describe('Material Builder: magnetic orderings, current structure, drop to 
 
     const axe = await new AxeBuilder({ page }).include('#right-tab-magnetic').analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  // D-132: the downloaded POSCAR keeps the moments in its comment line, and the Builder reads them back
+  test('the POSCAR download keeps MAGMOM, and reopening it restores the arrows', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [{ name: 'SrMnO3.vasp', text: PEROVSKITE }]);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await page.locator('[data-mag-val="Mn"]').fill('4');
+    await page.locator('[data-order="G"]').click();
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 2*0.0   4 -4   6*0.0');
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#btn-export-poscar').click(),
+    ]);
+    const text = readFileSync(await dl.path(), 'utf8');
+    expect(text.split('\n')[0]).toMatch(/\| MAGMOM = 2\*0\.0 {3}4 -4 {3}6\*0\.0$/);
+    // a fresh page: zero the moments, then open the downloaded file
+    await page
+      .locator('#btn-mag-zero')
+      .click()
+      .catch(() => undefined);
+    await dropFiles(page, [{ name: 'POSCAR', text }]);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await expect(page.locator('#magmom-output')).toHaveValue('MAGMOM = 2*0.0   4 -4   6*0.0');
+    await expect(page.locator('#chk-vectors')).toBeChecked();
+    expect(errors).toEqual([]);
+  });
+
+  // D-132: VESTA's own file format opens, and its symmetry operations are applied
+  test('a dropped .vesta file opens as its full cell', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    const ops = [
+      [0, 0, 0],
+      [0, 0.5, 0.5],
+      [0.5, 0, 0.5],
+      [0.5, 0.5, 0],
+    ]
+      .map((v) => ` ${v.join(' ')}  1 0 0  0 1 0  0 0 1  1`)
+      .join('\n');
+    const text = `#VESTA_FORMAT_VERSION 3.5.0\n\nCRYSTAL\n\nTITLE\nNaCl\n\nSYMOP\n${ops}\n -1.0 -1.0 -1.0  0 0 0  0 0 0  0 0 0\nCELLP\n  5.64 5.64 5.64 90 90 90\n  0 0 0 0 0 0\nSTRUC\n  1 Na Na1 1.0 0 0 0 4a 1\n  0 0 0 0\n  2 Cl Cl1 1.0 0.5 0.5 0.5 4b 1\n  0 0 0 0\n  0 0 0 0 0 0 0\n`;
+    await dropFiles(page, [{ name: 'NaCl.vesta', text }]);
+    await expect(page.locator('[data-current-chip]')).toContainText('(8 atoms)');
     expect(errors).toEqual([]);
   });
 

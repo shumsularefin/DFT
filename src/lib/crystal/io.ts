@@ -1,4 +1,4 @@
-// One entry point for reading a structure file: POSCAR/CONTCAR, CIF or XYZ, detected from the name and the content.
+// One entry point for reading a structure file: POSCAR/CONTCAR, CIF, XYZ or VESTA (.vesta, D-132), detected from the name and the content.
 // Files are parsed in the browser and never uploaded.
 // @source S-019 (POSCAR), S-034 (CIF), S-054 (XYZ format: atom count, comment, one "Element x y z" line per atom)
 import { parseCif } from './cif';
@@ -6,9 +6,10 @@ import { elementFromLabel } from './elements';
 import { ParseError } from './errors';
 import { cartToFrac } from './lattice';
 import { parsePoscar } from './poscar';
+import { looksLikeVesta, parseVesta } from './vesta';
 import type { Mat3, Structure, Vec3 } from './types';
 
-export type FileFormat = 'poscar' | 'cif' | 'xyz';
+export type FileFormat = 'poscar' | 'cif' | 'xyz' | 'vesta';
 
 export interface ReadOptions {
   /** Lattice for an XYZ file (rows in Angstrom). Without it the atoms are put in a box and a warning is given. */
@@ -28,6 +29,7 @@ export interface ReadResult {
 /** Guess the format from the file name first, then from the text. */
 export function detectFormat(name: string, text: string): FileFormat {
   const lower = name.toLowerCase().split(/[\\/]/).pop() ?? '';
+  if (lower.endsWith('.vesta') || looksLikeVesta(text)) return 'vesta';
   if (lower.endsWith('.cif')) return 'cif';
   if (lower.endsWith('.xyz')) return 'xyz';
   if (/^(poscar|contcar)/.test(lower) || lower.endsWith('.vasp')) return 'poscar';
@@ -104,6 +106,10 @@ function parseXyz(text: string, opts: ReadOptions): ReadResult {
 export function readStructure(name: string, text: string, opts: ReadOptions = {}): ReadResult {
   const format = detectFormat(name, text);
   if (format === 'xyz') return parseXyz(text, opts);
+  if (format === 'vesta') {
+    const v = parseVesta(text);
+    return { structure: v.structure, format, warnings: v.warnings, blockCount: 1 };
+  }
   if (format === 'cif') {
     const blocks = parseCif(text);
     const idx = opts.block ?? 0;

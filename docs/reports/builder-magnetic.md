@@ -57,3 +57,24 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 | New e2e: `tests/e2e/builder-magnetic.spec.ts` (drop, G and A orderings with MAGMOM, parent cell, axe on the Magnetic tab, the structure surviving a trip through the k-path and Magnetic tools, the untouched sample not saved, folder drop picker; D-128: NdCuO3 FM, A, C, G and per-element orderings, per-atom moment, arrows, top-bar chip and labs) | pass (6 tests) |
 | D-128 unit tests: `src/lib/magnetism/distorted.test.ts` (13) | pass |
 | Full e2e suite (Chromium), after D-128 | 467 passed, 9 skipped (existing skips), 0 failed |
+
+## D-131 follow-up (2026-12-03): Magnetic tool fix and motion polish
+
+- Cause of "the Magnetic tool does not work": for NdCuO3 both Nd and Cu were ticked and ordered as one mixed sublattice; the eight sites have no six-neighbour pseudocubic grid, so every ordering failed with an error. The example cell built orderings but showed no MAGMOM until a moment was typed.
+- Fix: rare earths start unticked next to a d-block element; several elements that are not one sublattice are each ordered on their own in one shared cell (`magneticModel.ts`, `perElement`); moments prefilled from the Materials Project table.
+- Motion: `Viewer3D` morph between options; `StageView` poster underlay fades into the live canvas; CSS view transitions and hover prefetch.
+
+| Check | Result |
+| --- | --- |
+| New unit tests: NdCuO3 suggestion and per-element parity with `buildComposite` (2), viewer morph and reduced-motion (2) | pass |
+| New e2e: `magnetic.spec.ts` NdCuO3 (Cu G, A, C MAGMOM; Nd plus Cu per element) | pass |
+| Targeted e2e: magnetic, learn, module-02 | 30 passed |
+
+## D-132 follow-up (2026-12-03): VESTA files and moments in the POSCAR download
+
+- `.vesta` reader (`src/lib/crystal/vesta.ts`, 4 unit tests: identity-only file, face-centring operations giving 8 atoms, a non-group refused, a missing section). The VESTA manual was fetched but does not describe the file format; the SYMOP layout is Q-079.
+- POSCAR download: `name | MAGMOM = ...` comment line when moments are set; read back on opening.
+
+| Check | Result |
+| --- | --- |
+| New e2e in `builder-magnetic.spec.ts`: POSCAR download keeps MAGMOM and reopening restores it; dropped .vesta opens as 8 atoms | pass (8 of 8 in the file) |

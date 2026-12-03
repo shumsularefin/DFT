@@ -52,6 +52,7 @@ export { cameraForSpec };
 
 export const FOV = 35;
 const TWEEN_MS = 400;
+const MORPH_MS = 560;
 
 export interface PickResult {
   group: string;
@@ -114,6 +115,8 @@ export class Viewer3D {
   private tween:
     { from: CameraState; to: CameraState; t0: number; fromHalf: number; toHalf: number } | undefined;
   private reducedMotion = false;
+  /** A morph between two pictures of the same scene (a new option): the old one shrinks away, the new one grows in. */
+  private morph: { out: Built | undefined; t0: number; center: Vec3 } | undefined;
   private onScreen = true;
   private cleanups: (() => void)[] = [];
   private disposed = false;
@@ -384,10 +387,21 @@ export class Viewer3D {
     if (!this.renderer) this.start();
     const theme = this.themeOf();
     this.lastTheme = theme;
-    this.clearBuilt();
+    const morph = animate && had && !this.reducedMotion && !!this.built;
+    if (morph) {
+      this.finishMorph();
+      const out = this.built!;
+      for (const l of out.labels) l.el.remove();
+      this.built = undefined;
+      this.morph = { out, t0: this.env.now(), center: [...before.center] as Vec3 };
+    } else {
+      this.finishMorph();
+      this.clearBuilt();
+    }
     this.frame = frame;
     this.built = buildLayers(frame.layers, theme, this.container.ownerDocument, this.highlighted);
     this.scene.add(this.built.root);
+    if (morph) this.applyMorph(0);
     for (const l of this.built.labels) this.overlay?.appendChild(l.el);
     this.setGroups(groups);
     const b = frame.bounds ?? frameBounds(frame.layers);
@@ -587,6 +601,7 @@ export class Viewer3D {
       if (k >= 1) this.tween = undefined;
       else more = true;
     } else if (this.controls.coasting(dt)) more = true;
+    if (this.morph && this.applyMorph(Math.min(1, (this.env.now() - this.morph.t0) / MORPH_MS))) more = true;
     this.syncOrtho();
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
@@ -597,6 +612,11 @@ export class Viewer3D {
 
   private placeLabels(): void {
     if (!this.built?.labels.length) return;
+    // labels are placed from unscaled positions, so they wait until a morph ends
+    if (this.morph) {
+      for (const l of this.built.labels) l.el.style.display = 'none';
+      return;
+    }
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const v = new Vector3();
@@ -613,6 +633,42 @@ export class Viewer3D {
     }
   }
 
+  /** Scale a root about a point: s = 1 is the picture as built. */
+  private static scaleAbout(root: Built['root'], s: number, c: Vec3): void {
+    root.scale.setScalar(Math.max(s, 1e-4));
+    root.position.set(c[0] * (1 - s), c[1] * (1 - s), c[2] * (1 - s));
+  }
+
+  /** One step of the morph at progress k in [0, 1]; returns true while it runs. */
+  private applyMorph(k: number): boolean {
+    const m = this.morph;
+    if (!m) return false;
+    const c = this.bounds.center;
+    // the old picture shrinks over the first 45 %, the new one grows with a small overshoot (ease out back)
+    const ko = Math.min(1, k / 0.45);
+    if (m.out) Viewer3D.scaleAbout(m.out.root, 1 - ko * ko * ko, m.center);
+    const ki = Math.max(0, Math.min(1, (k - 0.2) / 0.8));
+    const s1 = 1.4;
+    const ein = 1 + (s1 + 1) * (ki - 1) ** 3 + s1 * (ki - 1) ** 2;
+    if (this.built) Viewer3D.scaleAbout(this.built.root, ein, c);
+    if (k >= 1) {
+      this.finishMorph();
+      return false;
+    }
+    return true;
+  }
+
+  private finishMorph(): void {
+    const m = this.morph;
+    if (!m) return;
+    this.morph = undefined;
+    if (m.out) {
+      this.scene.remove(m.out.root);
+      disposeTree(m.out.root);
+    }
+    if (this.built) Viewer3D.scaleAbout(this.built.root, 1, [0, 0, 0]);
+  }
+
   private clearBuilt(): void {
     if (!this.built) return;
     this.scene.remove(this.built.root);
@@ -624,6 +680,7 @@ export class Viewer3D {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.finishMorph();
     this.loop.dispose();
     for (const c of this.cleanups.splice(0)) c();
     this.clearBuilt();

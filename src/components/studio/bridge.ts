@@ -246,6 +246,11 @@ export const SiteBridge = {
   /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
   design: { dSpacing, dope, planePolygons, rattle, strainLattice },
   /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
+  /** A VESTA (.vesta) file as POSCAR text for the Builder (D-132); throws with a line number when malformed. */
+  vestaToPoscar(text: string): { poscar: string; warnings: string[] } {
+    const r = readStructure('structure.vesta', text);
+    return { poscar: toPoscar(r.structure, r.structure.comment), warnings: r.warnings };
+  },
   orderingPerElement(poscar: string, inp: CompositeInput) {
     return buildComposite(readAny(poscar), inp);
   },

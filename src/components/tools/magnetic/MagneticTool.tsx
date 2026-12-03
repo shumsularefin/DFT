@@ -139,6 +139,12 @@ export default function MagneticTool() {
     if (!structure) return;
     const sug = suggestedElements(structure);
     setElements(sug.length ? sug : []);
+    // Start from the Materials Project starting moments (mpDefaults, S-034) so a MAGMOM shows at once; the user can edit them.
+    const mp = mpMagmom(sug);
+    setMags((prev) => ({
+      ...Object.fromEntries(sug.map((el) => [el, mp[el]!.toFixed(1)])),
+      ...Object.fromEntries(Object.entries(prev).filter(([, v]) => v.trim() !== '')),
+    }));
     setPick(0);
     setClasses(null);
     setChosen([]);
@@ -360,9 +366,15 @@ export default function MagneticTool() {
                     <input
                       type="checkbox"
                       checked={elements.includes(el)}
-                      onChange={(e) =>
-                        setElements((cur) => (e.target.checked ? [...cur, el] : cur.filter((x) => x !== el)))
-                      }
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setElements((cur) => (on ? [...cur, el] : cur.filter((x) => x !== el)));
+                        // a newly ticked element starts from its Materials Project moment, like the suggested ones
+                        if (on)
+                          setMags((m) =>
+                            (m[el] ?? '').trim() ? m : { ...m, [el]: mpMagmom([el])[el]!.toFixed(1) },
+                          );
+                      }}
                     />
                     {el}
                   </label>

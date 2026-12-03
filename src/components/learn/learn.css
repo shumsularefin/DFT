@@ -248,6 +248,32 @@ fieldset.lp-try > legend.lp-try-head + * {
 .lp-stage {
   margin: 0;
 }
+.lp-underlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 420ms ease;
+}
+.lp-underlay.is-gone {
+  opacity: 0;
+}
+.lp-fade-in {
+  animation: lp-fade-in 320ms ease both;
+}
+@keyframes lp-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-underlay {
+    transition: none;
+  }
+  .lp-fade-in {
+    animation: none;
+  }
+}
 .lp-poster-svg svg {
   display: block;
   width: 100%;
