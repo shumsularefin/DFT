@@ -545,6 +545,27 @@ test.describe('material builder: crystal mode', () => {
     await page.locator('#cmp-arrows').uncheck();
     await page.locator('#cmp-scale').fill('10');
     await page.locator('#cmp-arrows').check();
+    // Wigner-Seitz (D-164): no defects; then the first Ni removed here is one vacancy
+    await page.locator('#cmp-ws-go').click();
+    await expect(page.locator('#cmp-ws-out')).toContainText('0 vacancies; 0 interstitials; 0 antisites');
+    const fewer = poscar.split('\n');
+    const counts = fewer[6]!.trim().split(/\s+/).map(Number);
+    counts[0]! -= 1;
+    fewer[6] = counts.join(' ');
+    fewer.splice(first, 1);
+    await page.evaluate(
+      (t) =>
+        (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+          t,
+          'POSCAR_7',
+        ),
+      fewer.join('\n'),
+    );
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await page.locator('#cmp-ws-go').click();
+    await expect(page.locator('#cmp-ws-out')).toContainText(
+      `1 vacancy (${fewer[5]!.trim().split(/\s+/)[0]} site 1, orange spheres)`,
+    );
     const axe = await new AxeBuilder({ page }).include('#cmp-card').analyze();
     expect(axe.violations).toEqual([]);
     await page.locator('#cmp-clear').click();

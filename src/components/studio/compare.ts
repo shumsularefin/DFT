@@ -3,7 +3,13 @@
 // table, and step through the frames of an XDATCAR trajectory in the view (D-157). Loaded on the first visit to
 // the Symmetry tab.
 // @source S-186 (OVITO manual: displacement vectors), S-019 (VASP wiki: XDATCAR)
-import { displacements, type DisplacementResult } from '../../lib/crystal/compare';
+import {
+  displacements,
+  wignerSeitz,
+  type DisplacementResult,
+  type WignerSeitz,
+} from '../../lib/crystal/compare';
+import { fracToCart } from '../../lib/crystal/lattice';
 import { readStructure } from '../../lib/crystal/io';
 import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
 import type { Mat3, Structure, Vec3 } from '../../lib/crystal/types';
@@ -12,7 +18,8 @@ import { parseXdatcar, type XdatcarFrame } from '../../lib/vasp/xdatcar';
 interface Vesta {
   getPOSCAR(): string;
   onChange(fn: () => void): void;
-  addSceneOverlay(fn: (group: Group, three: Three) => void): void;
+  addSceneOverlay(fn: (group: Group, three: Three, lattice: Mat3) => void): void;
+  selectAtoms(idxs: number[]): void;
   drawnAtoms(): { i: number; cart: number[] }[];
   poscarToAtomIndex(idxs: number[]): number[];
   redraw(): void;
@@ -35,6 +42,8 @@ interface Three {
   ConeGeometry: new (r: number, h: number, seg: number) => unknown;
   MeshPhongMaterial: new (p: object) => unknown;
   Vector3: new (x: number, y: number, z: number) => unknown;
+  SphereGeometry: new (r: number, w: number, h: number) => unknown;
+  MeshBasicMaterial: new (p: object) => unknown;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -69,6 +78,57 @@ export function initCompare(): { refresh(): void } | null {
     const x = Number($<HTMLInputElement>('cmp-scale')?.value);
     return x > 0 && x <= 100 ? x : 5;
   };
+
+  // Wigner-Seitz analysis (D-164): vacant reference sites drawn as wire spheres
+  let ws: { w: WignerSeitz; poscar: string } | null = null;
+  V.addSceneOverlay((group, T, L) => {
+    if (!ref || !ws || ws.poscar !== V.getPOSCAR()) return;
+    const mat = new T.MeshBasicMaterial({ color: 0xf97316, wireframe: true });
+    const geo = new T.SphereGeometry(0.45, 12, 8);
+    for (const k of ws.w.vacancies) {
+      const c = fracToCart(ref.s.frac[k]!, L);
+      const m = new T.Mesh(geo, mat);
+      m.position.set(c[0], c[1], c[2]);
+      group.add(m);
+    }
+  });
+  $('cmp-ws-go')?.addEventListener('click', () => {
+    const out = $('cmp-ws-out');
+    if (!out) return;
+    if (!ref) {
+      out.textContent = 'Open the reference (the perfect crystal) first.';
+      return;
+    }
+    const poscar = V.getPOSCAR();
+    let w: WignerSeitz;
+    try {
+      w = wignerSeitz(ref.s, parsePoscar(poscar).structure);
+    } catch (e) {
+      out.textContent = e instanceof Error ? e.message : String(e);
+      return;
+    }
+    ws = { w, poscar };
+    const name = (k: number) => `${ref!.s.species[k]} site ${k + 1}`;
+    const cur = parsePoscar(poscar).structure;
+    const atom = (i: number) => `${cur.species[i]} ${i + 1}`;
+    const list = (xs: string[]) =>
+      xs.length > 8 ? `${xs.slice(0, 8).join(', ')} and ${xs.length - 8} more` : xs.join(', ');
+    const parts = [
+      `${w.vacancies.length} vacanc${w.vacancies.length === 1 ? 'y' : 'ies'}${w.vacancies.length ? ` (${list(w.vacancies.map(name))}, orange spheres)` : ''}`,
+      `${w.interstitials.length} interstitial${w.interstitials.length === 1 ? '' : 's'}${w.interstitials.length ? ` (${list(w.interstitials.map(atom))})` : ''}`,
+      `${w.antisites.length} antisite${w.antisites.length === 1 ? '' : 's'}${w.antisites.length ? ` (${list(w.antisites.map(atom))})` : ''}`,
+    ];
+    out.innerHTML = `<p class="m-0">${esc(parts.join('; '))}, against ${ref.s.frac.length} sites of ${esc(ref.name)}.</p>${
+      w.interstitials.length
+        ? '<button type="button" class="v-btn text-[11px] py-0.5 px-2 mt-1" id="cmp-ws-sel">Select the interstitial atoms</button>'
+        : ''
+    }`;
+    V.redraw();
+  });
+  $('cmp-ws-out')?.addEventListener('click', (e) => {
+    if (!ws || (e.target as HTMLElement).id !== 'cmp-ws-sel') return;
+    V.selectAtoms(V.poscarToAtomIndex(ws.w.interstitials));
+  });
 
   V.addSceneOverlay((group, T) => {
     if (!ref || !$<HTMLInputElement>('cmp-arrows')?.checked) return;
@@ -159,6 +219,7 @@ export function initCompare(): { refresh(): void } | null {
         const s = readStructure(file.name, text).structure;
         ref = { s, name: file.name };
         cache = null;
+        ws = null;
         V.log(`Reference structure ${file.name} opened for displacements.`, 'accent');
       } catch (err) {
         V.toast(`${file.name} could not be read: ${err instanceof Error ? err.message : String(err)}`);
@@ -171,6 +232,9 @@ export function initCompare(): { refresh(): void } | null {
   $('cmp-clear')?.addEventListener('click', () => {
     ref = null;
     cache = null;
+    ws = null;
+    const wo = $('cmp-ws-out');
+    if (wo) wo.textContent = '';
     show();
     V.redraw();
   });
