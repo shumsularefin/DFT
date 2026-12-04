@@ -639,6 +639,33 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('local structure: fcc copper by common neighbours, selecting by type (D-163)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+        'Cu\n1.0\n3.61 0 0\n0 3.61 0\n0 0 3.61\nCu\n4\nDirect\n0 0 0\n0.5 0.5 0\n0.5 0 0.5\n0 0.5 0.5\n',
+        'POSCAR_Cu',
+      ),
+    );
+    await expect.poll(() => atomCount(page)).toBe(4);
+    await page.locator('#cna-go').click();
+    await expect(page.locator('#cna-out')).toContainText('FCC 4 of 4 atoms');
+    await page.locator('[data-cna-select="FCC"]').click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { VESTA: { getSelection(): number[] } }).VESTA.getSelection().length,
+        ),
+      )
+      .toBe(4);
+    const axe = await new AxeBuilder({ page }).include('#cna-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
     page,
   }) => {

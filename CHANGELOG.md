@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Symmetry tab classifies each atom as FCC, HCP, BCC, icosahedral or other by adaptive common neighbour analysis, and selects the atoms of a type (D-163).
 - The Material Builder's Symmetry tab plots the radial distribution function g(r), the bond lengths and the bond angles of a structure, for any pair of elements (D-162).
 - The Material Builder's Symmetry tab measures how distorted each coordination polyhedron is: mean bond length, Baur's distortion index, quadratic elongation, bond-angle variance and volume (D-161).
 - The Material Builder's Volume tab saves the shown field, such as a charge density difference, as a VASP (CHGCAR layout) or Gaussian cube file (D-160).

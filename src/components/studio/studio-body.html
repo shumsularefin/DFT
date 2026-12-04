@@ -2271,6 +2271,24 @@
           angles are the angles at each atom between neighbours within it (the bin is then in degrees).
         </p>
       </section>
+      <section
+        id="cna-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="cna-title"
+        data-mode-only="crystal"
+      >
+        <span id="cna-title" class="text-[11px] font-bold text-main block"
+          >Local structure (common neighbours)</span
+        >
+        <button id="cna-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Classify the atoms</button>
+        <div id="cna-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Adaptive common neighbour analysis, as in OVITO: each atom is FCC, HCP, BCC or icosahedral when the
+          bonds among its nearest neighbours have that lattice's pattern, else Other. Useful for metals, grain
+          boundaries, stacking faults and clusters; atoms of ionic or covalent crystals (rock salt, diamond)
+          come out as Other.
+        </p>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">

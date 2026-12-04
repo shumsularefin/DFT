@@ -1,7 +1,9 @@
 // Structure statistics in the Material Builder's Symmetry tab: the distortion of coordination polyhedra (D-161)
-// and the distributions of distances and angles (D-162).
+// the distributions of distances and angles (D-162) and the local structure of each atom (D-163).
 // Loaded on the first visit to the Symmetry tab.
-// @source S-188 (quadratic elongation, bond-angle variance), S-189 (Baur's distortion index), S-190 (g(r))
+// @source S-188 (quadratic elongation, bond-angle variance), S-189 (Baur's distortion index), S-190 (g(r)), S-191 (adaptive
+// common neighbour analysis)
+import { cnaAll, type LocalStructure } from '../../lib/crystal/cna';
 import { distortion, polyhedronOf } from '../../lib/crystal/distortion';
 import { bondAngles, bondLengths, rdf } from '../../lib/crystal/distributions';
 import { parsePoscar } from '../../lib/crystal/poscar';
@@ -13,6 +15,8 @@ interface Vesta {
   getPOSCAR(): string;
   onChange(fn: () => void): void;
   toast(msg: string): void;
+  selectAtoms(idxs: number[]): void;
+  poscarToAtomIndex(idxs: number[]): number[];
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -139,6 +143,34 @@ export function initStructureStats(): { refresh(): void } | null {
         yaxis: { title: 'Angles' },
       });
     }
+  });
+
+  // Local structure (D-163)
+  let lastTypes: LocalStructure[] = [];
+  $('cna-go')?.addEventListener('click', () => {
+    const s = read();
+    const out = $('cna-out');
+    if (!s || !out) return;
+    const { types, counts } = cnaAll(s);
+    lastTypes = types;
+    const kinds = (Object.keys(counts) as LocalStructure[]).filter((k) => counts[k] > 0);
+    out.innerHTML = `<p class="m-0">${kinds.map((k) => `${k} ${counts[k]}`).join(', ')} of ${types.length} atoms.</p><div class="flex flex-wrap gap-1 mt-1">${kinds
+      .map(
+        (k) =>
+          `<button type="button" class="v-btn text-[11px] py-0.5 px-2" data-cna-select="${k}">Select the ${k} atoms</button>`,
+      )
+      .join('')}</div>`;
+  });
+  $('cna-out')?.addEventListener('click', (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>('[data-cna-select]')?.dataset.cnaSelect;
+    if (!k) return;
+    const idx = lastTypes.flatMap((t, i) => (t === k ? [i] : []));
+    V.selectAtoms(V.poscarToAtomIndex(idx));
+  });
+  V.onChange(() => {
+    lastTypes = [];
+    const out = $('cna-out');
+    if (out?.innerHTML) out.textContent = 'The structure changed: classify again.';
   });
 
   syncElements();
