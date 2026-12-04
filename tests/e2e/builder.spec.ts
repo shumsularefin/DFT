@@ -811,6 +811,18 @@ test.describe('material builder: Volume tab (D-144)', () => {
     await expect(page.locator('#vol-int-out')).toContainText('grid points within 1 Å');
     expect((await new AxeBuilder({ page }).include('#right-tab-volume').analyze()).violations).toEqual([]);
 
+    // Subtracting the same file leaves nothing: 0 electrons in the difference (D-155). Field 0 is the charge.
+    await page.locator('#vol-field').selectOption('0');
+    await page.locator('#vol-file2').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-op-out')).toContainText(
+      'Done: Charge density of CHGCAR_spin minus CHGCAR_spin',
+    );
+    await expect(page.locator('#vol-total')).toContainText('over the cell: 0.0000 electrons');
+    // adding a file instead of subtracting it
+    await page.locator('#vol-op').selectOption('1');
+    await page.locator('#vol-file2').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-op-out')).toContainText('plus CHGCAR_spin');
+
     // A LOCPOT through the toolbar's Open goes to the Volume tab too.
     await page.locator('#file-input').setInputFiles('tests/reference/volumetric/LOCPOT_slab');
     await expect(page.locator('#vol-info')).toContainText('local potential');

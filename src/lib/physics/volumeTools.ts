@@ -192,3 +192,20 @@ export function stats(v: Values): { min: number; max: number; mean: number } {
   }
   return { min, max, mean: v.length ? s / v.length : 0 };
 }
+
+/**
+ * a + factor b on the same grid (D-155, VESTA's operations between two data sets): factor -1 gives the difference
+ * used for a charge density difference, rho(AB) - rho(A) - rho(B) taken one file at a time. The grids must match
+ * point for point, since the files must come from the same cell and FFT grid (NGXF, NGYF, NGZF).
+ * @source S-043 (VESTA: arithmetic between volumetric data sets), S-042 (densities per volume add and subtract)
+ */
+export function combineGrids(a: Values, ga: Grid3, b: Values, gb: Grid3, factor: number): Float64Array {
+  if (ga[0] !== gb[0] || ga[1] !== gb[1] || ga[2] !== gb[2])
+    throw new RangeError(
+      `The grids differ (${ga.join(' x ')} and ${gb.join(' x ')}): run both calculations with the same NGXF, NGYF and NGZF.`,
+    );
+  if (a.length !== b.length) throw new RangeError('The two files hold a different number of values.');
+  const out = new Float64Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = a[i]! + factor * b[i]!;
+  return out;
+}

@@ -12,6 +12,7 @@ import { planarAverage } from '../../lib/physics/volumetric';
 import {
   cellIntegral,
   cellIsosurface,
+  combineGrids,
   latticeSlice,
   lineProfile,
   resample,
@@ -190,6 +191,8 @@ export function initVolume(): {
     'vol-int-go',
     'vol-peaks-go',
     'vol-peaks-n',
+    'vol-file2',
+    'vol-op',
   ];
   const field = () => view.loaded!.file.fields[view.loaded!.field]!;
   const fits = () => {
@@ -425,6 +428,8 @@ export function initVolume(): {
     const lines = l.file.fields.map((f) => {
       if (f.density && !f.signed)
         return `Electrons in the cell: ${cellIntegral(f.values, l.file.grid, l.lattice).toFixed(4)}`;
+      if (f.key === 'combined')
+        return `${f.label}, over the cell: ${cellIntegral(f.values, l.file.grid, l.lattice).toFixed(4)} ${f.unit === 'e/Å³' ? 'electrons' : f.unit === 'μB/Å³' ? 'μB' : ''}`.trimEnd();
       if (f.density && f.signed)
         return `Net moment in the cell: ${cellIntegral(f.values, l.file.grid, l.lattice).toFixed(4)} μB`;
       const s = stats(f.values);
@@ -550,6 +555,74 @@ export function initVolume(): {
     present(file, name, about);
     V.redraw();
   }
+
+  // ---- a second file subtracted or added (D-155): a charge density difference, one part at a time
+  // which block of the files the running result came from ('total' or 'spin'), so a second subtraction uses it too
+  let combinedKey = '';
+  async function combine(file: File) {
+    const out = $('vol-op-out');
+    const l = view.loaded;
+    if (!l || !out) return;
+    const factor = Number($<HTMLSelectElement>('vol-op')?.value ?? -1) < 0 ? -1 : 1;
+    out.textContent = `Reading ${file.name}…`;
+    await new Promise((r) => setTimeout(r, 30));
+    let second: VolumetricFile;
+    try {
+      if (file.size > 600e6) throw new RangeError('it is larger than this browser tab can read (600 MB)');
+      second = readVolumetric(await file.text(), l.file.kind);
+    } catch (e) {
+      out.textContent = `Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+      return;
+    }
+    const f = field();
+    const srcKey = f.key === 'combined' ? combinedKey : f.key;
+    const g = second.fields.find((x) => x.key === srcKey);
+    if (!g) {
+      out.textContent = `${file.name} has no ${inText(f.label)} block to combine with.`;
+      return;
+    }
+    const L2 = second.structure.lattice;
+    const off = l.lattice.some((r, i) =>
+      r.some((x, j) => Math.abs(x - L2[i]![j]!) > 1e-4 * Math.max(1, Math.abs(x))),
+    );
+    let values: Float64Array;
+    try {
+      values = combineGrids(f.values, l.file.grid, g.values, second.grid, factor);
+    } catch (e) {
+      out.textContent = e instanceof Error ? e.message : String(e);
+      return;
+    }
+    combinedKey = srcKey;
+    const op = factor < 0 ? 'minus' : 'plus';
+    const base = f.key === 'combined' ? f.label : `${f.label.split(' (')[0]} of ${l.name}`;
+    const label = `${base} ${op} ${file.name}`;
+    const result: VolumetricFile = {
+      kind: l.file.kind,
+      structure: l.file.structure,
+      grid: l.file.grid,
+      volumeA3: l.file.volumeA3,
+      fields: [{ key: 'combined', label, unit: f.unit, values, density: f.density, signed: true }],
+    };
+    const name = l.name;
+    present(
+      result,
+      name,
+      `${label}: grid ${l.file.grid.join(' × ')}. Yellow above the level, blue below minus the level.`,
+    );
+    view.loaded!.name = name;
+    V.redraw();
+    out.textContent =
+      `Done: ${label}.` +
+      (off
+        ? ' The two cells differ by more than 0.01%, so the points do not sit at the same places: check the second file.'
+        : '');
+    V.log(`Volume tab: ${label}.`, 'accent');
+  }
+  $<HTMLInputElement>('vol-file2')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) void combine(file).finally(() => (input.value = ''));
+  });
 
   // ---- wiring
   $<HTMLSelectElement>('vol-field')?.addEventListener('change', (e) =>

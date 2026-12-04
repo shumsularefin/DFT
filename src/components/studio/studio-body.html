@@ -2803,6 +2803,34 @@
         ></label>
       </div>
 
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-op-card">
+        <span class="text-[11px] font-bold text-main block">Subtract or add a second file</span>
+        <p class="text-[10.5px] text-sub leading-snug m-0">
+          A charge density difference: open CHGCAR of the whole system, then subtract the CHGCAR of each part
+          (same cell, same FFT grid, atoms in the same places). The shown field of the second file is
+          subtracted from the shown field here, point by point; the result replaces it and can be subtracted
+          from again.
+        </p>
+        <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+          <input
+            id="vol-file2"
+            type="file"
+            class="text-[10.5px] text-sub w-full"
+            aria-label="Second volumetric file of the same kind"
+            disabled
+          />
+          <select
+            id="vol-op"
+            class="v-input py-0.5 text-[11px]"
+            aria-label="Operation with the second file"
+            disabled
+          >
+            <option value="-1" selected>Subtract it</option>
+            <option value="1">Add it</option>
+          </select>
+        </div>
+        <div id="vol-op-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+      </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-iso-card">
         <label class="flex items-center gap-2 text-[11px] font-bold text-main"
           ><input id="vol-iso-on" type="checkbox" checked disabled /> Isosurface</label

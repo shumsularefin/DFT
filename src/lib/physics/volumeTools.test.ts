@@ -7,6 +7,7 @@ import type { Mat3, Vec3 } from '../crystal/types';
 import { parseChgcar } from '../vasp/chgcar';
 import { kindFromName, poscarHeader, readVolumetric } from '../vasp/volumetricFile';
 import {
+  combineGrids,
   cellIntegral,
   cellIsosurface,
   latticeSlice,
@@ -181,5 +182,27 @@ describe('volumetric files', () => {
     const h = poscarHeader(chgText);
     expect(h.trim().split('\n')).toHaveLength(10);
     expect(() => poscarHeader('one\ntwo')).toThrow(/blank line/);
+  });
+});
+
+describe('combining two grids (D-155)', () => {
+  // closed form: a - b point by point; the cell integral of the difference is the difference of the integrals
+  const g: readonly [number, number, number] = [2, 2, 1];
+  const L: [[number, number, number], [number, number, number], [number, number, number]] = [
+    [2, 0, 0],
+    [0, 2, 0],
+    [0, 0, 3],
+  ];
+  it('subtracts point by point, and the integrals subtract too', () => {
+    const a = [1, 2, 3, 4];
+    const b = [0.5, 0.5, 1, 1];
+    const d = combineGrids(a, g, b, g, -1);
+    expect([...d]).toEqual([0.5, 1.5, 2, 3]);
+    expect(cellIntegral(d, g, L)).toBeCloseTo(cellIntegral(a, g, L) - cellIntegral(b, g, L), 12);
+    expect([...combineGrids(a, g, a, g, -1)]).toEqual([0, 0, 0, 0]);
+    expect([...combineGrids(a, g, b, g, 1)]).toEqual([1.5, 2.5, 4, 5]);
+  });
+  it('refuses grids of different sizes', () => {
+    expect(() => combineGrids([1, 2, 3, 4], g, [1, 2], [2, 1, 1], -1)).toThrow(/NGXF/);
   });
 });
