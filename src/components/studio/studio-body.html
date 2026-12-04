@@ -9,11 +9,13 @@
   <div class="flex items-center gap-2 min-w-0">
     <button
       id="btn-toggle-left"
-      class="v-btn px-1.5 py-1"
-      title="Show or hide the display panel"
-      aria-label="Display panel"
+      class="v-btn v-btn-active px-2 py-1"
+      title="Show or hide the Builder's display panel (style, boundary, lattice)"
+      aria-pressed="true"
+      aria-controls="left-sidebar"
     >
-      <i data-lucide="panel-left" class="w-3.5 h-3.5"></i>
+      <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+      <span class="text-[11px]">Display</span>
     </button>
     <nav class="builder-mode" aria-label="Builder mode">
       <a class="builder-mode-link" href="/builder/" aria-current="page">Crystal</a>
@@ -149,12 +151,23 @@
       <i data-lucide="download" class="w-3.5 h-3.5"></i>
       <span class="hidden sm:inline">POSCAR</span>
     </button>
-    <button id="btn-snapshot" class="v-btn" title="Save high-res PNG screenshot">
+    <button
+      id="btn-snapshot"
+      class="v-btn"
+      title="Save a sharp PNG (4x the view, 300 DPI)"
+      aria-label="Save a sharp PNG image (4x the view, 300 DPI)"
+    >
       <i data-lucide="camera" class="w-3.5 h-3.5"></i>
     </button>
-    <button id="btn-toggle-right" class="v-btn v-btn-active px-2" title="Toggle VASP Workbench">
-      <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
-      <span class="hidden sm:inline text-[11px]">VASP</span>
+    <button
+      id="btn-toggle-right"
+      class="v-btn v-btn-active px-2"
+      title="Show or hide the Builder's workbench (cell, symmetry, magnetic, atoms, VASP)"
+      aria-pressed="true"
+      aria-controls="right-workbench"
+    >
+      <i data-lucide="panel-right" class="w-3.5 h-3.5"></i>
+      <span class="text-[11px]">Workbench</span>
     </button>
   </div>
 </div>
@@ -213,7 +226,12 @@
     <button class="tool-btn" data-tool="angle" title="Measure Bond Angle (Click 3 Atoms)">
       <i data-lucide="triangle-right" class="w-4 h-4"></i>
     </button>
-    <button class="tool-btn" data-tool="dihedral" title="Measure Dihedral Angle (Click 4 Atoms)">
+    <button
+      data-level-min="pro"
+      class="tool-btn"
+      data-tool="dihedral"
+      title="Measure Dihedral Angle (Click 4 Atoms)"
+    >
       <i data-lucide="spline" class="w-4 h-4"></i>
     </button>
     <div class="w-6 h-px bg-[var(--st-border)] my-1"></div>
@@ -233,12 +251,23 @@
   >
     <div class="flex border-b border-theme header-bg px-1 shrink-0">
       <button class="tab-btn active flex-1" data-left-tab="style">Style</button>
-      <button class="tab-btn flex-1" data-left-tab="objects" data-mode-only="crystal">Boundary</button>
-      <button class="tab-btn flex-1" data-left-tab="lattice">Lattice</button>
+      <button
+        data-level-min="intermediate"
+        class="tab-btn flex-1"
+        data-left-tab="objects"
+        data-mode-only="crystal"
+      >
+        Boundary
+      </button>
+      <button data-level-min="intermediate" class="tab-btn flex-1" data-left-tab="lattice">Lattice</button>
     </div>
 
     <!-- TAB: STYLE -->
     <div id="left-tab-style" class="p-2.5 overflow-y-auto flex-1 space-y-3">
+      <p class="builder-level-hint text-[10px] text-mut leading-snug" data-level-max="beginner">
+        Beginner view: the essentials. Switch the level at the top to Intermediate for boundary, orientation,
+        symmetry, magnetism, bond rules and XRD, or to Pro for every tool.
+      </p>
       <div>
         <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut mb-1.5">Representation</div>
         <div class="grid grid-cols-2 gap-1" id="style-mode-group">
@@ -277,6 +306,37 @@
         <label class="flex items-center justify-between cursor-pointer">
           <span class="text-sub">Orthographic Camera</span>
           <input id="chk-ortho" type="checkbox" checked class="accent-blue-600" />
+        </label>
+      </div>
+
+      <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
+        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Unit Cell Lines</div>
+        <label class="flex items-center justify-between gap-2 text-sub text-[11px]"
+          >Cells
+          <select id="sel-cell-mode" class="v-input py-0.5 text-[11px] w-36">
+            <option value="single">Single unit cell</option>
+            <option value="all">All cells in the boundary</option>
+          </select>
+        </label>
+        <label class="flex items-center justify-between gap-2 text-sub text-[11px]"
+          >Line style
+          <select id="sel-cell-style" class="v-input py-0.5 text-[11px] w-36">
+            <option value="solid">Solid</option>
+            <option value="dashed">Dashed</option>
+            <option value="dotted">Dotted</option>
+          </select>
+        </label>
+        <label class="flex items-center justify-between gap-2 text-sub text-[11px]"
+          >Line width (1 to 8)
+          <input
+            id="num-cell-width"
+            type="number"
+            min="1"
+            max="8"
+            step="1"
+            value="1"
+            class="v-input py-0.5 text-[11px] w-16 text-center"
+          />
         </label>
       </div>
 
@@ -347,10 +407,114 @@
           />
         </div>
       </div>
+      <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
+        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Bonds by Element Pair</div>
+        <p class="text-[10px] text-mut leading-snug">
+          As in VESTA's Bonds dialog: a rule draws an A-B bond for min &lt; d &le; max (&Aring;) and replaces
+          the cutoff factor for that pair. It changes the picture only, never the structure.
+        </p>
+        <div class="grid grid-cols-4 gap-1 items-end text-[10px]">
+          <label class="text-mut"
+            >A<select id="sel-bond-a" class="v-input py-0.5 text-[11px] w-full"></select
+          ></label>
+          <label class="text-mut"
+            >B<select id="sel-bond-b" class="v-input py-0.5 text-[11px] w-full"></select
+          ></label>
+          <label class="text-mut"
+            >Min<input
+              id="num-bond-min"
+              type="number"
+              min="0"
+              max="6"
+              step="0.05"
+              value="0"
+              class="v-input py-0.5 text-[11px] w-full"
+          /></label>
+          <label class="text-mut"
+            >Max<input
+              id="num-bond-max"
+              type="number"
+              min="0"
+              max="6"
+              step="0.05"
+              value="2.5"
+              class="v-input py-0.5 text-[11px] w-full"
+          /></label>
+        </div>
+        <div class="flex gap-1">
+          <button id="btn-bond-add" type="button" class="v-btn text-[10.5px] py-1 flex-1">
+            Add or replace rule
+          </button>
+          <button id="btn-bond-clear" type="button" class="v-btn text-[10.5px] py-1">Clear</button>
+        </div>
+        <div id="bond-rules" class="space-y-1" aria-live="polite"></div>
+      </div>
     </div>
 
     <!-- TAB: BOUNDARY & ELEMENTS -->
     <div id="left-tab-objects" class="p-2.5 overflow-y-auto flex-1 space-y-3 hidden">
+      <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
+        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Orientation</div>
+        <p class="text-[10px] text-mut leading-snug">
+          Look along a lattice direction [u v w] (u a + v b + w c) or along the normal of a plane (h k l).
+        </p>
+        <div class="flex items-center gap-1 text-[10.5px]">
+          <span class="w-9 text-sub">[uvw]</span>
+          <input
+            id="orient-uvw-1"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input py-0.5 w-12 text-center"
+            aria-label="u"
+          />
+          <input
+            id="orient-uvw-2"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input py-0.5 w-12 text-center"
+            aria-label="v"
+          />
+          <input
+            id="orient-uvw-3"
+            type="number"
+            step="1"
+            value="0"
+            class="v-input py-0.5 w-12 text-center"
+            aria-label="w"
+          />
+          <button id="btn-orient-uvw" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Look</button>
+        </div>
+        <div class="flex items-center gap-1 text-[10.5px]">
+          <span class="w-9 text-sub">(hkl)</span>
+          <input
+            id="orient-hkl-1"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input py-0.5 w-12 text-center"
+            aria-label="h"
+          />
+          <input
+            id="orient-hkl-2"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input py-0.5 w-12 text-center"
+            aria-label="k"
+          />
+          <input
+            id="orient-hkl-3"
+            type="number"
+            step="1"
+            value="1"
+            class="v-input py-0.5 w-12 text-center"
+            aria-label="l"
+          />
+          <button id="btn-orient-hkl" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Look</button>
+        </div>
+      </div>
       <div class="card-bg border border-subtle rounded-md p-2 space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Visual Boundary</span>
@@ -505,6 +669,15 @@
   </section>
 
   <!-- CENTER 3D VIEWPORT + ORIENTATION BAR + CONSOLE -->
+  <div
+    class="panel-resizer"
+    data-resize="left"
+    role="separator"
+    tabindex="0"
+    aria-orientation="vertical"
+    aria-controls="left-sidebar"
+    aria-label="Resize the left panel (drag, or use the arrow keys)"
+  ></div>
   <section id="center-main" aria-label="3D viewer" class="flex-1 flex flex-col min-w-0 min-h-0 relative">
     <!-- 3D Canvas Container -->
     <div
@@ -597,9 +770,15 @@
         <button class="orient-btn text-red-500" data-axis="a" title="Look along +a">a</button>
         <button class="orient-btn text-green-600" data-axis="b" title="Look along +b">b</button>
         <button class="orient-btn text-blue-500" data-axis="c" title="Look along +c">c</button>
-        <button class="orient-btn" data-axis="a*" title="Look along reciprocal a*">a*</button>
-        <button class="orient-btn" data-axis="b*" title="Look along reciprocal b*">b*</button>
-        <button class="orient-btn" data-axis="c*" title="Look along reciprocal c*">c*</button>
+        <button data-level-min="pro" class="orient-btn" data-axis="a*" title="Look along reciprocal a*">
+          a*
+        </button>
+        <button data-level-min="pro" class="orient-btn" data-axis="b*" title="Look along reciprocal b*">
+          b*
+        </button>
+        <button data-level-min="pro" class="orient-btn" data-axis="c*" title="Look along reciprocal c*">
+          c*
+        </button>
         <button class="orient-btn" data-axis="iso" title="Standard Isometric View">Std</button>
         <div class="h-4 w-px bg-[var(--st-border)] mx-1"></div>
         <select
@@ -650,6 +829,15 @@
     </div>
   </section>
 
+  <div
+    class="panel-resizer"
+    data-resize="right"
+    role="separator"
+    tabindex="0"
+    aria-orientation="vertical"
+    aria-controls="right-workbench"
+    aria-label="Resize the right panel (drag, or use the arrow keys)"
+  ></div>
   <!-- RIGHT DOCKABLE PANEL: VASP WORKFLOW WORKBENCH -->
   <section
     id="right-workbench"
@@ -659,11 +847,27 @@
     <div class="flex border-b border-theme header-bg px-1 shrink-0 overflow-x-auto">
       <button class="tab-btn flex-1" data-right-tab="molecule" data-mode-only="molecule">Molecule</button>
       <button class="tab-btn active flex-1" data-right-tab="supercell" data-mode-only="crystal">Cell</button>
-      <button class="tab-btn flex-1" data-right-tab="catalyst" data-mode-only="crystal">Catalyst</button>
-      <button class="tab-btn flex-1" data-right-tab="symmetry" data-mode-only="crystal">Symmetry</button>
-      <button class="tab-btn flex-1" data-right-tab="magnetic" data-mode-only="crystal">Magnetic</button>
+      <button data-level-min="pro" class="tab-btn flex-1" data-right-tab="catalyst" data-mode-only="crystal">
+        Catalyst
+      </button>
+      <button
+        data-level-min="intermediate"
+        class="tab-btn flex-1"
+        data-right-tab="symmetry"
+        data-mode-only="crystal"
+      >
+        Symmetry
+      </button>
+      <button
+        data-level-min="intermediate"
+        class="tab-btn flex-1"
+        data-right-tab="magnetic"
+        data-mode-only="crystal"
+      >
+        Magnetic
+      </button>
       <button class="tab-btn flex-1" data-right-tab="atoms">Atoms</button>
-      <button class="tab-btn flex-1" data-right-tab="vasp">VASP</button>
+      <button data-level-min="intermediate" class="tab-btn flex-1" data-right-tab="vasp">VASP</button>
       <button class="tab-btn flex-1" data-right-tab="checks">Checks</button>
     </div>
 
@@ -946,7 +1150,7 @@
       </div>
 
       <!-- General 3x3 Transformation Matrix P -->
-      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+      <div data-level-min="pro" class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-bold text-main">Transformation Matrix P</span>
           <span id="p-det-badge" class="text-[10.5px] font-mono-code text-mut">det(P) = 1</span>
@@ -1035,7 +1239,7 @@
       </div>
 
       <!-- Slab / Vacuum & Origin Shift -->
-      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+      <div data-level-min="intermediate" class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="text-[11px] font-bold text-main">Vacuum, Slab &amp; Selective Dynamics</div>
         <div class="grid grid-cols-3 gap-1.5 items-end">
           <div>
@@ -1288,6 +1492,28 @@
 
     <!-- RIGHT TAB 2: SYMMETRY & CONTCAR STRUCTURAL ANALYSIS -->
     <div id="right-tab-symmetry" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
+        <div class="text-[11px] font-bold text-main">Utilities</div>
+        <div class="grid grid-cols-2 gap-1">
+          <button
+            id="btn-util-xrd"
+            type="button"
+            class="v-btn text-[10.5px] py-1"
+            title="Simulated powder X-ray pattern, Cu K-alpha1"
+          >
+            Powder XRD pattern
+          </button>
+          <button
+            id="btn-util-niggli"
+            type="button"
+            class="v-btn text-[10.5px] py-1"
+            data-level-min="pro"
+            title="Re-express the structure in its Niggli-reduced cell (same crystal, same atoms)"
+          >
+            Niggli-reduced cell
+          </button>
+        </div>
+      </div>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -1703,7 +1929,11 @@
       </div>
 
       <!-- Design a new material (D-129): doping, strain, rattle. Geometry only; relax the result in VASP. -->
-      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="design-card">
+      <div
+        data-level-min="intermediate"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        id="design-card"
+      >
         <div class="text-[11px] font-bold text-main">Design: dope, strain, rattle</div>
         <div class="space-y-1">
           <div class="text-[9.5px] text-mut">
@@ -1806,7 +2036,7 @@
       </div>
 
       <!-- Add Interstitial Atom -->
-      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
+      <div data-level-min="intermediate" class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
         <div class="text-[11px] font-bold text-main">Add Atom / Interstitial (Fractional)</div>
         <div class="grid grid-cols-4 gap-1 font-mono-code">
           <input

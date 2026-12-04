@@ -7,6 +7,9 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's powder XRD now comes from a calculator tested peak by peak against pymatgen (positions, heights, d-spacings, multiplicities), and the Builder can re-express a cell in its Niggli-reduced form (D-140).
+- The Material Builder gains VESTA-style unit-cell line options, bond search by element pair, a view along [uvw] or normal to (hkl), and a Utilities card; its controls follow your reading level (Beginner, Intermediate, Pro) (D-141).
+- The site links (About, References, Glossary, Privacy, Changelog, Keyboard shortcuts) now sit in the status line at the bottom of every page, and the footer is gone; the Builder's panel buttons are labelled Display and Workbench (D-141).
 - Input Builder tag cards link to the handbook topics that cover each tag (D-125).
 - The Material Builder builds FM, A, C, G and rock-salt II orderings in its Magnetic tab, with spin arrows on the 3D cell, MAGMOM in POSCAR order, a shared cell so energies compare, and a way back to the parent cell (D-127).
 - The structure you open or build is kept in your browser: the Material Builder finds it again when you come back, and the Magnetic, k-path, Input Builder and Planner tools start from it (D-127).
@@ -33,6 +36,9 @@ All notable changes to the DFT Handbook are listed here. The format follows
 - The Material Builder exports a magnetic CIF (.mcif) with the moments, which VESTA opens with the arrows (D-134).
 - Fixed: the A and C axis of a rotated supercell of a Pnma perovskite now stays on the long axis (D-135).
 - Fixed: the Input Builder MAGMOM and LDAU values now follow the downloaded POSCAR when a file lists a species in more than one block or uses labelled groups (D-136).
+- Fixed: the .mcif export is named after the ordering (e.g. AFM-C) and its arrows point as the Builder draws them, also in slanted cells (D-137).
+- Fixed: the Builder image export is sharp: drawn at 4x the view and tagged 300 DPI (D-138).
+- The Builder side panels can be resized (drag or arrow keys) and keep their width; the Builder has no footer or status line; the RS-II button no longer wraps (D-139).
 
 - The Planner no longer throws a React hydration error when it opens with a structure, and the Material Builder's structure menu says "Your structure" after a file is opened instead of the sample's name (D-127).
 - A, C and G orderings now build on strongly distorted perovskites (such as a relaxed NdCuO3) and on their rare-earth sites; before, only FM worked there. Spin arrows appear only once an ordering or a moment is chosen (D-128).

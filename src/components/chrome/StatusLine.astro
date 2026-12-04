@@ -1,8 +1,9 @@
 ---
-// One monospace line at the bottom of every page: level, theme, handbook progress (modules done of 11), offline state.
+// One monospace line at the bottom of every page: level, theme, handbook progress (modules done of 11), offline state,
+// and on the right the site links that used to sit in a footer (D-141).
 // Each item is a button that opens the matching control (wired in src/scripts/chrome.ts). Hidden when printing.
 import { getCollection } from 'astro:content';
-import { MODULES } from '../../lib/site';
+import { FOOTER_LINKS, MODULES, SITE } from '../../lib/site';
 
 const entries = await getCollection('handbook');
 const byModule: Record<number, string[]> = {};
@@ -32,6 +33,23 @@ const modules = MODULES.map((_, i) => (byModule[i + 1] ?? []).join(','));
     <span class="status-key">network</span>
     <span data-status-network>online</span>
   </button>
+  <nav class="status-links" aria-label="Site links">
+    {FOOTER_LINKS.map((l) => (
+      <a
+        href={l.href}
+        title={
+          l.label === 'About'
+            ? `${SITE.name} is learning material, not a substitute for the VASP manual or the published literature.`
+            : undefined
+        }
+      >
+        {l.label}
+      </a>
+    ))}
+    <button type="button" data-help-open>
+      Keyboard shortcuts
+    </button>
+  </nav>
 </aside>
 
 <style is:global>
@@ -77,6 +95,24 @@ const modules = MODULES.map((_, i) => (byModule[i + 1] ?? []).join(','));
   }
   .status-line button:hover {
     color: var(--text);
+  }
+  .status-links {
+    display: inline-flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    align-items: center;
+    gap: 0 var(--space-3);
+    margin-inline-start: auto;
+    font-family: var(--font-sans);
+  }
+  .status-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .status-links a:hover,
+  .status-links a:focus-visible {
+    color: var(--text);
+    text-decoration: underline;
   }
   @media print {
     .status-line {

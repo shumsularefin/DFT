@@ -3,6 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { strFromU8, unzipSync } from 'fflate';
 
+// BUILDER_LEVEL: most Builder controls are Intermediate or Pro (D-141); run these specs at Pro unless a test sets a level.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('dft:level'))
+      localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'pro' }));
+  });
+});
+
 const URL = '/tools/magnetic/';
 const kp = JSON.parse(readFileSync('tests/reference/kpaths.json', 'utf8')).structures as Record<
   string,

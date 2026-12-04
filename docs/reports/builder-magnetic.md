@@ -101,3 +101,68 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 - Named orderings are checked by an independent oracle (brute-force nearest magnetic neighbours, S-058, S-177): FM 6/0, A 4/2, C 2/4, G 0/6, rock-salt II 6/6 of 12, the A or C axis the same line at every site, compensation, and MAGMOM in POSCAR order. Structures: cubic and tetragonal perovskite, Pnma, Pbnm NdCuO3, rock salt, each as given, 2x1x1, 1x2x1, 1x1x2, 2x2x2, rotated sqrt2 x sqrt2 x 1, shuffled and shifted; plus all 39 reference structures (correct or refused with a MagneticError).
 - Bug found and fixed: the rotated supercell of Pnma put the axis on c. The axis is now chosen on the repeating cell (`repeatUnit`).
 - Input Builder audit: MAGMOM count and order, LDAU count and order, handoff MAGMOM (collinear and non-collinear), convergence series. Bugs found and fixed: interleaved species (MAGMOM in file order while the POSCAR was regrouped) and labelled groups (LDAU short by one value). New tests in `src/lib/vasp/order.test.ts`.
+
+## D-137 follow-up (2026-12-04): .mcif after switching orderings
+
+- Reported: in VESTA the .mcif did not change from AFM-A to AFM-C, and the arrows stood straight, unlike the Builder.
+- Found: on SrMnO3 the A, C and G files differed only in the cell (2 Mn each, one up, one down); the moments were written along c, which in the slanted C and G cells is not the drawn direction; and every file had the same name.
+- Fixed: arrows written as the drawn vectors; file name and title carry the ordering. Tests: `the .mcif follows the ordering and the drawn arrow direction` (e2e, A, C, G, back-converted to Cartesian) and a monoclinic round trip in `mcif.test.ts`.
+
+## D-138 follow-up (2026-12-04): sharp PNG
+
+- Reported: the saved image is blurry when zoomed. Found: the button copied the screen canvas. Fixed: drawn again at 4x the view (GPU-capped, at most 8192 px), 300 DPI pHYs chunk. Test: `the PNG snapshot is high resolution and tagged 300 DPI` (size, aspect, pHYs bytes, viewer restored).
+
+## D-139 follow-up (2026-12-04): Builder layout
+
+- Resizable side panels (mouse and keyboard, kept across reloads), no footer or status line on the Builder pages, RS-II label on one line. Test: `side panels resize, no footer, ordering buttons on one line`.
+
+## D-140 and D-141 follow-up (2026-12-04): VESTA parity, levels, status-line links, panel toggles
+
+- Asked: put the footer links in the status line; make the two look-alike sidebar toggles clear; match the VESTA feature list (View, Edit, Objects, Utilities menus); sort the Builder's features by level; keep the science exact.
+- Found while auditing: the Builder's old powder XRD used an unsourced scattering table (one row invented), stopped at index 6 and assumed B = 0.5. Replaced by `src/lib/crystal/xrd.ts`, a port of pymatgen's XRDCalculator (S-180, S-034), golden-tested peak by peak (2theta to 1e-6 degrees, intensity to 1e-4 percent, d, family counts).
+- Added: Niggli-reduced cell (`niggliCell.ts`, S-055); unit-cell lines (none, one cell, every cell in the boundary; solid, dashed, dotted; width); bond search by element pair (min, max); orientation along [uvw] or normal to (hkl); Utilities card; Escape closes the report dialog.
+- Levels (reading level D-011, switcher in the header): Beginner: view, styles, display options, scales, a, b, c views, distance and angle, supercell, atoms table and editing, checks, exports, workflow. Intermediate adds: Boundary, Orientation, Lattice tab and planes, cell lines, bond rules, Symmetry, Magnetic, VASP tab, slab and vacuum, design (dope, strain, rattle), add atom, XRD. Pro adds: Catalyst tab, transformation matrix P, Niggli cell, dihedral angle, a*, b*, c* views.
+
+### VESTA parity
+
+| VESTA | Builder | Level |
+| --- | --- | --- |
+| View: parallel or perspective, zoom, fit, view along axes | yes (orthographic toggle, fit, a, b, c and a*, b*, c*) | B, P for reciprocal |
+| View: overall appearance (background colour) | theme only | gap 6 |
+| Edit: undo, redo | yes | B |
+| Edit data: unit cell, structure parameters (atoms) | yes (Lattice tab, atoms table, add atom) | B, I |
+| Edit data: phase (several phases), volumetric data, crystal shape | no | gaps 1, 3, 5 |
+| Edit: bonds (search by pair, min and max) | yes (by pair, one search mode) | I |
+| Edit: vectors | yes for magnetic moments | I |
+| Edit: lattice planes (hkl), distance | yes (hkl and d); no colour, offset or best plane for selected atoms | I, gap 7 |
+| Objects: styles (ball-and-stick, space-filling, polyhedral, wireframe, stick) | yes | B |
+| Objects: unit cell lines (none, single, all; solid, dotted, dashed; width) | yes | I |
+| Objects: atoms and bonds radius, scale | scales yes; per-element colour and radius no | B, gap 6 |
+| Objects: polyhedra (style, opacity, edges) | opacity and edges yes; the six VESTA styles no | B, gap 6 |
+| Objects: asymmetric unit only, dot surface | no | gap 8 |
+| Objects: isosurfaces, sections | no | gap 1 |
+| Objects: boundary (fractional ranges) | yes; cutoff planes no | I, gap 7 |
+| Objects: orientation ([uvw], (hkl)) | yes | I |
+| Utilities: equivalent positions, symmetry operations | yes (Symmetry tab, report) | I |
+| Utilities: geometrical parameters | distances, angles, dihedral, nearest neighbours | B, P |
+| Utilities: standardization | transformation matrix P only; no automatic standard setting | gap 4 |
+| Utilities: Niggli-reduced cell | yes | P |
+| Utilities: powder diffraction pattern | yes, X-ray Cu K alpha 1, tested | I |
+| Utilities: structure factors table, site potentials and Madelung energy, Fourier synthesis, model densities, Patterson | no | gaps 2, 4 |
+
+### Missing, in the order to build them (each needs a cited source and a golden test first)
+
+1. Volumetric data (CHGCAR, LOCPOT) with isosurfaces and sections: the most used VASP output; needs a lazy-loaded marching-cubes worker and a golden from pymatgen's VolumetricData. Intermediate.
+2. Structure-factor table (|F|, phase per hkl): falls out of `xrd.ts`; golden from pymatgen. Pro.
+3. Several phases in one view (for interfaces and heterostructures). Pro.
+4. Standardization to the conventional setting (spglib `standardize_cell`) and site potentials with Madelung energy (Ewald sum with oxidation states, golden from pymatgen EwaldSummation). Pro.
+5. Crystal shape (Wulff construction from surface energies, golden from pymatgen WulffShape). Pro.
+6. Appearance: background colour, per-element colour and radius, polyhedra styles. Beginner (cosmetic, no science).
+7. Boundary cutoff planes; lattice plane colour, offset and best plane through selected atoms (least squares). Intermediate.
+8. Show only the asymmetric unit; dot surface. Intermediate.
+- Fourier synthesis, Patterson and model electron densities need measured structure factors, which a DFT workflow does not produce; they stay out unless asked for.
+
+| Check | Result |
+| --- | --- |
+| Unit tests `xrd.test.ts` (23) and `niggliCell.test.ts` (39) | pass |
+| e2e `levels, cell lines, bond rules, orientation, XRD and Niggli utilities`, `side panels resize, no footer, ...` (site links in the status line) | pass |

@@ -15,6 +15,8 @@ export interface McifInput {
    */
   moments: readonly (number | Vec3)[];
   title?: string;
+  /** One comment line on how the arrows were made; replaces the default note on collinear moments. */
+  note?: string;
 }
 
 const f = (x: number, d = 6) => (Math.abs(x) < 10 ** -d ? 0 : x).toFixed(d);
@@ -45,7 +47,7 @@ export function writeMcif(inp: McifInput): string {
   const title = (inp.title ?? s.comment ?? 'structure').replace(/[\r\n]+/g, ' ').trim() || 'structure';
   const out: string[] = [
     '# Magnetic CIF written by the DFT Handbook Material Builder (P1 cell, moments in Bohr magnetons).',
-    '# Collinear moments are drawn along c; VASP collinear moments have no direction in space.',
+    `# ${(inp.note ?? 'Collinear moments are drawn along c; VASP collinear moments have no direction in space.').replace(/[\r\n]+/g, ' ')}`,
     `data_${title.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) || 'structure'}`,
     `_chemical_name_common '${title.replace(/'/g, '')}'`,
     `_cell_length_a ${f(p.a)}`,
