@@ -65,7 +65,7 @@ so no page was rendered here; the end-to-end, axe and Lighthouse checks run in C
 ## 5. Accessibility and tests
 
 - 19 Builder inputs, selects and text areas had no accessible name; their labels now point at them, and the rest
-  have an `aria-label`. Fixed.
+  have an `aria-label`. Two icon-only close buttons got the name Close. Fixed.
 - `id="help-title"` was used twice on `/builder/` (shortcuts dialog and the Builder's help modal), so the dialog
   was named by the wrong element. Fixed.
 - Builder inputs removed the focus outline; they now show a 2 px accent ring on keyboard focus. Fixed.
