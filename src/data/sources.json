@@ -848,6 +848,14 @@
     "notes": "Not run side by side with ASE in the session that built it: Q-083."
   },
   {
+    "id": "S-183",
+    "citation": "V. Schomaker, J. Waser, R. E. Marsh, G. Bergman, \"To fit a plane or a line to a set of points by least squares\", Acta Cryst. 12, 600 (1959)",
+    "usedFor": "Best plane through selected atoms in the Builder (`src/lib/crystal/planeFit.ts`, D-151): the normal of the least-squares plane is the eigenvector of the smallest eigenvalue of the second-moment matrix of the points about their centroid",
+    "access": "paywalled",
+    "status": "cited-from-memory",
+    "notes": "The method is standard linear algebra; the tests use closed-form cases, not values from the paper."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

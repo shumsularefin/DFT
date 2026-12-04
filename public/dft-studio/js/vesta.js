@@ -373,7 +373,9 @@
     vecScale: 0.95,
     vecByMoment: false, // off: every arrow has the same length, whatever the element (D-129)
     showBonds: true,
-    planes: null, // { hkl, polys: [{ n, corners }], d } lattice planes to draw (D-129)
+    planes: [], // [{ hkl, polys: [{ n, corners }], color, opacity }] lattice planes to draw (D-129, colours D-151)
+    fitPlane: null, // { corners (Cartesian), color }: best plane through selected atoms (D-151)
+    vectors: [], // [{ atoms: [atom index], dir: Cartesian vector in A, color }] arrows drawn on atoms (D-151)
     vecTiltDeg: 45,
     magUpColor: '#e11d48',
     magDnColor: '#0284c7',
@@ -1865,19 +1867,38 @@
     }
 
     // 6b. Lattice planes (hkl) cutting the unit cell (D-129)
-    if (state.planes && state.planes.polys.length) {
-      const pm = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
-      state.planes.polys.forEach(pl => {
-        const pts = pl.corners.map(f => fracToCart(f, L));
-        const pos = [];
-        for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        rootGroup.add(new THREE.Mesh(g, pm));
-        const loop = pts.concat([pts[0]]).map(p => new THREE.Vector3(...p));
-        rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color: 0x7c3aed })));
+    const drawPolygon = (pts, color, opacity) => {
+      const pos = [];
+      for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      rootGroup.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })));
+      const loop = pts.concat([pts[0]]).map(p => new THREE.Vector3(...p));
+      rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color })));
+    };
+    state.planes.forEach((pl) => pl.polys.forEach((poly) => drawPolygon(poly.corners.map(f => fracToCart(f, L)), pl.color, pl.opacity)));
+    // the best plane through selected atoms (D-151)
+    if (state.fitPlane) drawPolygon(state.fitPlane.corners, state.fitPlane.color, 0.35);
+    // 6b'. Vectors from the Vectors card (D-151): one arrow per drawn copy of each atom, starting at its centre.
+    state.vectors.forEach((vec) => {
+      const len = vNorm(vec.dir);
+      if (!(len > 1e-6) || vec.n !== s.atoms.length) return; // atoms added or removed: the indices no longer hold
+      const on = new Set(vec.atoms);
+      const dir = new THREE.Vector3(vec.dir[0] / len, vec.dir[1] / len, vec.dir[2] / len);
+      const headLen = Math.min(0.5, len * 0.3);
+      displayedAtoms.forEach((da) => {
+        if (!on.has(da.origIdx)) return;
+        const start = new THREE.Vector3(...da.cart);
+        const shaftEnd = start.clone().addScaledVector(dir, len - headLen);
+        const tip = start.clone().addScaledVector(dir, len);
+        addCylinderSegment(start, shaftEnd, 0.07, vec.color);
+        const cone = new THREE.Mesh(coneGeo, glossy(vec.color));
+        cone.position.copy(shaftEnd).lerp(tip, 0.5);
+        cone.scale.set(0.18, headLen, 0.18);
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        rootGroup.add(cone);
       });
-    }
+    });
 
     // 6c. Drawings from site modules, such as the Volume tab's isosurfaces and slices (volume.ts, D-144)
     sceneOverlays.forEach(fn => { try { fn(rootGroup, THREE, L); } catch (e) { console.error(e); } });
@@ -3057,20 +3078,89 @@
     try {
       const polys = D().planePolygons(hkl);
       const d = D().dSpacing(state.structure.lattice, hkl);
-      state.planes = { hkl, polys };
+      const color = document.getElementById('plane-color')?.value || '#8b5cf6';
+      const opacity = Math.min(1, Math.max(0.05, Number(document.getElementById('plane-opacity')?.value) || 0.28));
+      state.planes = state.planes.filter((p) => p.hkl.join() !== hkl.join());
+      state.planes.push({ hkl, polys, color, opacity });
       info.textContent = `(${hkl.join(' ')}): ${polys.length} plane${polys.length === 1 ? '' : 's'} cut the cell, spacing d = ${d.toFixed(4)} Å (d = 1/|h b1 + k b2 + l b3|).`;
       info.classList.remove('text-red-500');
     } catch (e) {
-      state.planes = null;
       info.textContent = e.message; info.classList.add('text-red-500');
     }
+    renderPlaneList();
     rebuildScene();
   });
   document.getElementById('btn-plane-hide').addEventListener('click', () => {
-    state.planes = null;
+    state.planes = [];
+    state.fitPlane = null;
     document.getElementById('plane-info').textContent = '';
+    renderPlaneList();
     rebuildScene();
   });
+  function renderPlaneList() {
+    const box = document.getElementById('plane-list');
+    if (!box) return;
+    const rows = state.planes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${p.color}"></span> (${p.hkl.join(' ')})</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="${i}" aria-label="Remove the (${p.hkl.join(' ')}) planes">Remove</button></div>`);
+    if (state.fitPlane) rows.push(`<div class="flex items-center justify-between text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${state.fitPlane.color}"></span> Best plane, ${state.fitPlane.n} atoms</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="fit" aria-label="Remove the best plane">Remove</button></div>`);
+    box.innerHTML = rows.join('');
+    box.querySelectorAll('[data-plane-del]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.planeDel === 'fit') state.fitPlane = null; else state.planes.splice(Number(b.dataset.planeDel), 1);
+      renderPlaneList();
+      rebuildScene();
+    }));
+  }
+  // Best plane through the selected atoms (D-151): least squares, with the nearest (hkl) and the deviations.
+  document.getElementById('btn-plane-fit')?.addEventListener('click', () => {
+    const info = document.getElementById('plane-info');
+    const P = window.SiteBridge && window.SiteBridge.planeFit;
+    const s = state.structure;
+    const sel = state.selectedAtomIndices;
+    if (!P || !s) return;
+    try {
+      // each selected atom at the copy closest to the first one, so the atoms form one group
+      const f0 = s.atoms[sel[0]] ? s.atoms[sel[0]].frac : [0, 0, 0];
+      const pts = sel.map((i) => { const f = s.atoms[i].frac; return fracToCart(f.map((x, k) => x - Math.round(x - f0[k])), s.lattice); });
+      const fit = P.bestFitPlane(pts);
+      const m = P.millerOfNormal(s.lattice, fit.normal);
+      state.fitPlane = { corners: P.planePatch(fit, pts, 1), color: document.getElementById('plane-color')?.value || '#8b5cf6', n: pts.length };
+      const nrm = fit.normal.map((x) => x.toFixed(3)).join(', ');
+      info.textContent = `Best plane through ${pts.length} atoms: normal (${nrm}) in Cartesian axes, ${fit.offset.toFixed(3)} Å from the origin; RMS distance of the atoms ${fit.rms.toFixed(3)} Å, largest ${fit.maxDev.toFixed(3)} Å. Nearest lattice plane (${m.hkl.join(' ')}), ${m.angleDeg.toFixed(2)}° away.`;
+      info.classList.remove('text-red-500');
+      logConsole(info.textContent, 'accent');
+    } catch (e) {
+      info.textContent = sel.length < 3 ? 'Select three atoms or more first.' : e.message;
+      info.classList.add('text-red-500');
+    }
+    renderPlaneList();
+    rebuildScene();
+  });
+  // Vectors on atoms (D-151, VESTA's Vectors dialog): a direction in a, b, c or Cartesian axes, a length, a colour.
+  function renderVectorList() {
+    const box = document.getElementById('vec-list');
+    if (!box) return;
+    box.innerHTML = state.vectors.length
+      ? state.vectors.map((v, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${v.color}"></span> [${v.label}] on ${v.atoms.length} atom${v.atoms.length === 1 ? '' : 's'}</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-vec-del="${i}" aria-label="Remove the vector ${v.label}">Remove</button></div>`).join('')
+      : '<div class="text-[10px] text-mut">No vectors.</div>';
+    box.querySelectorAll('[data-vec-del]').forEach((b) => b.addEventListener('click', () => { state.vectors.splice(Number(b.dataset.vecDel), 1); renderVectorList(); rebuildScene(); }));
+  }
+  document.getElementById('btn-vec-add')?.addEventListener('click', () => {
+    const s = state.structure;
+    const t = editTargets();
+    if (!s || !t.length) { showToast('Select atoms first.'); return; }
+    const uvw = ['vec-u', 'vec-v', 'vec-w'].map((id) => Number(document.getElementById(id).value));
+    const len = Number(document.getElementById('vec-len').value);
+    if (!uvw.every(Number.isFinite) || uvw.every((x) => x === 0)) { showToast('The direction needs a number that is not zero.'); return; }
+    if (!(len > 0 && len <= 20)) { showToast('The length is in Å, above 0 and at most 20.'); return; }
+    const frame = document.getElementById('vec-frame').value;
+    const d = frame === 'cart' ? uvw : fracToCart(uvw, s.lattice);
+    const dn = vNorm(d);
+    state.vectors.push({ n: s.atoms.length, atoms: t.slice(), dir: d.map((x) => (x / dn) * len), color: document.getElementById('vec-color').value || '#0ea5e9', label: `${uvw.join(' ')}${frame === 'cart' ? ' Cartesian' : ''}` });
+    renderVectorList();
+    rebuildScene();
+  });
+  document.getElementById('btn-vec-clear')?.addEventListener('click', () => { state.vectors = []; renderVectorList(); rebuildScene(); });
+  renderVectorList();
+  renderPlaneList();
   const symOf = (v) => { const t = (v || '').trim(); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''; };
   document.getElementById('btn-dope').addEventListener('click', () => {
     const s = state.structure;

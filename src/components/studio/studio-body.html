@@ -749,11 +749,102 @@
             aria-label="Miller index l"
           />
         </div>
-        <div class="grid grid-cols-2 gap-1">
-          <button type="button" id="btn-plane-show" class="v-btn text-[10.5px] py-1">Show planes</button>
-          <button type="button" id="btn-plane-hide" class="v-btn text-[10.5px] py-1">Hide</button>
+        <div class="flex items-center gap-1.5 text-[10.5px] text-sub">
+          <label for="plane-color">Colour</label>
+          <input
+            id="plane-color"
+            type="color"
+            value="#8b5cf6"
+            class="w-8 h-5 border-0 bg-transparent cursor-pointer"
+          />
+          <label for="plane-opacity">Opacity</label>
+          <input
+            id="plane-opacity"
+            type="number"
+            min="0.05"
+            max="1"
+            step="0.05"
+            value="0.28"
+            class="v-input py-0.5 w-14 text-center"
+          />
         </div>
+        <div class="grid grid-cols-2 gap-1">
+          <button type="button" id="btn-plane-show" class="v-btn text-[10.5px] py-1">Add planes</button>
+          <button type="button" id="btn-plane-hide" class="v-btn text-[10.5px] py-1">Clear all</button>
+        </div>
+        <button type="button" id="btn-plane-fit" class="v-btn text-[10.5px] py-1 w-full">
+          Best plane through selected atoms
+        </button>
+        <div id="plane-list" class="space-y-0.5"></div>
         <p id="plane-info" class="text-[10px] text-sub leading-snug" role="status" aria-live="polite"></p>
+      </div>
+      <div
+        id="vec-card"
+        class="card-bg border border-subtle rounded-md p-2 space-y-1.5"
+        role="group"
+        aria-labelledby="vec-title"
+      >
+        <div id="vec-title" class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">
+          Vectors on atoms
+        </div>
+        <p class="text-[10px] text-mut leading-snug">
+          An arrow on each selected atom, for example a displacement or a force. Magnetic moments are set in
+          the Magnetic tab.
+        </p>
+        <div class="flex items-center gap-1">
+          <input
+            id="vec-u"
+            type="number"
+            step="0.1"
+            value="0"
+            class="v-input py-0.5 w-11 text-center"
+            aria-label="Vector component 1"
+          />
+          <input
+            id="vec-v"
+            type="number"
+            step="0.1"
+            value="0"
+            class="v-input py-0.5 w-11 text-center"
+            aria-label="Vector component 2"
+          />
+          <input
+            id="vec-w"
+            type="number"
+            step="0.1"
+            value="1"
+            class="v-input py-0.5 w-11 text-center"
+            aria-label="Vector component 3"
+          />
+          <select id="vec-frame" class="v-input py-0.5 text-[10.5px]" aria-label="Axes of the vector">
+            <option value="frac">along a, b, c</option>
+            <option value="cart">x, y, z (Cartesian)</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1.5 text-[10.5px] text-sub">
+          <label for="vec-len">Length (&Aring;)</label>
+          <input
+            id="vec-len"
+            type="number"
+            min="0.1"
+            max="20"
+            step="0.1"
+            value="1.5"
+            class="v-input py-0.5 w-14 text-center"
+          />
+          <label for="vec-color">Colour</label>
+          <input
+            id="vec-color"
+            type="color"
+            value="#0ea5e9"
+            class="w-8 h-5 border-0 bg-transparent cursor-pointer"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <button type="button" id="btn-vec-add" class="v-btn text-[10.5px] py-1">Add to selected</button>
+          <button type="button" id="btn-vec-clear" class="v-btn text-[10.5px] py-1">Clear</button>
+        </div>
+        <div id="vec-list" class="space-y-0.5"></div>
       </div>
     </div>
 

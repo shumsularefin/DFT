@@ -449,6 +449,39 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('lattice planes in colours, the best plane through selected atoms, vectors on atoms (D-151)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#plane-color').fill('#22c55e');
+    await page.locator('#btn-plane-show').click();
+    await page.locator('#plane-l').fill('0');
+    await page.locator('#btn-plane-show').click();
+    await expect(page.locator('#plane-list > div')).toHaveCount(2);
+    // three Ni of rock salt NiO, (0 0 0), (0 1/2 1/2), (1/2 0 1/2), lie on a (1 1 -1) plane
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA.selectAtoms([0, 1, 2]),
+    );
+    await page.locator('#btn-plane-fit').click();
+    await expect(page.locator('#plane-info')).toContainText('Best plane through 3 atoms');
+    await expect(page.locator('#plane-info')).toContainText('RMS distance of the atoms 0.000');
+    await expect(page.locator('#plane-info')).toContainText('Nearest lattice plane (1 1 -1), 0.00°');
+    await expect(page.locator('#plane-list > div')).toHaveCount(3);
+    await page.locator('#btn-sym-p1').click();
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA.selectAtoms([0]),
+    );
+    await page.locator('#btn-vec-add').click();
+    await expect(page.locator('#vec-list')).toContainText('[0 0 1] on 1 atom');
+    await page.locator('#btn-plane-hide').click();
+    await expect(page.locator('#plane-list > div')).toHaveCount(0);
+    const axe = await new AxeBuilder({ page }).include('#vec-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

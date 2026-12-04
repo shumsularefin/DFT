@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder draws several lattice plane families at once, each in its own colour and opacity, fits the best plane through selected atoms (with its distance from the origin, how far the atoms lie from it and the nearest (hkl)), and draws arrows of a chosen direction, length and colour on selected atoms (D-151).
 - The Material Builder's Boundary tab styles the selected atoms on their own: colour, ball radius, the opacity of the polyhedron around them, or hidden, as one undo step, with Linked acting on the whole site (D-150).
 - The Material Builder's Boundary tab can draw the atoms bonded to those in the box from the next cells (one step, or until each molecule is whole, stopping on a framework that never ends), and hides atoms beyond cutoff planes (hkl) at a set distance from the origin (D-149).
 - The Material Builder's Cell tab opens a second structure as a second phase: it is drawn above the current one where an interface would put it, with the in-plane strain it takes, and can be stacked into one cell with a chosen gap and vacuum (or periodic), as one undo step (D-148).
