@@ -425,7 +425,10 @@
     if (r) r.disabled = !state.future || state.future.length === 0;
   }
   function undoStep() {
-    if (state.history.length === 0) return false;
+    if (state.history.length === 0) {
+      showToast('Nothing to undo yet. Undo covers structure edits (atoms, cell, spins), not the view.');
+      return false;
+    }
     if (!state.future) state.future = [];
     state.future.push(cloneStructure(state.structure));
     state.structure = state.history.pop();
@@ -436,7 +439,7 @@
     return true;
   }
   function redoStep() {
-    if (!state.future || state.future.length === 0) return false;
+    if (!state.future || state.future.length === 0) { showToast('Nothing to redo'); return false; }
     state.history.push(cloneStructure(state.structure));
     state.structure = state.future.pop();
     syncHistoryButtons();
@@ -2136,7 +2139,11 @@
 
     if (sel.length === 1) {
       const a = state.structure.atoms[sel[0]];
-      infoEl.textContent = `#${sel[0]+1} ${a.el} (${a.frac.map(x=>x.toFixed(3)).join(', ')}) [${a.sel.map(b=>b?'T':'F').join('')}]`;
+      // An atom on a cell face, edge or corner is drawn once per touching cell (VESTA's boundary); every copy
+      // lights up, but they are one atom, and Delete removes that one atom.
+      const copies = displayedAtoms.filter(d => d.origIdx === sel[0]).length;
+      infoEl.textContent = `#${sel[0]+1} ${a.el} (${a.frac.map(x=>x.toFixed(3)).join(', ')}) [${a.sel.map(b=>b?'T':'F').join('')}]` +
+        (copies > 1 ? ` · one atom, drawn ${copies}× at the cell edges` : '');
       distEl.classList.add('hidden');
       if (siteBadge) siteBadge.textContent = `Top: ${a.el}${sel[0]+1}`;
     } else if (sel.length === 2) {
@@ -3407,11 +3414,15 @@
     if (state.structure.atoms.length - state.selectedAtomIndices.length < 1) { showToast('Cannot delete all atoms'); return; }
     pushHistory();
     const delSet = new Set(state.selectedAtomIndices);
+    const gone = [...delSet].sort((x, y) => x - y).map(i => `${state.structure.atoms[i].el}${i + 1}`);
     state.structure.atoms = state.structure.atoms.filter((_, i) => !delSet.has(i));
     state.selectedAtomIndices = [];
+    // No symmetry is enforced: the Builder keeps every atom of the cell (P1), so any single atom can go without
+    // a "remove symmetry" step (unlike VESTA with a CIF), and the space group is found again from what is left.
     state.structure.cifSG = null;
     refreshAllUI(true);
-    showToast(`Created vacancy (deleted ${delSet.size} atom(s))`);
+    showToast(`Deleted ${delSet.size === 1 ? 'atom ' + gone[0] : delSet.size + ' atoms'} (only ${delSet.size === 1 ? 'that one' : 'those'}; Ctrl+Z brings ${delSet.size === 1 ? 'it' : 'them'} back)`);
+    logConsole(`Deleted ${gone.join(', ')}; the other atoms are unchanged and the symmetry is found again from them.`, 'accent');
   });
 
   document.getElementById('btn-add-atom').addEventListener('click', () => {
@@ -3489,16 +3500,28 @@
     rebuildScene();
   });
 
-  // Delete / Backspace keyboard shortcut when atoms are selected (not typing in an input)
+  // Ctrl+Z (Cmd+Z) undo, Ctrl+Shift+Z or Ctrl+Y redo, Delete or Backspace removes the selected atoms, Escape
+  // clears the selection. Which key is which comes from the site (shortcuts.ts): the keys work while a checkbox,
+  // slider or menu has focus and on any keyboard layout; only text and number fields keep them for typing.
+  function shortcutOf(e) {
+    const t = e.target && e.target.nodeType === 1 ? e.target : document.activeElement;
+    if (window.SiteBridge && window.SiteBridge.shortcut) return window.SiteBridge.shortcut(e, t);
+    if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA'].includes(t.tagName))) return null;
+    const k = String(e.key || '').toLowerCase();
+    if (e.ctrlKey || e.metaKey) return k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : (k === 'y' ? 'redo' : null);
+    return k === 'delete' || k === 'backspace' ? 'delete' : (k === 'escape' ? 'escape' : null);
+  }
   window.addEventListener('keydown', e => {
-    if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redoStep(); else undoStep(); return; }
-    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redoStep(); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedAtomIndices.length > 0) {
+    if (e.defaultPrevented) return;
+    const action = shortcutOf(e);
+    // A dialog (library, paste, report) is open: its own keys apply, not the workspace's edits.
+    if (action !== 'escape' && document.querySelector('.studio-root [role="dialog"]:not(.hidden), .studio-root dialog[open]')) return;
+    if (action === 'undo') { e.preventDefault(); undoStep(); return; }
+    if (action === 'redo') { e.preventDefault(); redoStep(); return; }
+    if (action === 'delete' && state.selectedAtomIndices.length > 0) {
       e.preventDefault();
       document.getElementById('btn-delete-selected').click();
-    } else if (e.key === 'Escape') {
+    } else if (action === 'escape') {
       state.measureQueue = [];
       state.selectedAtomIndices = [];
       syncSelectionUI();

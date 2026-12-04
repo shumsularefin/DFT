@@ -72,6 +72,43 @@ test.describe('material builder: crystal mode', () => {
     await expect.poll(() => atomCount(page)).toBe(5);
   });
 
+  test('one atom deletes on its own, and Ctrl+Z, Ctrl+Y work while a checkbox has focus', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    await page.locator('#atoms-table-body > div').first().click();
+    await expect(page.locator('#sel-hud-info')).toContainText('#1');
+
+    // A display checkbox has focus (it used to swallow every workspace shortcut).
+    await page.locator('#chk-labels').focus();
+    await page.keyboard.press('Delete');
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await expect(page.locator('#toast')).toContainText('Deleted atom');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+    await page.keyboard.press('Control+y');
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(page.locator('#toast')).toContainText('Nothing to redo');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#toast')).toContainText('Nothing to undo');
+
+    // Typing in a text field keeps the browser's own undo and Backspace.
+    await page.locator('#atoms-table-body > div').first().click();
+    await page.locator('#edit-el-input').fill('Co');
+    await page.keyboard.press('Backspace');
+    await expect(page.locator('#edit-el-input')).toHaveValue('C');
+    expect(await atomCount(page)).toBe(8);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's undo and delete keys work again while a checkbox, slider or menu has focus and on any keyboard layout; Ctrl+Z says when there is nothing to undo, and deleting one atom says that only that atom went. No "remove symmetry" step is needed, unlike VESTA (D-142).
 - The Material Builder's powder XRD now comes from a calculator tested peak by peak against pymatgen (positions, heights, d-spacings, multiplicities), and the Builder can re-express a cell in its Niggli-reduced form (D-140).
 - The Material Builder gains VESTA-style unit-cell line options, bond search by element pair, a view along [uvw] or normal to (hkl), and a Utilities card; its controls follow your reading level (Beginner, Intermediate, Pro) (D-141).
 - The site links (About, References, Glossary, Privacy, Changelog, Keyboard shortcuts) now sit in the status line at the bottom of every page, and the footer is gone; the Builder's panel buttons are labelled Display and Workbench (D-141).

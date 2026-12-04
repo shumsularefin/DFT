@@ -115,7 +115,7 @@
       <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
       <span class="hidden md:inline">Undo</span>
     </button>
-    <button id="btn-redo" class="v-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>
+    <button id="btn-redo" class="v-btn" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" aria-label="Redo" disabled>
       <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
       <span class="hidden xl:inline">Redo</span>
     </button>
@@ -731,7 +731,7 @@
         <button
           id="hud-btn-del"
           class="v-btn py-0.5 px-2 text-[10.5px] text-red-500"
-          title="Delete selected atom(s) [Del]"
+          title="Delete the selected atoms (Delete or Backspace; Ctrl+Z undoes)"
         >
           <i data-lucide="trash-2" class="w-3 h-3"></i> Delete
         </button>
@@ -1922,10 +1922,20 @@
             class="v-input flex-1 font-mono-code"
           />
           <button id="btn-substitute" class="v-btn v-btn-primary">Substitute</button>
-          <button id="btn-delete-selected" class="v-btn text-red-500" title="Delete Selected (Vacancy)">
+          <button
+            id="btn-delete-selected"
+            class="v-btn text-red-500"
+            title="Delete the selected atoms, a vacancy (Delete or Backspace)"
+            aria-label="Delete the selected atoms"
+          >
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
         </div>
+        <p id="delete-hint" class="text-[10px] text-mut leading-snug">
+          Click an atom in the view (Shift+click for more), then Delete. Only the atoms you picked go: the
+          Builder keeps every atom of the cell, so there is no symmetry to remove first as in VESTA. Ctrl+Z
+          undoes it.
+        </p>
       </div>
 
       <!-- Design a new material (D-129): doping, strain, rattle. Geometry only; relax the result in VASP. -->

@@ -26,6 +26,7 @@ import {
 } from './ordering';
 import { dSpacing, dope, planePolygons, rattle, strainLattice } from './design';
 import { ALL_ELEMENTS } from '../ui/PeriodicTable';
+import { editShortcut } from './shortcuts';
 import presetsFile from '../../data/incar-presets.json';
 
 /** Site tools Studio can hand a structure to, with what each one adds over Studio. */
@@ -151,6 +152,8 @@ function perovskiteFrom(h: Extract<Handoff, { kind: 'composition' }>): Incoming 
 
 export const SiteBridge = {
   tools: SITE_TOOLS,
+  /** Which workspace shortcut (undo, redo, delete, escape) a key press is; null inside a text field. */
+  shortcut: editShortcut,
   analyzers: SITE_ANALYZERS,
   /** The Input Builder's tasks (its presets, S-042), so the Builder can open it on the right one (D-108). */
   tasks: (presetsFile.presets as Preset[]).map((p) => ({ id: p.id, title: p.title })),
