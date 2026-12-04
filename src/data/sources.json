@@ -944,6 +944,30 @@
     "notes": "The geometry is checked by closed forms (cube, regular octahedron, cube with cut corners, hexagonal prism); the paper was not read"
   },
   {
+    "id": "S-195",
+    "citation": "R. W. Grosse-Kunstleve, P. D. Adams, \"On the handling of atomic anisotropic displacement parameters\", J. Appl. Cryst. 35, 477-480 (2002)",
+    "usedFor": "U_cif to U* = N U N and U_cart = A U* A^T, and U* carried by an operation as R U* R^T; used by the Builder's thermal ellipsoids (D-169)",
+    "access": "journal article",
+    "status": "cited-from-memory",
+    "notes": "Checked by closed forms: an orthogonal cell keeps the diagonal, the isotropic hexagonal tensor (U12 = U/2) gives U times the identity, a fourfold turn swaps U11 and U22"
+  },
+  {
+    "id": "S-196",
+    "citation": "K. N. Trueblood, H.-B. Bürgi, H. Burzlaff, J. D. Dunitz, C. M. Gramaccioli, H. H. Schulz, U. Shmueli, S. C. Abrahams, \"Atomic displacement parameter nomenclature\", Acta Cryst. A52, 770-781 (1996)",
+    "usedFor": "B = 8 pi^2 U and the meaning of U_ij in a CIF (D-169)",
+    "access": "journal article",
+    "status": "cited-from-memory",
+    "notes": ""
+  },
+  {
+    "id": "S-197",
+    "citation": "M. N. Burnett, C. K. Johnson, \"ORTEP-III: Oak Ridge Thermal Ellipsoid Plot program for crystal structure illustrations\", Report ORNL-6895, Oak Ridge National Laboratory (1996)",
+    "usedFor": "Probability ellipsoids: semi-axes c(p) sqrt(lambda) with c from the chi distribution of three degrees of freedom, 1.5382 at 50% (D-169)",
+    "access": "technical report",
+    "status": "cited-from-memory",
+    "notes": "The scale is computed from the closed form erf(c/sqrt 2) - sqrt(2/pi) c exp(-c^2/2) = p and agrees with the remembered ORTEP values 1.5382, 2.5003 and 3.3682 at 50, 90 and 99%"
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

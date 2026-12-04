@@ -712,6 +712,36 @@ test.describe('material builder: crystal mode', () => {
     await expect(page.locator('#shape-out')).toHaveText('');
   });
 
+  test('thermal ellipsoids: a CIF with U_ij draws its atoms as 50% and 99% ellipsoids (D-169)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.evaluate(
+      (t) =>
+        (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+          t,
+          'adp.cif',
+        ),
+      "data_test\n_cell_length_a 4\n_cell_length_b 5\n_cell_length_c 6\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_symmetry_equiv_pos_as_xyz\n'x, y, z'\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_U_iso_or_equiv\nNa1 Na 0.1 0.2 0.3 0.0467\nCl1 Cl 0.6 0.7 0.8 0.02\nloop_\n_atom_site_aniso_label\n_atom_site_aniso_U_11\n_atom_site_aniso_U_22\n_atom_site_aniso_U_33\n_atom_site_aniso_U_12\n_atom_site_aniso_U_13\n_atom_site_aniso_U_23\nNa1 0.01 0.04 0.09 0 0 0\n",
+    );
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await page.locator('#ell-show').check();
+    // the largest U is 0.09 Å² along c: 1.5382 x 0.3 Å at 50%, 3.3682 x 0.3 Å at 99% (ORTEP)
+    await expect(page.locator('#ell-out')).toContainText(
+      '2 of 2 atoms drawn as ellipsoids (1 anisotropic); the largest semi-axis at 50% is 0.461 Å.',
+    );
+    await page.locator('#ell-prob').selectOption('0.99');
+    await expect(page.locator('#ell-out')).toContainText('at 99% is 1.010 Å');
+    const axe = await new AxeBuilder({ page }).include('#ell-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#ell-show').uncheck();
+    await expect(page.locator('#ell-out')).toHaveText('');
+  });
+
   test('STL export: the view saves as a binary STL model, 1 angstrom to 10 mm (D-165)', async ({ page }) => {
     await openCrystal(page);
     await expect.poll(() => atomCount(page)).toBe(8);

@@ -121,6 +121,8 @@ async function boot() {
       void import('./structureStats').then((m) => m.initStructureStats());
       // Crystal shape from face indices (D-168)
       void import('./crystalShape').then((m) => m.initCrystalShape());
+      // Thermal ellipsoids from a CIF's displacement parameters (D-169)
+      void import('./ellipsoids').then((m) => m.initEllipsoids());
     },
     { once: true },
   );

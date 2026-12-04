@@ -420,6 +420,7 @@
         if (a.label) c.label = a.label;
         if (typeof a.occ === 'number' && a.occ < 1) c.occ = a.occ;
         if (a.style) c.style = { ...a.style }; // per-atom drawing style (D-150)
+        if (a.adp) c.adp = { ...a.adp }; // displacement parameters from a CIF (D-169)
         return c;
       })
     };
@@ -668,6 +669,8 @@
     const lines = text.replace(/\r/g,'').split('\n');
     const symOps = [];
     const baseAtoms = [];
+    // anisotropic displacement parameters by site label (D-169): U11 U22 U33 U12 U13 U23 in Å² (B divided by 8 pi^2)
+    const aniso = new Map();
     let i = 0;
     while (i < lines.length) {
       const line = lines[i].trim();
@@ -694,6 +697,16 @@
             if (expr && expr.includes(',')) symOps.push(expr);
           });
         }
+        const aLbl = cols.indexOf('_atom_site_aniso_label');
+        if (aLbl >= 0) {
+          const kind = cols.includes('_atom_site_aniso_u_11') ? 'u' : (cols.includes('_atom_site_aniso_b_11') ? 'b' : null);
+          const ix = kind ? ['11', '22', '33', '12', '13', '23'].map((k) => cols.indexOf(`_atom_site_aniso_${kind}_${k}`)) : [];
+          if (kind && ix.every((k) => k >= 0)) rows.forEach((r) => {
+            const toks = r.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/g) || [];
+            const v = ix.map((k) => cleanNum(toks[k]) / (kind === 'b' ? 8 * Math.PI * Math.PI : 1));
+            if (toks[aLbl] && v.every((x) => Number.isFinite(x))) aniso.set(toks[aLbl].replace(/['"]/g, ''), v);
+          });
+        }
         const xCol = cols.indexOf('_atom_site_fract_x');
         const yCol = cols.indexOf('_atom_site_fract_y');
         const zCol = cols.indexOf('_atom_site_fract_z');
@@ -701,6 +714,8 @@
           const symTypeCol = cols.indexOf('_atom_site_type_symbol');
           const lblCol = cols.indexOf('_atom_site_label');
           const occCol = cols.indexOf('_atom_site_occupancy');
+          const uCol = cols.indexOf('_atom_site_u_iso_or_equiv');
+          const bCol = cols.indexOf('_atom_site_b_iso_or_equiv');
           rows.forEach(r => {
             const toks = r.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/g) || [];
             if (toks.length <= Math.max(xCol, yCol, zCol)) return;
@@ -710,7 +725,8 @@
             const fx = cleanNum(toks[xCol]), fy = cleanNum(toks[yCol]), fz = cleanNum(toks[zCol]);
             const label = lblCol >= 0 ? toks[lblCol].replace(/['"]/g,'') : '';
             const occ = occCol >= 0 ? cleanNum(toks[occCol]) : 1;
-            if (!isNaN(fx) && !isNaN(fy) && !isNaN(fz)) baseAtoms.push({ el, label, occ: occ > 0 && occ < 1 - 1e-6 ? occ : 1, frac:[wrap01(fx), wrap01(fy), wrap01(fz)] });
+            const uiso = uCol >= 0 ? cleanNum(toks[uCol]) : (bCol >= 0 ? cleanNum(toks[bCol]) / (8 * Math.PI * Math.PI) : NaN);
+            if (!isNaN(fx) && !isNaN(fy) && !isNaN(fz)) baseAtoms.push({ el, label, occ: occ > 0 && occ < 1 - 1e-6 ? occ : 1, frac:[wrap01(fx), wrap01(fy), wrap01(fz)], uiso: uiso > 0 ? uiso : null });
           });
         }
       } else {
@@ -718,6 +734,10 @@
       }
     }
     if (baseAtoms.length === 0) throw new Error('No _atom_site_fract_* found in CIF');
+    baseAtoms.forEach((ba) => {
+      if (ba.label && aniso.has(ba.label)) ba.adp = { u: aniso.get(ba.label) };
+      else if (ba.uiso) ba.adp = { iso: ba.uiso };
+    });
 
     // Expand symmetry operations safely
     function evalSymExpr(expr, x, y, z) {
@@ -747,6 +767,8 @@
         const at = { el: ba.el, frac: f, mag:[0,0,0], sel:[true,true,true] };
         if (ba.label && ba.label !== ba.el) at.label = ba.label;
         if (ba.occ < 1) at.occ = ba.occ;
+        // with the operation that made this atom and the cell they refer to, to turn the ellipsoid
+        if (ba.adp) at.adp = { ...ba.adp, op, lattice: L.map((r) => [...r]) };
         atoms.push(at);
       }
     }
@@ -1592,6 +1614,8 @@
   let magTag = null;
 
   const sceneOverlays = [];
+  // Atoms drawn as ellipsoids (D-169): a function of the atom index giving { axes, radii } or null for a ball.
+  let atomShape = null;
   // Asymmetric unit view (symmetryTools.ts, D-146): draw only these atoms, one copy each in the cell. It holds while
   // the atom count is the one it was set for; any edit that changes the count drops it.
   let atomFilter = null;
@@ -1688,6 +1712,14 @@
       const mesh = new THREE.Mesh(sphereGeo, mat);
       mesh.position.set(da.cart[0], da.cart[1], da.cart[2]);
       mesh.scale.setScalar(rad);
+      const shp = atomShape && !isWire ? atomShape(da.origIdx) : null;
+      if (shp) {
+        // the unit sphere carried onto the ellipsoid's axes; scale.x keeps the largest semi-axis for label spacing
+        const [e1, e2, e3] = shp.axes, [r1, r2, r3] = shp.radii, c = da.cart;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.set(e1[0] * r1, e2[0] * r2, e3[0] * r3, c[0], e1[1] * r1, e2[1] * r2, e3[1] * r3, c[1], e1[2] * r1, e2[2] * r2, e3[2] * r3, c[2], 0, 0, 0, 1);
+        mesh.scale.setScalar(Math.max(r1, r2, r3));
+      }
       mesh.userData = { dIdx, origIdx: da.origIdx };
       rootGroup.add(mesh);
       atomMeshes.push(mesh);
@@ -4631,6 +4663,9 @@
       });
       return { positions: new Float32Array(out), lines };
     },
+    // Draw atoms as ellipsoids (D-169): fn(atom index) gives { axes: three unit vectors, radii: three semi-axes in Å }
+    // or null to keep the ball; null for fn draws balls again.
+    setAtomShapes: (fn) => { atomShape = typeof fn === 'function' ? fn : null; rebuildScene(); },
     // A value per atom for the labels (D-167), such as a Bader charge, in POSCAR order; false if the count differs.
     setAtomValues: (name, unit, values) => {
       const s = state.structure;

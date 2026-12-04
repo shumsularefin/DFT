@@ -2362,6 +2362,33 @@
           Wulff shape, the equilibrium shape of a crystal.
         </p>
       </section>
+      <section
+        id="ell-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="ell-title"
+        data-mode-only="crystal"
+      >
+        <span id="ell-title" class="text-[11px] font-bold text-main block">Thermal ellipsoids</span>
+        <label class="flex items-center gap-2 text-[11px] text-sub cursor-pointer">
+          <input id="ell-show" type="checkbox" class="accent-blue-600" />
+          Draw atoms with displacement parameters as ellipsoids
+        </label>
+        <label class="flex items-center gap-2 text-[11px] text-sub" for="ell-prob"
+          >Probability
+          <select id="ell-prob" class="v-input py-0.5 text-[11px]">
+            <option value="0.3">30%</option>
+            <option value="0.5" selected>50%</option>
+            <option value="0.9">90%</option>
+            <option value="0.99">99%</option>
+          </select>
+        </label>
+        <div id="ell-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Each ellipsoid holds its atom with the chosen probability, from the anisotropic (U or B) or
+          isotropic displacement parameters of a CIF, as ORTEP and VESTA draw them. VASP writes no
+          displacement parameters, so this is for CIFs from diffraction or from a phonon calculation.
+        </p>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
