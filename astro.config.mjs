@@ -34,7 +34,13 @@ export default defineConfig({
   // D-131: fetch a page when the pointer rests on its link, so the next page opens at once
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   build: { format: 'directory' },
-  integrations: [react(), mdx(), sitemap({ filter: (page) => !/\/(design|offline)\/$/.test(page) })],
+  // Demo pages (/design/ and everything under it), the offline fallback and the /dft-studio/ redirect stub stay out
+  // of the sitemap; the old pattern only matched /design/ itself, so the nine demo pages under it were listed.
+  integrations: [
+    react(),
+    mdx(),
+    sitemap({ filter: (page) => !/\/(design|offline|dft-studio)\//.test(new URL(page).pathname) }),
+  ],
   vite: { define: { __STUDIO_VERSION__: JSON.stringify(studioVersion()) } },
   markdown: {
     processor: unified({
