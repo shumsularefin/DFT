@@ -364,6 +364,10 @@
     bondRules: [],        // [{ a, b, min, max }] in Angstrom, VESTA Edit > Bonds (D-141); empty = radii rule
     showVectors: false, // spin arrows appear once an ordering or a moment is chosen (D-128)
     showLabels: false,
+    // Atom labels (D-154): text 'site' (Nd1 to Nd16, Cu1 to Cu16, as VESTA), 'symmetry' (one label per symmetry
+    // site), 'number' (Cu #17, the place in the file) or 'element'; which atoms ('all', 'selected' or an element);
+    // every drawn copy or one per atom; size in px; and whether labels are moved apart (and crowded ones left out).
+    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true },
     showPolyEdges: true,
     isOrtho: true,
     fov: 38,               // perspective field of view, degrees (D-153)
@@ -1717,8 +1721,7 @@
       }
       const byColor = new Map();
       displayedAtoms.slice(0, 4000).forEach((da) => {
-        const st = atomStyle(da.origIdx);
-        const r = (st && st.r > 0 ? st.r : getElInfo(da.el).r) * state.dots.factor;
+        const r = (da.mesh ? da.mesh.scale.x : getElInfo(da.el).r) * state.dots.factor;
         const arr = byColor.get(da.cfg.color) || [];
         unitPts.forEach((u) => arr.push(da.cart[0] + u[0] * r, da.cart[1] + u[1] * r, da.cart[2] + u[2] * r));
         byColor.set(da.cfg.color, arr);
@@ -1817,6 +1820,7 @@
     }
 
     // 5. Render Magnetic Moment Vectors (3D Arrows)
+    arrowSegs = [];
     if (state.showVectors) {
       // Same length for every arrow unless the reader asks for |m| scaling, so a large atom (a rare earth) does
       // not get a longer arrow than a small one (D-129).
@@ -1839,6 +1843,7 @@
         const tip = start.clone().addScaledVector(dir, totalLen);
 
         addCylinderSegment(start, shaftEnd, 0.095, col);
+        arrowSegs.push({ start: start.toArray(), tip: tip.toArray(), dIdx: displayedAtoms.indexOf(da) });
         const coneMat = glossy(col);
         const cone = new THREE.Mesh(coneGeo, coneMat);
         cone.position.copy(shaftEnd).lerp(tip, 0.5);
@@ -2012,6 +2017,46 @@
     rootGroup.add(mesh);
   }
 
+  // Magnetic moment arrows as drawn (world start and tip, and the drawn atom they sit on), so labels keep off them.
+  let arrowSegs = [];
+  // What the last label pass drew (for the note under the settings, and tests).
+  let labelStats = { drawn: 0, hidden: 0, texts: [] };
+
+  // The text of each atom's label (D-154), from the shared helper so the view, the structure parameters table and
+  // the CIF writer number sites the same way.
+  function labelTexts(s) {
+    const b = SB();
+    const mode = state.labels.text;
+    if (b && b.labels) {
+      const o = mode === 'symmetry' ? currentOrbits() : null;
+      return b.labels.atomLabels(s.atoms, o ? o.orbit : null, mode === 'symmetry' ? 'site' : mode);
+    }
+    return s.atoms.map((a, i) => `${a.el}${i + 1}`);
+  }
+
+  // Which drawn atoms get a label: the chosen atoms, and every copy or only the copy inside the cell.
+  function labelledAtoms() {
+    const L = state.labels;
+    const sel = new Set(state.selectedAtomIndices);
+    const keep = displayedAtoms.map((da) => {
+      if (L.which === 'selected') return sel.has(da.origIdx);
+      if (L.which !== 'all') return da.el === L.which;
+      return true;
+    });
+    if (L.copies === 'one') {
+      const seen = new Map();
+      displayedAtoms.forEach((da, k) => {
+        if (!keep[k]) return;
+        const inCell = da.frac.every((x) => x >= -1e-6 && x < 1 - 1e-6);
+        const prev = seen.get(da.origIdx);
+        if (prev === undefined || (inCell && !prev.inCell)) seen.set(da.origIdx, { k, inCell });
+      });
+      const one = new Set([...seen.values()].map((v) => v.k));
+      return displayedAtoms.map((_, k) => one.has(k));
+    }
+    return keep;
+  }
+
   // Projected 2D Labels (Atom Labels & Measurement Badges)
   function updateProjectedLabels() {
     invalidate();
@@ -2026,19 +2071,63 @@
       return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
     };
 
-    if (state.showLabels) {
-      displayedAtoms.forEach(da => {
+    labelStats = { drawn: 0, hidden: 0, texts: [] };
+    syncLabelControls();
+    if (state.showLabels && state.structure) {
+      const L = state.labels;
+      const texts = labelTexts(state.structure);
+      const want = labelledAtoms();
+      const camPos = activeCam.position;
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(activeCam.quaternion);
+      const b = SB();
+      const cands = [];
+      const ks = [];
+      displayedAtoms.forEach((da, k) => {
+        if (!want[k]) return;
         const p = projectPt(da.cart);
-        if (!p) return;
+        if (!p || p.x < -40 || p.y < -20 || p.x > w + 40 || p.y > h + 20) return;
+        const rad = da.mesh ? da.mesh.scale.x : getElInfo(da.el).r * state.atomScale;
+        const edge = projectPt(new THREE.Vector3(...da.cart).addScaledVector(right, rad).toArray());
+        const rPx = edge ? Math.hypot(edge.x - p.x, edge.y - p.y) : 6;
+        const text = texts[da.origIdx] || da.el;
+        // monospaced: about 0.62 em a character, plus the padding
+        cands.push({ x: p.x, y: p.y, r: Math.min(rPx, 60), w: text.length * L.size * 0.62 + 8, h: L.size + 5, depth: camPos.distanceTo(new THREE.Vector3(...da.cart)), text, away: [0, 0] });
+        ks.push(k);
+      });
+      // arrows on screen: labels keep off them, and an atom's own label goes to the side away from its arrow
+      const segs = [];
+      arrowSegs.forEach((a) => {
+        const p0 = projectPt(a.start), p1 = projectPt(a.tip);
+        if (!p0 || !p1) return;
+        segs.push([p0.x, p0.y, p1.x, p1.y]);
+        const ci = ks.indexOf(a.dIdx);
+        if (ci >= 0) cands[ci].away = [p1.x - p0.x, p1.y - p0.y];
+      });
+      const pos = b && b.labels ? b.labels.placeLabels(cands, L.spread ? segs : [], 3, L.spread) : cands.map((c) => ({ x: c.x + c.r + 3, y: c.y - c.h / 2 }));
+      // farther labels first in the page, so nearer ones sit on top where they still touch
+      const order = cands.map((_, i) => i).sort((i, j) => cands[j].depth - cands[i].depth);
+      order.forEach((i) => {
+        const c = cands[i];
+        if (!pos[i]) { labelStats.hidden++; return; }
         const el = document.createElement('div');
-        el.className = 'absolute text-[10px] font-mono-code font-bold px-1 rounded shadow-xs';
-        el.style.left = `${p.x + 6}px`;
-        el.style.top = `${p.y - 10}px`;
+        el.className = 'absolute font-mono-code font-bold px-1 rounded shadow-xs atom-label';
+        el.style.fontSize = `${L.size}px`;
+        el.style.lineHeight = `${L.size + 5}px`;
+        el.style.left = `${pos[i].x}px`;
+        el.style.top = `${pos[i].y}px`;
         el.style.background = state.dark ? 'rgba(38,38,36,0.8)' : 'rgba(250,249,245,0.85)';
         el.style.color = state.dark ? '#f5f4ef' : '#141413';
-        el.textContent = `${da.el}${da.origIdx + 1}`;
+        el.textContent = c.text;
         overlay.appendChild(el);
+        labelStats.drawn++;
+        labelStats.texts.push(c.text);
       });
+    }
+    const note = document.getElementById('lbl-note');
+    if (note) {
+      note.textContent = !state.showLabels ? '' : labelStats.hidden
+        ? `${labelStats.drawn} labels shown; ${labelStats.hidden} left out because they would cover other labels or arrows. Zoom in, label fewer atoms or untick Keep labels apart to see them.`
+        : `${labelStats.drawn} labels shown.`;
     }
 
     state.measurements.forEach(meas => {
@@ -3275,7 +3364,38 @@
     const c = document.getElementById('chk-vectors');
     if (c) c.checked = !!on;
   }
-  document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; updateProjectedLabels(); });
+  document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; syncLabelControls(); updateProjectedLabels(); });
+  // Label settings (D-154)
+  function syncLabelControls() {
+    const box = document.getElementById('lbl-opts');
+    if (box) box.hidden = !state.showLabels;
+    const which = document.getElementById('lbl-which');
+    if (!which || !state.structure) return;
+    const els = [...new Set(state.structure.atoms.map((a) => a.el))];
+    const want = ['all', 'selected', ...els];
+    const have = [...which.options].map((o) => o.value);
+    if (want.join() !== have.join()) {
+      which.innerHTML = '<option value="all">All atoms</option><option value="selected">Selected atoms</option>' + els.map((e) => `<option value="${e}">Only ${e}</option>`).join('');
+      if (!want.includes(state.labels.which)) state.labels.which = 'all';
+    }
+    which.value = state.labels.which;
+  }
+  const onLabelSetting = (id, key, read) => document.getElementById(id)?.addEventListener('change', (e) => {
+    const v = read(e.target);
+    if (v === null) { syncLabelInputs(); return; }
+    state.labels[key] = v;
+    updateProjectedLabels();
+  });
+  function syncLabelInputs() {
+    const set = (id, v) => { const x = document.getElementById(id); if (x) { if (x.type === 'checkbox') x.checked = v; else x.value = String(v); } };
+    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread);
+  }
+  onLabelSetting('lbl-text', 'text', (t) => t.value);
+  onLabelSetting('lbl-which', 'which', (t) => t.value);
+  onLabelSetting('lbl-copies', 'copies', (t) => t.value);
+  onLabelSetting('lbl-size', 'size', (t) => { const v = Number(t.value); return v >= 8 && v <= 20 ? v : null; });
+  onLabelSetting('chk-lbl-spread', 'spread', (t) => t.checked);
+  selectListeners.push(() => { if (state.showLabels && state.labels.which === 'selected') updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
   document.getElementById('chk-ortho').addEventListener('change', e => {
     state.isOrtho = e.target.checked;
@@ -4379,6 +4499,8 @@
     getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
     // How many atoms the view draws now (boundary copies, atoms added through bonds, cutoff planes; D-149).
     drawnAtomCount: () => displayedAtoms.length,
+    // The atom labels the view drew last (D-154): how many, how many were left out, and their text.
+    labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice() }),
     // The camera now (D-153): projection, field of view, zoom (orthographic half height and perspective distance),
     // the view rotation as a quaternion, and how many dots the dot surfaces draw.
     viewState: () => ({

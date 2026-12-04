@@ -837,7 +837,7 @@
     "usedFor": "Site labels and occupancy in the Builder's structure parameters table and its CIF reader and writer (`src/lib/crystal/editData.ts`, D-145): occupancy a fraction of the site that is filled, at most 1, default 1",
     "access": "open (dictionary not read this session)",
     "status": "cited-from-memory",
-    "notes": "Definitions to confirm against the dictionary: Q-082."
+    "notes": "Definitions to confirm against the dictionary: Q-082. Label entry read 2026-12-04 (D-154, coreCIF 3.0.14 and 2.3.1 pages): \"a unique identifier for a particular site\", its first component usually the atom type symbol; no character rule given there. Occupancy not yet read."
   },
   {
     "id": "S-182",
@@ -862,6 +862,14 @@
     "access": "paywalled",
     "status": "cited-from-memory",
     "notes": "Tests use closed forms and textbook values: Madelung constants from S-050, rock salt structure factor rules from S-180."
+  },
+  {
+    "id": "S-185",
+    "citation": "K. Momma, F. Izumi, VESTA manual, chapter 12 (Properties: 12.1.2 Atoms, labels; 12.2.2 Objects tab, L column), https://jp-minerals.org/vesta/en/doc/VESTAch12.html",
+    "usedFor": "Atom labels in the Builder's view (`src/components/studio/labels.ts`, D-154): VESTA offers two label types, \"Names of elements\" and \"Names of sites\", per-site label switches, and labels on every drawn atom",
+    "access": "open",
+    "status": "read",
+    "notes": "Read 2026-12-04 (through a page fetch) for the two label types, the per-site L column and the label offset. The page does not say how labels are made for a file without labels; the per-element numbering of a POSCAR (Nd1 to Nd16, Cu1 to Cu16) and the repeated labels on boundary copies are from the author's VESTA screenshot of the same structure."
   },
   {
     "id": "S-090",

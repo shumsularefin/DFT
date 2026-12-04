@@ -31,6 +31,7 @@ import { combineSelection, inRect, pickMode } from './selection';
 import { siteOrbits, symmetricShift } from '../../lib/crystal/siteOrbits';
 import { bondSearch, insideCutoff, planeSpacing } from '../../lib/crystal/boundary';
 import { bestFitPlane, millerOfNormal, planePatch } from '../../lib/crystal/planeFit';
+import { atomLabels, placeLabels } from './labels';
 import presetsFile from '../../data/incar-presets.json';
 
 /** Site tools Studio can hand a structure to, with what each one adds over Studio. */
@@ -283,6 +284,8 @@ export const SiteBridge = {
   boundary: { bondSearch, insideCutoff, planeSpacing },
   /** Best plane through selected atoms and its nearest lattice plane (D-151). */
   planeFit: { bestFitPlane, millerOfNormal, planePatch },
+  /** Atom label text and placement in the view (D-154). */
+  labels: { atomLabels, placeLabels },
   /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
   /** A magnetic CIF of the Builder's structure and moments, for VESTA (D-134). */
   mcif(inp: McifInput): string {

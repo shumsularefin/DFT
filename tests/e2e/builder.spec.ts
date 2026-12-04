@@ -566,6 +566,38 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('atom labels: numbered per element as VESTA, one per atom or every copy, by element, kept apart (D-154)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    type Info = { drawn: number; hidden: number; texts: string[] };
+    const info = () =>
+      page.evaluate(() => (window as unknown as { VESTA: { labelInfo(): Info } }).VESTA.labelInfo());
+    await page.locator('[data-left-tab="style"]').click();
+    await page.locator('#chk-labels').check();
+    await expect(page.locator('#lbl-opts')).toBeVisible();
+    // NiO: Ni1 to Ni4 and O1 to O4, never O5 to O8 (the old labels counted through the whole file)
+    let i = await info();
+    expect(i.drawn + i.hidden).toBe(27);
+    expect(new Set(i.texts)).toEqual(new Set(i.texts.filter((t) => /^(Ni[1-4]|O[1-4])$/.test(t))));
+    await page.locator('#lbl-copies').selectOption('one');
+    await page.locator('#chk-lbl-spread').uncheck();
+    i = await info();
+    expect(i.hidden).toBe(0);
+    expect([...i.texts].sort()).toEqual(['Ni1', 'Ni2', 'Ni3', 'Ni4', 'O1', 'O2', 'O3', 'O4']);
+    await page.locator('#lbl-which').selectOption('O');
+    await page.locator('#lbl-text').selectOption('number');
+    i = await info();
+    expect([...i.texts].sort()).toEqual(['O #5', 'O #6', 'O #7', 'O #8']);
+    await page.locator('#lbl-size').fill('16');
+    await page.locator('#lbl-size').dispatchEvent('change');
+    await expect(page.locator('#labels-overlay .atom-label').first()).toHaveCSS('font-size', '16px');
+    await expect(page.locator('#lbl-note')).toContainText('4 labels shown');
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

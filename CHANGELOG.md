@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's atom labels are numbered per element as VESTA numbers them (Nd1 to Nd16, then Cu1 to Cu16), and can show one label per symmetry site, the atom's number in the file or the element; they can label every drawn copy or one copy per atom, all atoms, the selected ones or one element, at a chosen size, and are moved apart so they do not cover each other or the moment arrows (D-154).
 - The Material Builder's view takes any rotation step (typed in degrees), zooms in and out by a chosen percentage, rotates and zooms from the keyboard when the view is focused, sets the perspective camera's field of view, and can draw dot surfaces around the atoms (D-153).
 - The Material Builder's Symmetry tab lists the X-ray structure factors of the structure (with a CSV download), builds its Fourier map of the electron density and its Patterson map in the Volume tab, and gives the Madelung (Ewald) energy of point charges, with the Madelung constant of an AB crystal; the Volume tab gains a peak search (D-152).
 - The Material Builder draws several lattice plane families at once, each in its own colour and opacity, fits the best plane through selected atoms (with its distance from the origin, how far the atoms lie from it and the nearest (hkl)), and draws arrows of a chosen direction, length and colour on selected atoms (D-151).

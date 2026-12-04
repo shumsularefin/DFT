@@ -41,15 +41,22 @@ export function siteRows(atoms: readonly EditAtom[], orbit: readonly number[] | 
     else byRep.set(r, [i]);
   });
   const count = new Map<string, number>();
+  // a made-up label never repeats one the file or the reader gave (a CIF with Cu2 only gives the others Cu1, Cu3)
+  const given = new Set(atoms.map((a) => a.label?.trim()).filter(Boolean));
   return [...byRep.entries()].map(([rep, members]) => {
     const a = atoms[rep]!;
-    const n = (count.get(a.el) ?? 0) + 1;
-    count.set(a.el, n);
+    const own = a.label && a.label.trim() ? a.label.trim() : null;
+    let n = count.get(a.el) ?? 0;
+    if (!own) {
+      do n++;
+      while (given.has(`${a.el}${n}`));
+      count.set(a.el, n);
+    }
     return {
       rep,
       members,
       el: a.el,
-      label: a.label && a.label.trim() ? a.label.trim() : `${a.el}${n}`,
+      label: own ?? `${a.el}${n}`,
       occ: occupancyOf(a),
       frac: [a.frac[0]!, a.frac[1]!, a.frac[2]!],
     };
