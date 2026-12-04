@@ -18,6 +18,7 @@ import type { Mat3 } from '../../lib/crystal/types';
 import type { SceneController } from '../../lib/three/SceneController';
 import type { KmeshScene } from '../../lib/three/KmeshScene';
 import '../ui/button.css';
+import { ATOM_PALETTE } from '../../lib/three/palette';
 
 const load = (): Promise<SceneModule> => import('../../lib/three/KmeshScene');
 const isKmeshScene = (c: SceneController | null): c is KmeshScene =>
@@ -34,7 +35,8 @@ const PALETTE: [number, number, number][] = [
   [0.9, 0.62, 0.0],
   [0.35, 0.35, 0.35],
 ];
-const HEX = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#f0e442', '#56b4e9', '#e69f00', '#595959'];
+/** Orbit colours: the Okabe-Ito order shared with the atom colours (S-057). */
+const HEX = ATOM_PALETTE;
 
 function SliceView({
   coords,

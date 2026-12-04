@@ -14,6 +14,7 @@ import type { RadiusKind } from '../../../lib/perovskite/shannon';
 import type { Occupant } from '../../../lib/perovskite/sites';
 import type { LnCnPolicy } from '../../../lib/perovskite/urlState';
 import { sendHandoff } from '../../../lib/handoff';
+import { SERIES } from '../../../lib/visual/colors';
 
 interface ToleranceMapsProps {
   A: Occupant[];
@@ -232,7 +233,7 @@ export default function ToleranceMaps({ A, B, X, kind, lnPolicy, evalRes }: Tole
             <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="currentColor" />
             <line x1={pad.l} x2={pad.l} y1={pad.t} y2={H - pad.b} stroke="currentColor" />
             {tCurves.map((c, idx) => {
-              const colors = ['#0072B2', '#009E73', '#CC79A7'];
+              const colors = [SERIES.blue, SERIES.green, SERIES.purple];
               const d = line<{ ratio: number; tau: number }>()
                 .x((p) => ratioScale(p.ratio))
                 .y((p) => tauScale(p.tau))(c.points);

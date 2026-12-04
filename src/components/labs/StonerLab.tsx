@@ -3,6 +3,7 @@ import LabShell from './LabShell';
 import MiniPlot from './MiniPlot';
 import Slider from '../ui/Slider';
 import { solveStoner, stonerDosCurves, stonerEnergy } from '../../lib/physics/stoner';
+import { SERIES } from '../../lib/visual/colors';
 
 const MOMENTS = Array.from({ length: 81 }, (_, i) => -2 + (4 * i) / 80);
 
@@ -76,7 +77,7 @@ export default function StonerLab() {
               xs: MOMENTS,
               ys: energies,
               label: 'Delta E(m)',
-              color: '#0072B2',
+              color: SERIES.blue,
             },
           ]}
         />
@@ -95,13 +96,13 @@ export default function StonerLab() {
               xs: dosPts.map((p) => p.energyEv),
               ys: dosPts.map((p) => p.up),
               label: 'spin up',
-              color: '#0072B2',
+              color: SERIES.blue,
             },
             {
               xs: dosPts.map((p) => p.energyEv),
               ys: dosPts.map((p) => p.down),
               label: 'spin down',
-              color: '#D55E00',
+              color: SERIES.vermillion,
               dash: '6 3',
             },
           ]}

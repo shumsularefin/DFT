@@ -3,6 +3,7 @@ import LabShell from './LabShell';
 import MiniPlot from './MiniPlot';
 import Slider from '../ui/Slider';
 import { dudarevEnergy, dudarevPotential } from '../../lib/physics/dftu';
+import { SERIES } from '../../lib/visual/colors';
 
 const ns = Array.from({ length: 101 }, (_, i) => i / 100);
 
@@ -46,7 +47,7 @@ export default function DftuLab() {
               xs: ns,
               ys: ns.map((x) => dudarevEnergy(u, x)),
               label: 'E_U = (U_eff/2) n (1 - n)',
-              color: '#0072B2',
+              color: SERIES.blue,
             },
           ]}
         />
@@ -65,7 +66,7 @@ export default function DftuLab() {
               xs: ns,
               ys: ns.map((x) => dudarevPotential(u, x)),
               label: 'V = U_eff (1/2 - n)',
-              color: '#D55E00',
+              color: SERIES.vermillion,
               dash: '6 3',
             },
           ]}
