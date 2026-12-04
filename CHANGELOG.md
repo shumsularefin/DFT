@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Symmetry tab lists the X-ray structure factors of the structure (with a CSV download), builds its Fourier map of the electron density and its Patterson map in the Volume tab, and gives the Madelung (Ewald) energy of point charges, with the Madelung constant of an AB crystal; the Volume tab gains a peak search (D-152).
 - The Material Builder draws several lattice plane families at once, each in its own colour and opacity, fits the best plane through selected atoms (with its distance from the origin, how far the atoms lie from it and the nearest (hkl)), and draws arrows of a chosen direction, length and colour on selected atoms (D-151).
 - The Material Builder's Boundary tab styles the selected atoms on their own: colour, ball radius, the opacity of the polyhedron around them, or hidden, as one undo step, with Linked acting on the whole site (D-150).
 - The Material Builder's Boundary tab can draw the atoms bonded to those in the box from the next cells (one step, or until each molecule is whole, stopping on a framework that never ends), and hides atoms beyond cutoff planes (hkl) at a set distance from the origin (D-149).

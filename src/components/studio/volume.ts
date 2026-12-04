@@ -5,6 +5,7 @@
 // coarser grid, and the tab says so.
 // @source S-019 (VASP wiki: CHGCAR, LOCPOT, ELFCAR), S-042 (rho * V_cell; AECCAR0 core and AECCAR2 valence),
 // S-043 (VESTA: isosurfaces and sections of volumetric data), S-034 (planar averages, checked against pymatgen)
+import { findPeaks } from '../../lib/crystal/fourier';
 import { fracToCart } from '../../lib/crystal/lattice';
 import type { Mat3, Vec3 } from '../../lib/crystal/types';
 import { planarAverage } from '../../lib/physics/volumetric';
@@ -55,6 +56,7 @@ interface Three {
   Float32BufferAttribute: new (a: ArrayLike<number>, n: number) => unknown;
   Uint32BufferAttribute: new (a: ArrayLike<number>, n: number) => unknown;
   Mesh: new (g: Geometry, m: unknown) => unknown;
+  SphereGeometry: new (r: number, w: number, h: number) => Geometry;
   Line: new (g: Geometry, m: unknown) => unknown;
   MeshPhongMaterial: new (p: object) => unknown;
   MeshBasicMaterial: new (p: object) => unknown;
@@ -88,6 +90,8 @@ interface View {
   slicePos: number;
   sliceOn: boolean;
   line: [Vec3, Vec3] | null;
+  /** Positions found by the peak search (D-152), fractional. */
+  peaks: Vec3[];
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -149,7 +153,10 @@ function scaleOf(s: Slice, signed: boolean): (v: number) => number {
 }
 
 /** Set up the tab; boot.ts loads this module on first use and routes files to `open`. */
-export function initVolume(): { open(f: File): Promise<void> } | null {
+export function initVolume(): {
+  open(f: File): Promise<void>;
+  show(file: VolumetricFile, name: string, about: string): void;
+} | null {
   const found = (window as unknown as { VESTA?: Vesta }).VESTA;
   if (!found || !$('right-tab-volume')) return null;
   const V: Vesta = found;
@@ -164,6 +171,7 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
     slicePos: 0.5,
     sliceOn: false,
     line: null,
+    peaks: [],
   };
   const controls = [
     'vol-field',
@@ -180,6 +188,8 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
     'vol-avg-axis',
     'vol-r',
     'vol-int-go',
+    'vol-peaks-go',
+    'vol-peaks-n',
   ];
   const field = () => view.loaded!.file.fields[view.loaded!.field]!;
   const fits = () => {
@@ -209,6 +219,16 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
         group.add(new T.Mesh(g, m));
       }
     if (view.sliceOn && view.slice) group.add(slicePlane(T, view.slice, view.loaded.lattice, field().signed));
+    // peaks found by the peak search (D-152): small rings at their positions
+    for (const p of view.peaks) {
+      const m = new T.Mesh(
+        new T.SphereGeometry(0.18, 10, 8),
+        new T.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true }),
+      ) as { position: { set(x: number, y: number, z: number): void } };
+      const c = fracToCart(p, view.loaded.lattice);
+      m.position.set(c[0], c[1], c[2]);
+      group.add(m);
+    }
     if (view.line) {
       const L = view.loaded.lattice;
       const pts = view.line.map((f) => new T.Vector3(...fracToCart(f, L)));
@@ -488,10 +508,21 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
       return;
     }
     V.loadText(poscarHeader(text), 'POSCAR', file.name);
+    present(
+      parsed,
+      file.name,
+      `${file.name}: ${parsed.kind === 'charge' ? 'charge density' : parsed.kind === 'elf' ? 'ELF' : 'local potential'}, grid ${parsed.grid.join(' × ')}, cell ${parsed.volumeA3.toFixed(3)} Å³`,
+    );
+    V.log(`Opened ${file.name} in the Volume tab (grid ${parsed.grid.join(' × ')}).`, 'accent');
+  }
+
+  /** Show a grid in the tab: one read from a file, or a map computed from the structure (analysis.ts, D-152). */
+  function present(parsed: VolumetricFile, name: string, about: string) {
+    const info = $('vol-info');
     const s = V.getStructure();
     view.loaded = {
       file: parsed,
-      name: file.name,
+      name,
       lattice: (s ? s.lattice : parsed.structure.lattice).map((r) => [
         r[0]!,
         r[1]!,
@@ -506,12 +537,18 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
       sel.innerHTML = '';
       parsed.fields.forEach((f, i) => sel.add(new Option(f.label, String(i))));
     }
-    if (info)
-      info.textContent = `${file.name}: ${parsed.kind === 'charge' ? 'charge density' : parsed.kind === 'elf' ? 'ELF' : 'local potential'}, grid ${parsed.grid.join(' × ')}, cell ${parsed.volumeA3.toFixed(3)} Å³`;
+    if (info) info.textContent = about;
+    const peaks = $('vol-peaks-out');
+    if (peaks) peaks.textContent = '';
+    view.peaks = [];
     enable(true);
     selectField(0);
     showTotals();
-    V.log(`Opened ${file.name} in the Volume tab (grid ${parsed.grid.join(' × ')}).`, 'accent');
+  }
+  function show(file: VolumetricFile, name: string, about: string) {
+    document.querySelector<HTMLElement>('[data-right-tab="volume"]')?.click();
+    present(file, name, about);
+    V.redraw();
   }
 
   // ---- wiring
@@ -639,6 +676,40 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
         })
         .join('\n') + (sel.length > 16 ? `\n(first 16 of ${sel.length} selected atoms)` : '');
   });
+  // Peak search (D-152): the highest local maxima of the field on the file's grid, with the nearest atom.
+  $('vol-peaks-go')?.addEventListener('click', () => {
+    const l = view.loaded;
+    const s = V.getStructure();
+    const out = $('vol-peaks-out');
+    if (!l || !s || !out) return;
+    const n = Math.min(50, Math.max(1, Number($<HTMLInputElement>('vol-peaks-n')?.value) || 10));
+    const found = findPeaks(field().values, l.file.grid, n, 0.05);
+    view.peaks = found.map((p) => p.frac);
+    const L = l.lattice;
+    const nearest = (f: Vec3) => {
+      let best = { d: Infinity, i: -1 };
+      s.atoms.forEach((a, i) => {
+        const df = [0, 1, 2].map(
+          (k) => f[k]! - a.frac[k]! - Math.round(f[k]! - a.frac[k]!),
+        ) as unknown as Vec3;
+        const c = fracToCart(df, L);
+        const d = Math.hypot(c[0], c[1], c[2]);
+        if (d < best.d) best = { d, i };
+      });
+      return best;
+    };
+    out.style.whiteSpace = 'pre-line';
+    out.textContent = found.length
+      ? found
+          .map((p, k) => {
+            const nb = nearest(p.frac);
+            const a = s.atoms[nb.i];
+            return `${k + 1}. (${p.frac.map((x) => x.toFixed(3)).join(', ')}) ${p.value.toPrecision(4)}${unit()}${a ? `, ${nb.d.toFixed(2)} Å from ${a.el}${nb.i + 1}` : ''}`;
+          })
+          .join('\n')
+      : 'No local maximum above 5% of the highest value.';
+    V.redraw();
+  });
   V.onChange(() => {
     if (!view.loaded) return;
     const info = $('vol-iso-note');
@@ -646,5 +717,5 @@ export function initVolume(): { open(f: File): Promise<void> } | null {
       info.textContent =
         'The cell has changed since the file was opened, so the data is hidden. Undo, or open the file again.';
   });
-  return { open };
+  return { open, show };
 }

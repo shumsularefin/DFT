@@ -1891,6 +1891,73 @@
         </div>
         <div id="std-out" class="text-[10.5px] text-sub leading-snug space-y-1" aria-live="polite"></div>
       </section>
+      <!-- Analysis (D-152): analysis.ts loaded on the first visit to this tab -->
+      <section
+        id="an-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="an-title"
+        data-mode-only="crystal"
+      >
+        <h3 id="an-title" class="text-[11px] font-bold text-main m-0">Structure factors and maps</h3>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <label for="an-dmin" class="text-sub">d<sub>min</sub> (&Aring;)</label>
+          <input
+            id="an-dmin"
+            type="number"
+            min="0.5"
+            max="10"
+            step="0.1"
+            value="1.0"
+            class="v-input py-0.5 w-16 font-mono-code"
+          />
+          <button id="an-sf-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Structure factors</button>
+          <button id="an-sf-csv" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>CSV</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <button id="an-fourier" type="button" class="v-btn justify-center text-[11px]">Fourier map</button>
+          <button id="an-patterson" type="button" class="v-btn justify-center text-[11px]">
+            Patterson map
+          </button>
+        </div>
+        <div id="an-sf-out" class="text-[10.5px] text-sub leading-snug space-y-1" aria-live="polite"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          X-ray structure factors F(hkl) of this structure (no temperature factor, full occupancy). The
+          Fourier map sums them back into the electron density; the Patterson map uses |F|&sup2; alone, so its
+          peaks sit at the vectors between atoms, as an experiment without phases would see. Both open in the
+          Volume tab, where Peak search finds their maxima.
+        </p>
+      </section>
+      <section
+        id="an-ew-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="an-ew-title"
+        data-mode-only="crystal"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="an-ew-title" class="text-[11px] font-bold text-main m-0">Madelung energy</h3>
+          <span
+            class="heur-badge"
+            title="The charges are formal oxidation states, a first guess you can change"
+            >Heuristic</span
+          >
+        </div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Ewald sum of point charges, one per element. The charges start as common oxidation states that make
+          the cell neutral; change them if they are wrong.
+        </p>
+        <div id="an-q-list" class="flex flex-wrap gap-x-3 gap-y-1"></div>
+        <div class="flex gap-1">
+          <button id="an-ew-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Calculate</button>
+          <button id="an-q-guess" type="button" class="v-btn text-[11px] py-0.5 px-2">
+            Guess the charges again
+          </button>
+        </div>
+        <div
+          id="an-ew-out"
+          class="text-[10.5px] text-sub font-mono-code leading-snug"
+          aria-live="polite"
+        ></div>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -2783,6 +2850,35 @@
         <p class="text-[10px] text-mut leading-snug m-0">
           A sphere sum counts the grid points within r of the atom. It changes with r and is not an atomic
           charge: CHGCAR has no core electrons, and Bader charges use AECCAR0 plus AECCAR2 instead.
+        </p>
+      </div>
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+        <span class="text-[11px] font-bold text-main">Peak search</span>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <label for="vol-peaks-n" class="text-sub">Highest</label>
+          <input
+            id="vol-peaks-n"
+            type="number"
+            min="1"
+            max="50"
+            step="1"
+            value="10"
+            class="v-input py-0.5 w-14 font-mono-code"
+            disabled
+          />
+          <button id="vol-peaks-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Find peaks
+          </button>
+        </div>
+        <div
+          id="vol-peaks-out"
+          class="text-[10.5px] text-sub font-mono-code leading-snug"
+          aria-live="polite"
+        ></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Local maxima of the shown field on its grid (each above its 26 neighbours and above 5% of the
+          highest), placed between grid points by a parabola, with the nearest atom. Useful on a Fourier or
+          Patterson map, or to find where electrons or a spin density gather.
         </p>
       </div>
     </div>

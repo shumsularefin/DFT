@@ -856,6 +856,14 @@
     "notes": "The method is standard linear algebra; the tests use closed-form cases, not values from the paper."
   },
   {
+    "id": "S-184",
+    "citation": "P. P. Ewald, \"Die Berechnung optischer und elektrostatischer Gitterpotentiale\", Ann. Phys. 369, 253 (1921); C. Giacovazzo (ed.), \"Fundamentals of Crystallography\", 3rd ed., Oxford University Press (2011), Fourier synthesis and the Patterson function",
+    "usedFor": "Builder analysis (D-152): the Ewald sum of point charges in `src/lib/crystal/ewald.ts` (real-space erfc sum, reciprocal sum with exp(-G^2 / 4 eta^2) / G^2, self term -eta q^2 / sqrt(pi), uniform background for a charged cell) and the Fourier and Patterson syntheses in `src/lib/crystal/fourier.ts`",
+    "access": "paywalled",
+    "status": "cited-from-memory",
+    "notes": "Tests use closed forms and textbook values: Madelung constants from S-050, rock salt structure factor rules from S-180."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

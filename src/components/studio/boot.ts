@@ -76,11 +76,17 @@ async function boot() {
   initMolecule();
   // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144). Its code loads on first
   // use (the tab, its file box, or a volumetric file opened or dropped), so the page starts as fast as before.
-  let volume: Promise<{ open(f: File): Promise<void> } | null> | null = null;
+  let volume: Promise<{
+    open(f: File): Promise<void>;
+    show(file: import('../../lib/vasp/volumetricFile').VolumetricFile, name: string, about: string): void;
+  } | null> | null = null;
   const loadVolume = () => (volume ??= import('./volume').then((m) => m.initVolume()));
   w.SiteVolume = {
     claims: (name: string) => kindFromName(name) !== null,
     open: (f: File) => loadVolume().then((v) => v?.open(f)),
+    // a map computed from the structure (analysis.ts, D-152)
+    show: (file: import('../../lib/vasp/volumetricFile').VolumetricFile, name: string, about: string) =>
+      loadVolume().then((v) => v?.show(file, name, about)),
   };
   document
     .querySelector('[data-right-tab="volume"]')
@@ -103,11 +109,15 @@ async function boot() {
     void phases.then((p) => p?.open(f)).finally(() => (input.value = ''));
   });
   // Asymmetric unit and other moyo tools (D-146): loaded on the first visit to the Symmetry tab.
-  document
-    .querySelector('[data-right-tab="symmetry"]')
-    ?.addEventListener('click', () => void import('./symmetryTools').then((m) => m.initSymmetryTools()), {
-      once: true,
-    });
+  document.querySelector('[data-right-tab="symmetry"]')?.addEventListener(
+    'click',
+    () => {
+      void import('./symmetryTools').then((m) => m.initSymmetryTools());
+      // Structure factors, maps and the Madelung energy (D-152)
+      void import('./analysis').then((m) => m.initAnalysis());
+    },
+    { once: true },
+  );
   // Structure parameters table (D-145): loaded on the first visit to the Atoms tab.
   document
     .querySelector('[data-right-tab="atoms"]')

@@ -482,6 +482,37 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('analysis: structure factors, Madelung constant of rock salt NiO, Fourier map and peak search (D-152)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#an-sf-go').click();
+    // 4 Ni (28 electrons) and 4 O (8)
+    await expect(page.locator('#an-sf-out')).toContainText('F(000) = 144.0 electrons');
+    await expect(page.locator('#an-sf-out tbody tr').first()).toContainText('0 0 0');
+    // first guess of the charges: Ni +2, O -2; the rock salt Madelung constant is 1.747565 (Kittel)
+    await expect(page.locator('#an-q-list [data-q-el="Ni"]')).toHaveValue('2');
+    await expect(page.locator('#an-q-list [data-q-el="O"]')).toHaveValue('-2');
+    await page.locator('#an-ew-go').click();
+    await expect(page.locator('#an-ew-out')).toContainText('Madelung constant 1.7475');
+    let axe = await new AxeBuilder({ page }).include('#an-card').include('#an-ew-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#an-fourier').click();
+    await expect(page.locator('#vol-info')).toContainText('Fourier map of the electron density from');
+    await page.locator('#vol-peaks-n').fill('4');
+    await page.locator('#vol-peaks-go').click();
+    // the highest density sits on the Ni atoms
+    await expect(page.locator('#vol-peaks-out')).toContainText('1. (');
+    await expect(page.locator('#vol-peaks-out')).toContainText('0.00 Å from Ni');
+    axe = await new AxeBuilder({ page }).include('#right-tab-volume').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });
