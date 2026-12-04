@@ -1555,6 +1555,53 @@
           </button>
         </div>
       </div>
+      <!-- Asymmetric unit (D-146): moyo in a worker, symmetryTools.ts loaded on the first visit to this tab -->
+      <section
+        id="asu-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="asu-title"
+        data-mode-only="crystal"
+      >
+        <span id="asu-title" class="text-[11px] font-bold text-main block">Asymmetric unit</span>
+        <p class="text-[10.5px] text-sub leading-snug m-0">
+          The symmetry-unique atoms, with their Wyckoff positions and site symmetry, found by the moyo
+          symmetry library in this browser. The rest of the cell follows from them by the space-group
+          operations.
+        </p>
+        <div class="flex items-center gap-1.5">
+          <label for="asu-prec" class="text-[10px] text-mut">Tolerance (Å)</label>
+          <input
+            id="asu-prec"
+            type="number"
+            step="0.0005"
+            min="0.00001"
+            max="0.5"
+            value="0.001"
+            class="v-input w-20 font-mono-code text-center"
+          />
+          <button id="asu-run" type="button" class="v-btn v-btn-primary flex-1 text-[10.5px] py-1">
+            Find the asymmetric unit
+          </button>
+        </div>
+        <p id="asu-out" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
+        <div
+          id="asu-table"
+          class="ed-sites"
+          role="region"
+          aria-label="Asymmetric unit"
+          tabindex="0"
+          hidden
+        ></div>
+        <div id="asu-actions" class="space-y-1.5" hidden>
+          <label class="flex items-center gap-1.5 text-[10.5px] text-sub">
+            <input id="asu-only" type="checkbox" class="accent-blue-600" />
+            Show only the asymmetric unit in the view
+          </label>
+          <button id="asu-cif" type="button" class="v-btn w-full text-[10.5px] py-1">
+            Download CIF with symmetry (standard cell, unique atoms only)
+          </button>
+        </div>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">

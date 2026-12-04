@@ -1579,6 +1579,9 @@
   let magTag = null;
 
   const sceneOverlays = [];
+  // Asymmetric unit view (symmetryTools.ts, D-146): draw only these atoms, one copy each in the cell. It holds while
+  // the atom count is the one it was set for; any edit that changes the count drops it.
+  let atomFilter = null;
   function rebuildScene() {
     invalidate();
     clearGroup(rootGroup);
@@ -1594,16 +1597,21 @@
     const iyMin = Math.floor(bnd.ymin) - 1, iyMax = Math.ceil(bnd.ymax) + 1;
     const izMin = Math.floor(bnd.zmin) - 1, izMax = Math.ceil(bnd.zmax) + 1;
 
+    if (atomFilter && atomFilter.n !== s.atoms.length) atomFilter = null;
     s.atoms.forEach((a, origIdx) => {
       const cfg = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
       if (!cfg.visible) return;
+      if (atomFilter && !atomFilter.idx.has(origIdx)) return;
       for (let ix=ixMin; ix<=ixMax; ix++) {
+        if (atomFilter && ix !== 0) continue;
         const fx = a.frac[0] + ix;
         if (fx < bnd.xmin - 1e-4 || fx > bnd.xmax + 1e-4) continue;
         for (let iy=iyMin; iy<=iyMax; iy++) {
+          if (atomFilter && iy !== 0) continue;
           const fy = a.frac[1] + iy;
           if (fy < bnd.ymin - 1e-4 || fy > bnd.ymax + 1e-4) continue;
           for (let iz=izMin; iz<=izMax; iz++) {
+            if (atomFilter && iz !== 0) continue;
             const fz = a.frac[2] + iz;
             if (fz < bnd.zmin - 1e-4 || fz > bnd.zmax + 1e-4) continue;
             const cart = fracToCart([fx, fy, fz], L);
@@ -4091,6 +4099,12 @@
       if (note) logConsole(note, 'accent');
     },
     isLinked: () => linkedOn(),
+    // Asymmetric unit view (D-146): draw only the listed atoms, one copy each; null draws every atom again.
+    setAtomFilter: (idxs) => {
+      atomFilter = idxs && state.structure ? { idx: new Set(idxs), n: state.structure.atoms.length } : null;
+      rebuildScene();
+    },
+    getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
     siteGroups: () => {
       const o = linkedOn() ? currentOrbits() : null;
       return o ? { orbit: o.orbit.slice(), nOps: o.nOps, labels: orbitLabels(state.structure) } : null;

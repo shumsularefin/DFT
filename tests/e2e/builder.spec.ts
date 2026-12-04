@@ -268,6 +268,57 @@ test.describe('material builder: crystal mode', () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
+  test('asymmetric unit: Wyckoff positions from moyo, the unique atoms alone in the view, CIF with symmetry (D-146)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#asu-run').click();
+    // NiO by its atoms alone is rock salt: Ni 4a and O 4b in Fm-3m (International Tables A).
+    await expect(page.locator('#asu-out')).toContainText('No. 225', { timeout: 30_000 });
+    const rows = page.locator('#asu-table tbody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('4a');
+    await expect(rows.nth(1)).toContainText('4b');
+    await expect(page.locator('#asu-out')).toContainText('Moments are not used');
+
+    const filter = () =>
+      page.evaluate(() =>
+        (window as unknown as { VESTA: { getAtomFilter(): number[] | null } }).VESTA.getAtomFilter(),
+      );
+    await page.locator('#asu-only').check();
+    await expect.poll(async () => (await filter())?.length).toBe(2);
+    await rows.nth(0).locator('[data-asu]').click();
+    await expect(page.locator('#selection-badge')).toHaveText('4 selected');
+
+    const dl = page.waitForEvent('download');
+    await page.locator('#asu-cif').click();
+    const file = await dl;
+    expect(file.suggestedFilename()).toMatch(/_symmetrized\.cif$/);
+
+    const axe = await new AxeBuilder({ page }).include('#asu-card').analyze();
+    expect(axe.violations).toEqual([]);
+
+    // An edit makes the result stale and shows every atom again.
+    await page.locator('#asu-only').uncheck();
+    await page.locator('#asu-only').check();
+    await page.evaluate(() => {
+      const V = (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA;
+      V.selectAtoms([0]);
+    });
+    await page.locator('#btn-sym-p1').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    await page.locator('#btn-delete-selected').click();
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await expect.poll(filter).toBeNull();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await expect(page.locator('#asu-out')).toContainText('The structure changed');
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

@@ -93,6 +93,12 @@ async function boot() {
         .then((v) => v?.open(f))
         .finally(() => (input.value = ''));
   });
+  // Asymmetric unit and other moyo tools (D-146): loaded on the first visit to the Symmetry tab.
+  document
+    .querySelector('[data-right-tab="symmetry"]')
+    ?.addEventListener('click', () => void import('./symmetryTools').then((m) => m.initSymmetryTools()), {
+      once: true,
+    });
   // Structure parameters table (D-145): loaded on the first visit to the Atoms tab.
   document
     .querySelector('[data-right-tab="atoms"]')

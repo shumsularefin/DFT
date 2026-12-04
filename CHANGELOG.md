@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Symmetry tab finds the asymmetric unit with the moyo library in your browser: each symmetry-unique atom with its Wyckoff position (such as 4a) and site symmetry, a view of only those atoms, and a CIF download that keeps the symmetry (D-146).
 - The Material Builder's Atoms tab has a structure parameters table as in VESTA's Edit Data: type the cell (a, b, c, angles) and each site's label, element, x, y, z (decimals or fractions like 1/3) and occupancy; with Linked on a row is a whole symmetry site with its multiplicity and equivalent positions, and moving it moves every equivalent atom. CIF files keep labels and occupancy in and out, and partly occupied sites are flagged because a POSCAR cannot hold them (D-145).
 - The Material Builder opens CHGCAR, PARCHG, AECCAR, ELFCAR and LOCPOT files in a new Volume tab: isosurfaces (both signs for spin density), lattice-plane slices, line profiles, planar averages, and electrons or moment in the cell and in spheres around atoms (D-144).
 - The Material Builder links symmetry-equivalent atoms as VESTA does (Linked, the default, deletes, retypes or moves a whole site; P1 edits single atoms), selects atoms by dragging a box, moves a selection by a shift in Å, and shows the Display and Workbench icons again (D-143).
