@@ -329,6 +329,10 @@
               <option value="symmetry">One per symmetry site</option>
               <option value="number">Element and atom number in the file</option>
               <option value="element">Element only</option>
+              <option value="moment">Site label and magnetic moment (μB)</option>
+              <option value="value" disabled>
+                Site label and charge per atom (work it out in the Volume tab first)
+              </option>
             </select>
           </label>
           <label class="flex items-center justify-between gap-2" for="lbl-which">
@@ -368,6 +372,15 @@
             >
             <input id="chk-lbl-mirror" type="checkbox" class="accent-blue-600" />
           </label>
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 cursor-pointer" for="chk-lbl-move">
+              <input id="chk-lbl-move" type="checkbox" class="accent-blue-600" />
+              <span class="text-sub">Move labels by hand (drag, or Tab to one and use the arrow keys)</span>
+            </label>
+            <button id="lbl-move-reset" type="button" class="v-btn text-[10.5px] py-0.5 px-1.5">
+              Put back
+            </button>
+          </div>
           <p id="lbl-note" class="text-[10px] text-sub m-0" aria-live="polite"></p>
         </div>
         <label class="flex items-center justify-between cursor-pointer">

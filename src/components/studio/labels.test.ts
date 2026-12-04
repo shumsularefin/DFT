@@ -2,7 +2,7 @@
 // element and a number; VESTA (S-185) numbers the atoms of a file without labels per element (Nd1 to Nd16, then
 // Cu1 to Cu16), and shows a site's label on every drawn copy. The placement tests are plain geometry.
 import { describe, expect, it } from 'vitest';
-import { atomLabels, placeLabels, segmentHitsRect, type LabelCandidate } from './labels';
+import { atomLabels, labelsWithValues, placeLabels, segmentHitsRect, type LabelCandidate } from './labels';
 
 const at = (el: string, label?: string) => ({ el, frac: [0, 0, 0] as [number, number, number], label });
 
@@ -26,6 +26,20 @@ describe('atom label text', () => {
   it('keeps labels from a CIF and never repeats one of them', () => {
     const cif = [at('O', 'O2'), at('O'), at('O'), at('Fe', 'Fe_a')];
     expect(atomLabels(cif, null, 'site')).toEqual(['O2', 'O1', 'O3', 'Fe_a']);
+  });
+});
+
+describe('labels with a property (D-167)', () => {
+  it('adds a moment or a charge after the label, a vector in parentheses, and skips missing values', () => {
+    expect(labelsWithValues(['Ni1', 'Ni2', 'O1', 'O2'], [2, -1.995, undefined, null])).toEqual([
+      'Ni1 2.00',
+      'Ni2 -2.00',
+      'O1',
+      'O2',
+    ]);
+    expect(labelsWithValues(['Fe1'], [[0, 0.5, -2]], 1)).toEqual(['Fe1 (0.0, 0.5, -2.0)']);
+    // a value that rounds to zero shows no minus sign
+    expect(labelsWithValues(['O1'], [-0.001])).toEqual(['O1 0.00']);
   });
 });
 

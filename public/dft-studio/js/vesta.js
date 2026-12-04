@@ -367,7 +367,7 @@
     // Atom labels (D-154): text 'site' (Nd1 to Nd16, Cu1 to Cu16, as VESTA), 'symmetry' (one label per symmetry
     // site), 'number' (Cu #17, the place in the file) or 'element'; which atoms ('all', 'selected' or an element);
     // every drawn copy or one per atom; size in px; and whether labels are moved apart (and crowded ones left out).
-    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true, mirror: false },
+    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true, mirror: false, move: false, offsets: {}, values: null },
     showPolyEdges: true,
     isOrtho: true,
     fov: 38,               // perspective field of view, degrees (D-153)
@@ -2029,7 +2029,19 @@
     const mode = state.labels.text;
     if (b && b.labels) {
       const o = mode === 'symmetry' ? currentOrbits() : null;
-      return b.labels.atomLabels(s.atoms, o ? o.orbit : null, mode === 'symmetry' ? 'site' : mode);
+      const prop = mode === 'moment' || mode === 'value';
+      const base = b.labels.atomLabels(s.atoms, o ? o.orbit : null, mode === 'symmetry' || prop ? 'site' : mode);
+      // a property after the label (D-167): the magnetic moment, or a value per atom such as a Bader charge
+      if (mode === 'moment')
+        return b.labels.labelsWithValues(base, s.atoms.map((a) => {
+          const m = a.mag || [0, 0, 0];
+          return Math.abs(m[0]) < 1e-9 && Math.abs(m[1]) < 1e-9 ? m[2] : m;
+        }));
+      if (mode === 'value') {
+        const v = state.labels.values;
+        return v && v.owner === s && v.byAtom.length === s.atoms.length ? b.labels.labelsWithValues(base, v.byAtom) : base;
+      }
+      return base;
     }
     return s.atoms.map((a, i) => `${a.el}${i + 1}`);
   }
@@ -2070,6 +2082,48 @@
     return keep;
   }
 
+  // Moving labels by hand (D-167, as Mercury's Move Labels): each drawn copy is keyed by its atom and its cell, and a
+  // moved label keeps its offset in screen pixels from the place the layout gave it, so it follows its atom when the
+  // view turns. Drag a label, or Tab to it and use the arrow keys (Shift for bigger steps).
+  const labelKey = (da) => `${da.origIdx}:${da.frac.map((x) => Math.floor(x + 1e-6)).join(',')}`;
+  function makeLabelMovable(el, key, text, at) {
+    const L = state.labels;
+    el.style.pointerEvents = 'auto';
+    el.style.cursor = 'move';
+    el.style.touchAction = 'none';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `Label ${text}: drag it, or use the arrow keys, to move it`);
+    const setOff = (dx, dy) => {
+      L.offsets[key] = [dx, dy];
+      el.style.left = `${at.x + dx}px`;
+      el.style.top = `${at.y + dy}px`;
+      invalidate();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.setPointerCapture(e.pointerId);
+      el.focus({ preventScroll: true });
+      const start = L.offsets[key] || [0, 0];
+      const x0 = e.clientX, y0 = e.clientY;
+      const move = (ev) => setOff(start[0] + ev.clientX - x0, start[1] + ev.clientY - y0);
+      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 16 : 4;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const o = L.offsets[key] || [0, 0];
+      setOff(o[0] + d[0], o[1] + d[1]);
+    });
+  }
+
   // Projected 2D Labels (Atom Labels & Measurement Badges)
   function updateProjectedLabels() {
     invalidate();
@@ -2088,6 +2142,8 @@
     syncLabelControls();
     if (state.showLabels && state.structure) {
       const L = state.labels;
+      // offsets moved by hand belong to the structure they were made on
+      if (L.offsetsOwner !== state.structure) { L.offsets = {}; L.offsetsOwner = state.structure; }
       let texts = labelTexts(state.structure);
       const marks = L.mirror ? mirrorMarks(state.structure) : null;
       if (marks) texts = texts.map((t, i) => (marks[i] ? `${t}*` : t));
@@ -2098,6 +2154,7 @@
       const b = SB();
       const cands = [];
       const ks = [];
+      const labelKeys = [];
       displayedAtoms.forEach((da, k) => {
         if (!want[k]) return;
         const p = projectPt(da.cart);
@@ -2106,6 +2163,7 @@
         const edge = projectPt(new THREE.Vector3(...da.cart).addScaledVector(right, rad).toArray());
         const rPx = edge ? Math.hypot(edge.x - p.x, edge.y - p.y) : 6;
         const text = texts[da.origIdx] || da.el;
+        labelKeys.push(labelKey(da));
         // monospaced: about 0.62 em a character, plus the padding
         cands.push({ x: p.x, y: p.y, r: Math.min(rPx, 60), w: text.length * L.size * 0.62 + 8, h: L.size + 5, depth: camPos.distanceTo(new THREE.Vector3(...da.cart)), text, away: [0, 0] });
         ks.push(k);
@@ -2122,21 +2180,29 @@
       const pos = b && b.labels ? b.labels.placeLabels(cands, L.spread ? segs : [], 3, L.spread) : cands.map((c) => ({ x: c.x + c.r + 3, y: c.y - c.h / 2 }));
       // farther labels first in the page, so nearer ones sit on top where they still touch
       const order = cands.map((_, i) => i).sort((i, j) => cands[j].depth - cands[i].depth);
+      const focusKey = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('atom-label') ? document.activeElement.dataset.key : null;
       order.forEach((i) => {
         const c = cands[i];
-        if (!pos[i]) { labelStats.hidden++; return; }
+        const key = labelKeys[i];
+        // a label moved by hand (D-167) keeps its offset from where it was placed, and is never left out
+        const off = L.offsets[key];
+        const at = pos[i] || (off ? { x: c.x + c.r + 3, y: c.y - c.h / 2 } : null);
+        if (!at) { labelStats.hidden++; return; }
         const el = document.createElement('div');
         el.className = 'absolute font-mono-code font-bold px-1 rounded shadow-xs atom-label';
+        el.dataset.key = key;
         el.style.fontSize = `${L.size}px`;
         el.style.lineHeight = `${L.size + 5}px`;
-        el.style.left = `${pos[i].x}px`;
-        el.style.top = `${pos[i].y}px`;
+        el.style.left = `${at.x + (off ? off[0] : 0)}px`;
+        el.style.top = `${at.y + (off ? off[1] : 0)}px`;
+        if (L.move) makeLabelMovable(el, key, c.text, at);
         el.style.background = state.dark ? 'rgba(38,38,36,0.8)' : 'rgba(250,249,245,0.85)';
         el.style.color = state.dark ? '#f5f4ef' : '#141413';
         el.textContent = c.text;
         overlay.appendChild(el);
         labelStats.drawn++;
         labelStats.texts.push(c.text);
+        if (key === focusKey && L.move) el.focus({ preventScroll: true });
       });
     }
     const note = document.getElementById('lbl-note');
@@ -3408,7 +3474,7 @@
   });
   function syncLabelInputs() {
     const set = (id, v) => { const x = document.getElementById(id); if (x) { if (x.type === 'checkbox') x.checked = v; else x.value = String(v); } };
-    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread); set('chk-lbl-mirror', state.labels.mirror);
+    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread); set('chk-lbl-mirror', state.labels.mirror); set('chk-lbl-move', state.labels.move);
   }
   onLabelSetting('lbl-text', 'text', (t) => t.value);
   onLabelSetting('lbl-which', 'which', (t) => t.value);
@@ -3416,6 +3482,8 @@
   onLabelSetting('lbl-size', 'size', (t) => { const v = Number(t.value); return v >= 8 && v <= 20 ? v : null; });
   onLabelSetting('chk-lbl-spread', 'spread', (t) => t.checked);
   onLabelSetting('chk-lbl-mirror', 'mirror', (t) => t.checked);
+  onLabelSetting('chk-lbl-move', 'move', (t) => t.checked);
+  document.getElementById('lbl-move-reset')?.addEventListener('click', () => { state.labels.offsets = {}; updateProjectedLabels(); });
   selectListeners.push(() => { if (state.showLabels && state.labels.which === 'selected') updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
   document.getElementById('chk-ortho').addEventListener('change', e => {
@@ -4562,6 +4630,19 @@
         }
       });
       return { positions: new Float32Array(out), lines };
+    },
+    // A value per atom for the labels (D-167), such as a Bader charge, in POSCAR order; false if the count differs.
+    setAtomValues: (name, unit, values) => {
+      const s = state.structure;
+      if (!s || !values || values.length !== s.atoms.length) return false;
+      const o = poscarOrder(s.atoms);
+      const byAtom = new Array(s.atoms.length).fill(null);
+      values.forEach((v, p) => { byAtom[o[p]] = v; });
+      state.labels.values = { name, unit, byAtom, owner: s };
+      const opt = document.querySelector('#lbl-text option[value="value"]');
+      if (opt) { opt.disabled = false; opt.textContent = `Site label and ${name} (${unit})`; }
+      if (state.showLabels && state.labels.text === 'value') updateProjectedLabels();
+      return true;
     },
     // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
     drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),

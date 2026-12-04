@@ -39,6 +39,7 @@ import { MiniPlotly } from './miniPlot';
 interface Vesta {
   getStructure(): { lattice: number[][]; atoms: { el: string; frac: number[] }[] } | null;
   getSelection(): number[];
+  setAtomValues?(name: string, unit: string, values: number[]): boolean;
   onSelect(fn: (sel: number[]) => void): void;
   onChange(fn: () => void): void;
   loadText(text: string, name: string, displayName?: string): void;
@@ -916,6 +917,8 @@ export function initVolume(): {
         });
         const u = f.density ? (f.key === 'spin' ? 'μB' : 'e') : `${f.unit ? `${f.unit} ` : ''}Å³`;
         const sum = p.charge.reduce((a, b) => a + b, 0);
+        // also offered as a label property (D-167), when the Builder holds the same atoms
+        const toLabels = V.setAtomValues?.(`${bader ? 'Bader' : 'Voronoi'} integral`, u, p.charge) ?? false;
         const note = bader
           ? `<p class="text-[10px] text-mut m-0">${p.maxima} maxima on the grid; the farthest is ${p.maxDist!.toFixed(2)} Å from its atom.</p>`
           : '';
@@ -926,7 +929,7 @@ export function initVolume(): {
           )
           .join(
             '',
-          )}</tbody></table></div><p class="text-[10px] text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).</p>${note}`;
+          )}</tbody></table></div><p class="text-[10px] text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).${toLabels ? ' The atom labels (Style tab, Label text) can show these.' : ''}</p>${note}`;
       } catch (e) {
         out.textContent = e instanceof Error ? e.message : String(e);
       }

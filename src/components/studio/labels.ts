@@ -27,6 +27,26 @@ export function atomLabels(
   return out;
 }
 
+/**
+ * A label with a property after it (D-167, as Mercury labels atoms by charge): the label, a space, then the value
+ * with `digits` decimals (a vector in parentheses, a missing value leaves the label alone). Values are per atom,
+ * in the same order as `base`.
+ */
+export function labelsWithValues(
+  base: readonly string[],
+  values: readonly (number | readonly number[] | null | undefined)[],
+  digits = 2,
+): string[] {
+  const f = (x: number) => (Object.is(Math.round(x * 10 ** digits), -0) ? 0 : x).toFixed(digits);
+  return base.map((b, i) => {
+    const v = values[i];
+    if (typeof v === 'number' && Number.isFinite(v)) return `${b} ${f(v)}`;
+    if (Array.isArray(v) && v.length && v.every((x) => Number.isFinite(x)))
+      return `${b} (${v.map(f).join(', ')})`;
+    return b;
+  });
+}
+
 export interface LabelCandidate {
   /** The atom's centre on screen and its ball's radius there, px. */
   x: number;

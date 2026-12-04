@@ -800,6 +800,33 @@ test.describe('material builder: crystal mode', () => {
     await expect.poll(() => atomCount(page)).toBe(4);
     await expect.poll(async () => (await info()).texts.filter((t) => t.endsWith('*'))).toEqual(['Ga2*']);
     await expect(page.locator('#lbl-note')).toContainText('1 atom is a mirror-image copy (marked *)');
+    // a property after the label, and labels moved by hand (D-167)
+    await page.locator('#lbl-text').selectOption('moment');
+    await expect.poll(async () => (await info()).texts).toContain('Ga1 0.00');
+    await page.locator('#chk-lbl-mirror').uncheck();
+    await page.locator('#lbl-text').selectOption('site');
+    await page.locator('#chk-lbl-move').check();
+    const label = page.locator('#labels-overlay .atom-label').first();
+    const left = async () =>
+      Number((await label.evaluate((e) => (e as HTMLElement).style.left)).replace('px', ''));
+    const top = async () =>
+      Number((await label.evaluate((e) => (e as HTMLElement).style.top)).replace('px', ''));
+    const x0 = await left();
+    const y0 = await top();
+    await label.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    expect(await left()).toBeCloseTo(x0 + 4, 1);
+    expect(await top()).toBeCloseTo(y0 + 16, 1);
+    const box = (await label.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 - 10, { steps: 4 });
+    await page.mouse.up();
+    expect(await left()).toBeCloseTo(x0 + 34, 0);
+    expect(await top()).toBeCloseTo(y0 + 6, 0);
+    await page.locator('#lbl-move-reset').click();
+    await expect.poll(left).toBeCloseTo(x0, 1);
     const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
     expect(axe.violations).toEqual([]);
   });
@@ -1034,6 +1061,11 @@ test.describe('material builder: Volume tab (D-144)', () => {
     await page.locator('#vol-part-method').selectOption('voronoi');
     await page.locator('#vol-part-go').click();
     await expect(page.locator('#vol-part-out')).toContainText(`Sum ${cellTotal} e over 2 atoms (Voronoi)`);
+    // the per-atom values are offered to the atom labels (D-167)
+    await expect(page.locator('#vol-part-out')).toContainText(
+      'The atom labels (Style tab, Label text) can show these.',
+    );
+    await expect(page.locator('#lbl-text option[value="value"]')).toBeEnabled();
     expect((await new AxeBuilder({ page }).include('#vol-part-card').analyze()).violations).toEqual([]);
 
     // Subtracting the same file leaves nothing: 0 electrons in the difference (D-155). Field 0 is the charge.
