@@ -594,6 +594,51 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('polyhedron distortion: NiO6 octahedra of rock salt are regular (D-161)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#pd-centre').selectOption('Ni');
+    await page.locator('#pd-ligand').selectOption('O');
+    await page.locator('#pd-go').click();
+    await expect(page.locator('#pd-out tbody tr')).toHaveCount(4);
+    // a regular octahedron: 6 ligands, D = 0, lambda = 1, sigma^2 = 0
+    await expect(page.locator('#pd-out tbody tr').first()).toContainText('Ni1');
+    await expect(page.locator('#pd-out tbody tr').first()).toContainText('0.00000');
+    await expect(page.locator('#pd-out tbody tr').first()).toContainText('1.00000');
+    await expect(page.locator('#pd-out tbody tr').first().locator('td').nth(1)).toHaveText('6');
+    const axe = await new AxeBuilder({ page }).include('#pd-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('distributions: g(r), bond lengths and bond angles of rock salt NiO (D-162)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#ds-a').selectOption('Ni');
+    await page.locator('#ds-b').selectOption('O');
+    await page.locator('#ds-go').click();
+    await expect(page.locator('#ds-out')).toContainText('g(r) of Ni-O up to 8 Å; the highest peak is at');
+    await expect(page.locator('#ds-plot svg')).toHaveCount(1);
+    // each of 4 Ni has 6 O at a/2: 24 pairs, and 15 angles between them at each Ni
+    await page.locator('#ds-kind').selectOption('len');
+    await page.locator('#ds-rmax').fill('2.5');
+    await page.locator('#ds-go').click();
+    await expect(page.locator('#ds-out')).toContainText('24 Ni-O pairs up to 2.5 Å');
+    await page.locator('#ds-kind').selectOption('ang');
+    await page.locator('#ds-rmax').fill('2.5');
+    await page.locator('#ds-go').click();
+    await expect(page.locator('#ds-out')).toContainText('60 angles at Ni');
+    const axe = await new AxeBuilder({ page }).include('#ds-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
     page,
   }) => {

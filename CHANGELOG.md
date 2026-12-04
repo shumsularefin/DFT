@@ -7,6 +7,8 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Symmetry tab plots the radial distribution function g(r), the bond lengths and the bond angles of a structure, for any pair of elements (D-162).
+- The Material Builder's Symmetry tab measures how distorted each coordination polyhedron is: mean bond length, Baur's distortion index, quadratic elongation, bond-angle variance and volume (D-161).
 - The Material Builder's Volume tab saves the shown field, such as a charge density difference, as a VASP (CHGCAR layout) or Gaussian cube file (D-160).
 - The Material Builder's Volume tab colours an isosurface by a second file of the same cell, such as the electrostatic potential (LOCPOT) on a density surface, with the range of values on the surface (D-159).
 - The Material Builder's Volume tab gives the charge per atom by Bader (zero-flux basins on the grid) or Voronoi (nearest atom) partitions, with each atom's volume (D-158).

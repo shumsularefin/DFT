@@ -117,6 +117,8 @@ async function boot() {
       void import('./analysis').then((m) => m.initAnalysis());
       // Displacements from a reference structure (D-156)
       void import('./compare').then((m) => m.initCompare());
+      // Polyhedron distortion and other structure statistics (D-161)
+      void import('./structureStats').then((m) => m.initStructureStats());
     },
     { once: true },
   );

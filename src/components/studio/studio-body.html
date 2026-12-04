@@ -2167,6 +2167,110 @@
         </div>
         <div id="traj-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
       </section>
+      <section
+        id="pd-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="pd-title"
+        data-mode-only="crystal"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span id="pd-title" class="text-[11px] font-bold text-main block">Polyhedron distortion</span>
+          <span
+            class="heur-badge"
+            title="The ligands are the atoms within a tolerance of the shortest distance"
+            >Heuristic</span
+          >
+        </div>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+          <label class="flex items-center gap-1 text-sub"
+            >Centre
+            <select id="pd-centre" class="v-input py-0.5 text-[11px]"></select
+          ></label>
+          <label class="flex items-center gap-1 text-sub"
+            >Ligands
+            <select id="pd-ligand" class="v-input py-0.5 text-[11px]"></select
+          ></label>
+          <label class="flex items-center gap-1 text-sub"
+            >Within
+            <input
+              id="pd-tol"
+              type="number"
+              min="0"
+              max="1"
+              step="0.05"
+              value="0.2"
+              class="v-input w-14 font-mono-code text-center"
+            />
+            of the shortest</label
+          >
+          <button id="pd-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Calculate</button>
+        </div>
+        <div id="pd-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          For each centre atom, its ligands are the atoms within the set fraction of its shortest distance
+          (0.2 means up to 1.2 times). D is Baur's distortion index (spread of the bond lengths), &lambda; the
+          quadratic elongation and &sigma;&sup2; the bond-angle variance (both for tetrahedra and octahedra: 1
+          and 0 for a regular one), V the volume of the polyhedron.
+        </p>
+      </section>
+      <section
+        id="ds-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="ds-title"
+        data-mode-only="crystal"
+      >
+        <span id="ds-title" class="text-[11px] font-bold text-main block">Distributions</span>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+          <select id="ds-kind" class="v-input py-0.5 text-[11px]" aria-label="Distribution">
+            <option value="rdf" selected>Radial distribution g(r)</option>
+            <option value="len">Bond lengths</option>
+            <option value="ang">Bond angles</option>
+          </select>
+          <label class="flex items-center gap-1 text-sub"
+            ><span id="ds-a-label">From</span>
+            <select id="ds-a" class="v-input py-0.5 text-[11px]"></select
+          ></label>
+          <label class="flex items-center gap-1 text-sub"
+            ><span id="ds-b-label">to</span>
+            <select id="ds-b" class="v-input py-0.5 text-[11px]"></select
+          ></label>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+          <label class="flex items-center gap-1 text-sub"
+            >Up to
+            <input
+              id="ds-rmax"
+              type="number"
+              min="0.5"
+              max="20"
+              step="0.5"
+              value="8"
+              class="v-input w-14 font-mono-code text-center"
+            />
+            Å</label
+          >
+          <label class="flex items-center gap-1 text-sub"
+            >Bin
+            <input
+              id="ds-bin"
+              type="number"
+              min="0.01"
+              max="10"
+              step="0.01"
+              value="0.05"
+              class="v-input w-14 font-mono-code text-center"
+          /></label>
+          <button id="ds-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Plot</button>
+        </div>
+        <div id="ds-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <div id="ds-plot" class="vol-plot"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          g(r) counts the atoms at each distance from the first element's atoms, over the periodic images, per
+          unit of shell volume and of the second element's density: a crystal gives sharp peaks at its
+          neighbour shells, a liquid tends to 1. Bond lengths count each pair once up to the distance; bond
+          angles are the angles at each atom between neighbours within it (the bin is then in degrees).
+        </p>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">

@@ -888,6 +888,30 @@
     "notes": "Not read in this session. The layout is tested in a unit test written from this description; checking a written file in VESTA or ASE (`ase.io.read(..., format='cube')`) would confirm it (Q-084)."
   },
   {
+    "id": "S-188",
+    "citation": "K. Robinson, G. V. Gibbs, P. H. Ribbe, \"Quadratic elongation: a quantitative measure of distortion in coordination polyhedra\", Science 172, 567-570 (1971)",
+    "usedFor": "Quadratic elongation <lambda> = (1/n) sum (l_i/l_0)^2 with l_0 from the regular polyhedron of the same volume, and the bond-angle variance sigma^2 = sum (theta_i - theta_0)^2 / (m - 1) over the polyhedron's edges (`src/lib/crystal/distortion.ts`, D-161)",
+    "access": "paywalled",
+    "status": "cited-from-memory",
+    "notes": "Not read in this session. Defined for tetrahedra (theta_0 = 109.47 deg, m = 6) and octahedra (90 deg, m = 12). Tested on closed forms: regular polyhedra give 1 and 0, a tetragonal octahedron and a flattened tetrahedron give their geometric values."
+  },
+  {
+    "id": "S-189",
+    "citation": "W. H. Baur, \"The geometry of polyhedral distortions. Predictive relationships for the phosphate group\", Acta Cryst. B30, 1195-1215 (1974)",
+    "usedFor": "Baur's distortion index D = (1/n) sum abs(l_i - l_av) / l_av (`src/lib/crystal/distortion.ts`, D-161)",
+    "access": "paywalled",
+    "status": "cited-from-memory",
+    "notes": "Not read in this session; the formula is the one VESTA labels \"Distortion index (bond length)\". Tested on closed forms only."
+  },
+  {
+    "id": "S-190",
+    "citation": "M. P. Allen, D. J. Tildesley, \"Computer Simulation of Liquids\", 2nd ed., Oxford University Press (2017), section on the pair distribution function",
+    "usedFor": "The radial distribution function g(r) = V / (N_a N_b) n(r) / (4 pi r^2 dr) counted over periodic images (`src/lib/crystal/distributions.ts`, D-162)",
+    "access": "book",
+    "status": "cited-from-memory",
+    "notes": "Not read in this session. The normalisation (g tends to 1 for a uniform system) is checked on closed forms: the first two shells of a simple cubic lattice and the Na-Cl shell of rock salt, with the exact shell volume of each bin."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",
