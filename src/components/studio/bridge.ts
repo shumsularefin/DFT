@@ -28,7 +28,7 @@ import { dSpacing, dope, planePolygons, rattle, strainLattice } from './design';
 import { ALL_ELEMENTS } from '../ui/PeriodicTable';
 import { editShortcut } from './shortcuts';
 import { combineSelection, inRect, pickMode } from './selection';
-import { siteOrbits, symmetricShift } from '../../lib/crystal/siteOrbits';
+import { enantiomorphs, siteOrbits, symmetricShift } from '../../lib/crystal/siteOrbits';
 import { bondSearch, insideCutoff, planeSpacing } from '../../lib/crystal/boundary';
 import { bestFitPlane, millerOfNormal, planePatch } from '../../lib/crystal/planeFit';
 import { atomLabels, placeLabels } from './labels';
@@ -170,6 +170,10 @@ export const SiteBridge = {
   orbits(lattice: Mat3, frac: Vec3[], labels: string[]): { orbit: number[]; nOps: number } {
     const r = siteOrbits({ lattice, frac, labels });
     return { orbit: r.orbit, nOps: r.nOps };
+  },
+  /** For each atom, whether only an improper operation makes it from the first atom of its orbit (D-166). */
+  enantiomorphs(lattice: Mat3, frac: Vec3[], labels: string[]): boolean[] {
+    return enantiomorphs({ lattice, frac, labels });
   },
   /** New fractional coordinates of an orbit after moving its atom `rep` by d (fractional), every equivalent atom following. */
   symmetricShift(

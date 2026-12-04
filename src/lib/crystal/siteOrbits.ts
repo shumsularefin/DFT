@@ -167,6 +167,37 @@ export function siteOrbits(c: LabelledCell, tol = 1e-3): SiteOrbits {
   return { orbit, nOps: Math.max(1, ops.length), ops };
 }
 
+const det3 = (R: CellOp['rotation']) =>
+  R[0][0] * (R[1][1] * R[2][2] - R[1][2] * R[2][1]) -
+  R[0][1] * (R[1][0] * R[2][2] - R[1][2] * R[2][0]) +
+  R[0][2] * (R[1][0] * R[2][1] - R[1][1] * R[2][0]);
+
+/**
+ * Enantiomorphic copies (D-166): true for an atom when every operation of the cell that carries the first atom of
+ * its orbit onto it is improper (det W = -1: an inversion, a mirror, a glide or a rotoinversion), so the atom is a
+ * mirror image of that first atom. An atom whose site symmetry holds an improper operation is its own mirror image
+ * (proper and improper operations both reach it) and is never marked; nor is any atom of a cell with no improper
+ * operation. @source S-105 (operations (W, w); a proper operation has det W = +1, an improper one det W = -1)
+ */
+export function enantiomorphs(c: LabelledCell, tol = 1e-3, orbits?: SiteOrbits): boolean[] {
+  const o = orbits ?? siteOrbits(c, tol);
+  const n = c.frac.length;
+  const at = siteIndex(c, edges(c.lattice), tol);
+  const proper = new Array<boolean>(n).fill(false);
+  const improper = new Array<boolean>(n).fill(false);
+  const reps = o.orbit.flatMap((r, i) => (r === i ? [i] : []));
+  for (const op of o.ops) {
+    const d = det3(op.rotation);
+    for (const r of reps) {
+      const j = at(apply(c.frac[r]!, op), c.labels[r]!);
+      if (j < 0) continue;
+      if (d > 0) proper[j] = true;
+      else improper[j] = true;
+    }
+  }
+  return improper.map((x, j) => x && !proper[j]);
+}
+
 /** Every atom that shares an orbit with one of the atoms in `idx`, in ascending order. */
 export function expandToOrbits(orbit: readonly number[], idx: readonly number[]): number[] {
   const want = new Set(idx.map((i) => orbit[i]).filter((o) => o !== undefined));

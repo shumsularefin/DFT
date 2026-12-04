@@ -367,7 +367,7 @@
     // Atom labels (D-154): text 'site' (Nd1 to Nd16, Cu1 to Cu16, as VESTA), 'symmetry' (one label per symmetry
     // site), 'number' (Cu #17, the place in the file) or 'element'; which atoms ('all', 'selected' or an element);
     // every drawn copy or one per atom; size in px; and whether labels are moved apart (and crowded ones left out).
-    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true },
+    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true, mirror: false },
     showPolyEdges: true,
     isOrtho: true,
     fov: 38,               // perspective field of view, degrees (D-153)
@@ -2033,6 +2033,19 @@
     }
     return s.atoms.map((a, i) => `${a.el}${i + 1}`);
   }
+  // Mirror-image copies (D-166): atoms that only an improper operation (inversion, mirror, glide, rotoinversion)
+  // makes from the first atom of their symmetry site get a trailing asterisk.
+  let mirrorCache = { key: '', marks: null };
+  function mirrorMarks(s) {
+    const b = SB();
+    if (!s || !s.atoms.length || !b || !b.enantiomorphs || s.atoms.length > 2000) return null;
+    const key = JSON.stringify([s.lattice, s.atoms.map(a => [a.el, a.frac, a.mag])]);
+    if (mirrorCache.key !== key) {
+      try { mirrorCache = { key, marks: b.enantiomorphs(s.lattice, s.atoms.map(a => a.frac), orbitLabels(s)) }; }
+      catch (e) { console.error(e); mirrorCache = { key, marks: null }; }
+    }
+    return mirrorCache.marks;
+  }
 
   // Which drawn atoms get a label: the chosen atoms, and every copy or only the copy inside the cell.
   function labelledAtoms() {
@@ -2075,7 +2088,10 @@
     syncLabelControls();
     if (state.showLabels && state.structure) {
       const L = state.labels;
-      const texts = labelTexts(state.structure);
+      let texts = labelTexts(state.structure);
+      const marks = L.mirror ? mirrorMarks(state.structure) : null;
+      if (marks) texts = texts.map((t, i) => (marks[i] ? `${t}*` : t));
+      labelStats.mirrored = marks ? marks.filter(Boolean).length : 0;
       const want = labelledAtoms();
       const camPos = activeCam.position;
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(activeCam.quaternion);
@@ -2128,6 +2144,10 @@
       note.textContent = !state.showLabels ? '' : labelStats.hidden
         ? `${labelStats.drawn} labels shown; ${labelStats.hidden} left out because they would cover other labels or arrows. Zoom in, label fewer atoms or untick Keep labels apart to see them.`
         : `${labelStats.drawn} labels shown.`;
+      if (state.showLabels && state.labels.mirror)
+        note.textContent += labelStats.mirrored
+          ? ` ${labelStats.mirrored} atom${labelStats.mirrored === 1 ? ' is a mirror-image copy' : 's are mirror-image copies'} (marked *).`
+          : ' No atom is a mirror-image copy.';
     }
 
     state.measurements.forEach(meas => {
@@ -3388,13 +3408,14 @@
   });
   function syncLabelInputs() {
     const set = (id, v) => { const x = document.getElementById(id); if (x) { if (x.type === 'checkbox') x.checked = v; else x.value = String(v); } };
-    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread);
+    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread); set('chk-lbl-mirror', state.labels.mirror);
   }
   onLabelSetting('lbl-text', 'text', (t) => t.value);
   onLabelSetting('lbl-which', 'which', (t) => t.value);
   onLabelSetting('lbl-copies', 'copies', (t) => t.value);
   onLabelSetting('lbl-size', 'size', (t) => { const v = Number(t.value); return v >= 8 && v <= 20 ? v : null; });
   onLabelSetting('chk-lbl-spread', 'spread', (t) => t.checked);
+  onLabelSetting('chk-lbl-mirror', 'mirror', (t) => t.checked);
   selectListeners.push(() => { if (state.showLabels && state.labels.which === 'selected') updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
   document.getElementById('chk-ortho').addEventListener('change', e => {
@@ -4545,7 +4566,7 @@
     // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
     drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),
     // The atom labels the view drew last (D-154): how many, how many were left out, and their text.
-    labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice() }),
+    labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice(), mirrored: labelStats.mirrored || 0 }),
     // The camera now (D-153): projection, field of view, zoom (orthographic half height and perspective distance),
     // the view rotation as a quaternion, and how many dots the dot surfaces draw.
     viewState: () => ({

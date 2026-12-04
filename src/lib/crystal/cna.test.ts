@@ -89,4 +89,6 @@ describe('adaptive common neighbour analysis (S-191, S-192)', () => {
     expect(localStructure(s, 0)).toBe('ICO');
     expect(localStructure(s, 1)).toBe('Other');
   });
+
+  it.todo('Q-085: the adaptive cutoffs and per-atom types match OVITO on heated fcc and bcc supercells');
 });

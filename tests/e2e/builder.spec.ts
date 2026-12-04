@@ -786,6 +786,20 @@ test.describe('material builder: crystal mode', () => {
     await page.locator('#lbl-size').dispatchEvent('change');
     await expect(page.locator('#labels-overlay .atom-label').first()).toHaveCSS('font-size', '16px');
     await expect(page.locator('#lbl-note')).toContainText('4 labels shown');
+    // mirror-image copies (D-166): none in NiO (every site has an inversion centre); in Pm, the mirror image of Ga1
+    await page.locator('#lbl-which').selectOption('all');
+    await page.locator('#lbl-text').selectOption('site');
+    await page.locator('#chk-lbl-mirror').check();
+    await expect(page.locator('#lbl-note')).toContainText('No atom is a mirror-image copy');
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+        'Pm test\n1.0\n3 0 0\n0 4 0\n0 0 5\nGa O\n2 2\nDirect\n0.1 0.2 0.3\n0.1 0.8 0.3\n0.4 0 0.6\n0.7 0.5 0.1\n',
+        'POSCAR_Pm',
+      ),
+    );
+    await expect.poll(() => atomCount(page)).toBe(4);
+    await expect.poll(async () => (await info()).texts.filter((t) => t.endsWith('*'))).toEqual(['Ga2*']);
+    await expect(page.locator('#lbl-note')).toContainText('1 atom is a mirror-image copy (marked *)');
     const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
     expect(axe.violations).toEqual([]);
   });

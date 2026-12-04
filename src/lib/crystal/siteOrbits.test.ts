@@ -3,6 +3,7 @@ import kp from '../../../tests/reference/kpaths.json';
 import ref from '../../../tests/reference/structure_tools_reference.json';
 import { symbolOf } from './elements';
 import {
+  enantiomorphs,
   expandToOrbits,
   labelledOperations,
   siteOrbits,
@@ -78,4 +79,49 @@ describe('the fast operation search', () => {
       expect(labelledOperations(c).length, name).toBe(slow.length);
     }
   });
+});
+
+describe('enantiomorphic copies (det W = -1, S-105)', () => {
+  it('no atom of rock salt (inversion at every site) or of P2_13 (no improper operation) is marked', () => {
+    expect(enantiomorphs(cell('rocksalt_NaCl')).some(Boolean)).toBe(false);
+    expect(enantiomorphs(cell('v_cP1_P2_13')).some(Boolean)).toBe(false);
+  });
+
+  it('P-1: of two atoms at x and -x, the second is the inverted copy', () => {
+    const c: LabelledCell = {
+      lattice: [
+        [3, 0, 0],
+        [0.4, 3.7, 0],
+        [0.3, 0.5, 4.6],
+      ],
+      labels: ['Si', 'Si'],
+      frac: [
+        [0.1, 0.2, 0.3],
+        [0.9, 0.8, 0.7],
+      ],
+    };
+    expect(enantiomorphs(c)).toEqual([false, true]);
+  });
+
+  it('Pm: the mirror image of a general atom is marked, atoms on the mirrors are not', () => {
+    const c: LabelledCell = {
+      lattice: [
+        [3, 0, 0],
+        [0, 4, 0],
+        [0, 0, 5],
+      ],
+      labels: ['Ga', 'Ga', 'O', 'O'],
+      frac: [
+        [0.1, 0.2, 0.3],
+        [0.1, 0.8, 0.3],
+        [0.4, 0, 0.6],
+        [0.7, 0.5, 0.1],
+      ],
+    };
+    expect(enantiomorphs(c)).toEqual([false, true, false, false]);
+  });
+
+  it.todo(
+    'Q-086: the mark and the rule match VESTA (which symbol, and which atom of a site is the original)',
+  );
 });
