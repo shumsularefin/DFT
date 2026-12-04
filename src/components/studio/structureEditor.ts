@@ -126,7 +126,7 @@ export function initStructureEditor(): { render(): void } | null {
       .map((r) => {
         const n = r.members.length;
         const main = `<tr data-rep="${r.rep}">
-          <td><button type="button" class="ed-mult" data-pick="${r.rep}" aria-label="Select ${esc(r.label)} in the view">${r.rep + 1}</button></td>
+          <td><button type="button" class="ed-mult" data-pick="${r.rep}" aria-label="${r.rep + 1}: select ${esc(r.label)} in the view">${r.rep + 1}</button></td>
           <td>${inp(r, 'label', r.label, `Label of site ${r.label}`)}</td>
           <td>${inp(r, 'el', r.el, `Element of site ${r.label}`)}</td>
           <td>${inp(r, 'x', f5(r.frac[0]), `x of site ${r.label}`)}</td>
