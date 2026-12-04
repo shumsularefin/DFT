@@ -198,3 +198,5 @@ See `docs/SETUP_FIREBASE.md` and the "author" rows of `docs/OPEN_QUESTIONS.md` (
 - 2026-12-04, D-137: the .mcif is named after the ordering and its arrows point as the Builder draws them. See [report](reports/builder-magnetic.md).
 - 2026-12-04, D-138: the Builder saves a sharp PNG (4x the view, 300 DPI). See [report](reports/builder-magnetic.md).
 - 2026-12-04, D-139: Builder side panels resize; no footer or status line on the Builder; RS-II on one line. See [report](reports/builder-magnetic.md).
+- 2026-12-04, D-140: Builder powder XRD from a pymatgen-tested library; Niggli-reduced cell. See [report](reports/builder-magnetic.md).
+- 2026-12-04, D-141: VESTA parity tools (cell lines, bond pairs, orientation, utilities), Builder features by level, site links in the status line, clear panel toggles. See [report](reports/builder-magnetic.md).

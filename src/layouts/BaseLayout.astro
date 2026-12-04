@@ -88,15 +88,8 @@ const jsonLd = JSON.stringify({
     <main id="main">
       <slot />
     </main>
-    {
-      /* The Builder is a full-window workspace: no footer or status line below it (D-139). */
-      pageClass !== 'workspace' && (
-        <>
-          <Footer />
-          <StatusLine />
-        </>
-      )
-    }
+    <Footer />
+    <StatusLine />
   </body>
 </html>
 

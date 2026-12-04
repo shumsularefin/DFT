@@ -30,7 +30,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  height: calc(100dvh - var(--topbar-h, 3rem));
+  height: calc(100dvh - var(--topbar-h, 3rem) - var(--statusbar-h, 1.625rem));
   min-height: 32rem;
   overflow: hidden;
   background: var(--st-bg-app);
@@ -51,7 +51,7 @@
   --st-purple: #c084fc;
 }
 
-/* The workspace fills the main column: no page padding or max-width, and no footer or status line (D-139). */
+/* The workspace fills the main column above the status line: no page padding or max-width (D-139, D-141). */
 html[data-page-class='workspace'] main {
   padding: 0;
   max-width: none;

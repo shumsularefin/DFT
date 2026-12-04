@@ -2,6 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 
+// BUILDER_LEVEL: most Builder controls are Intermediate or Pro (D-141); run these specs at Pro unless a test sets a level.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('dft:level'))
+      localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'pro' }));
+  });
+});
+
 // Material Builder workspace (DFT Studio code, D-103, hosted natively since D-105): boots in the site shell under
 // the production headers from firebase.json (no iframe), follows the site theme, is axe clean on every step,
 // runs the site's structure checks, and hands structures and results to and from the site tools.

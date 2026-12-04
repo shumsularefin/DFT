@@ -84,16 +84,7 @@
     Th: { z:90, mass:232.04, r:1.80, color:'#00baff', is4f:true },
     U:  { z:92, mass:238.03, r:1.75, color:'#008fff', is4f:true, defU:4.5 }
   };
-  // International Tables Vol. C / Cromer & Mann (1968) 9-parameter X-ray form factors
-  // Format: [a1, a2, a3, a4, c, b1, b2, b3, b4] for f0(s) = c + sum(a_i * exp(-b_i * s^2)), s = sin(theta)/lambda
-  const CROMER_MANN = {"H":[0.38422,0.36347,0.13816,0.10786,0.00625,10.9071,4.30779,1.33127,25.6848],"He":[0.76844,0.72694,0.27631,0.21572,0.01249,10.9071,4.30779,1.33127,25.6848],"Li":[0.99279,0.87402,0.8424,0.23101,0.05988,4.33979,1.26006,98.7088,212.088],"Be":[2.22744,1.55249,1.4006,0.5829,-1.76339,0.04965,42.9165,1.66379,100.361],"B":[2.03876,1.41491,1.11609,0.73273,-0.30409,23.0888,0.97848,59.8985,0.08538],"C":[1.93019,1.87812,1.57415,0.37108,0.24637,12.7188,28.6498,0.59645,65.0337],"N":[12.7913,3.28546,1.76483,0.54709,-11.3926,0.02064,10.7018,30.7773,1.48044],"O":[2.8604,2.5212,1.5296,0.8135,0.2742,12.7907,5.4279,0.3282,34.9406],"F":[3.30393,3.01753,1.35754,0.83645,0.48398,11.2651,4.66504,0.3376,27.9898],"Ne":[3.71272,3.52631,1.19237,0.8308,0.73728,3.91091,9.63126,0.40483,23.9546],"Na":[5.264,2.17549,1.3669,1.08859,1.09912,4.02579,10.4796,0.84222,133.617],"Mg":[5.59229,2.68206,1.72235,0.73055,1.26883,4.41142,1.36549,93.4885,32.5281],"Al":[5.35047,2.92451,2.27309,1.16531,1.28489,3.48665,1.20535,42.6051,107.17],"Si":[5.79411,3.2239,2.42795,1.32149,1.23139,2.57104,34.1775,0.86937,85.341],"P":[6.92073,4.14396,2.01697,1.5386,0.3787,1.83778,27.0198,0.21318,67.1086],"S":[7.0699,5.3398,2.2363,1.5118,-0.1592,1.3659,19.8279,0.0921,55.2283],"Cl":[9.83957,7.53181,6.071,1.87128,-8.3143,-0.00053,1.11119,18.0846,45.3666],"Ar":[16.8752,8.32256,6.91326,2.18515,-16.2972,-0.01456,0.8331,14.9177,37.2256],"K":[8.11756,7.48062,1.07795,0.97218,1.35009,12.6684,0.76409,211.222,37.2727],"Ca":[8.60272,7.50769,1.75117,0.96216,1.1743,10.2636,0.62794,149.301,60.2274],"Sc":[9.06482,7.55526,2.05017,1.28745,1.03849,8.77431,0.53306,123.88,36.889],"Ti":[9.54969,7.60067,2.17223,1.75438,0.91762,7.60579,0.45899,109.099,27.5715],"V":[10.0661,7.6142,2.23551,2.2317,0.84574,6.67721,0.40322,98.5954,22.572],"Cr":[10.4757,7.51402,3.50115,1.54902,0.95226,6.01658,0.37426,19.0654,97.4599],"Mn":[11.2519,7.36935,3.04107,2.27703,1.05195,5.34818,0.34373,17.4089,84.2139],"Fe":[11.9185,7.04848,3.34326,2.27228,1.40818,4.87394,0.34023,15.933,79.0339],"Co":[12.5158,6.63642,3.57722,2.25644,1.91452,4.48994,0.35459,14.8402,74.7352],"Ni":[13.3239,6.18746,3.74792,2.23195,2.49899,4.17742,0.38682,14.0123,71.1195],"Cu":[13.9352,5.84833,4.64221,1.44753,3.11686,3.97779,0.44555,13.3971,74.1605],"Zn":[14.6744,5.62816,3.9254,2.16398,3.59838,3.71486,0.50033,12.8862,65.4071],"Ga":[15.3412,5.7415,3.10733,2.52764,4.26842,3.63868,0.6564,16.0719,70.7609],"Ge":[15.4378,6.00432,3.05158,2.93572,4.56068,3.39715,0.73097,18.9533,63.7969],"As":[15.4043,6.13723,3.74679,3.0139,4.69149,3.07517,0.74113,21.0014,57.7446],"Se":[15.5372,5.98288,4.83966,2.93549,4.70026,2.7153,0.68926,21.0079,52.4308],"Br":[15.9934,6.02439,5.51599,2.88716,4.57602,2.35651,19.7393,0.58143,47.3323],"Kr":[16.8494,7.1979,4.92564,2.91606,4.10864,2.01856,18.0409,0.39741,42.5054],"Rb":[11.4809,9.46904,9.16981,1.42608,5.43921,1.0814,18.28,2.38825,185.293],"Sr":[11.6164,9.73009,8.68081,2.60986,5.34841,1.85574,14.6109,0.89852,139.83],"Y":[19.0567,6.50783,4.81524,2.84786,5.76121,1.24615,9.68019,18.8903,121.353],"Zr":[19.2273,10.1378,2.48177,2.42892,5.71886,1.15488,10.7877,120.126,33.3722],"Nb":[19.3496,10.8737,3.47687,1.64516,5.65073,1.06626,10.5977,32.6174,120.397],"Mo":[19.3885,11.8308,3.75919,1.46772,5.55047,0.97877,10.0885,31.9738,117.932],"Tc":[19.3597,12.8087,3.41372,1.99926,5.41556,0.89356,9.27497,32.3513,107.406],"Ru":[19.4316,13.7309,4.26537,1.2872,5.28192,0.82092,8.97737,28.2621,111.501],"Rh":[19.4524,14.6845,4.5024,1.2474,5.11007,0.75019,8.42622,26.1564,107.78],"Pd":[19.5123,15.38,5.3833,0.81015,4.91427,0.68583,7.95714,23.1808,65.9295],"Ag":[19.5284,16.5811,4.9915,1.21404,4.68114,0.62387,7.39504,22.2282,100.226],"Cd":[19.5528,17.5717,4.47374,1.98562,4.41158,0.56604,6.7963,21.2907,85.2777],"In":[19.5872,18.7169,4.02722,2.51452,4.14542,0.5151,6.2943,22.7308,88.5675],"Sn":[19.6527,19.5108,3.86895,3.14764,3.81227,0.46604,5.76321,24.0627,78.1533],"Sb":[20.0755,19.7766,4.30389,3.44952,3.38881,5.24328,0.41858,26.0178,70.1646],"Te":[20.4608,20.0336,5.38664,3.33079,2.78462,4.74225,0.37041,27.3458,65.0573],"I":[20.7492,20.564,6.86158,2.97589,1.84739,4.27091,0.3196,27.3186,61.5375],"Xe":[21.6679,21.0085,8.43382,2.62265,0.26635,0.26422,3.83526,26.2297,58.483],"Cs":[22.3163,21.1792,10.7382,1.46163,-0.70709,0.23092,3.49464,25.1864,232.82899],"Ba":[27.7489,21.3777,11.04,2.68186,-6.85854,0.15152,3.09817,20.6774,178.819],"La":[33.2109,21.7181,11.6222,3.17239,-12.7404,0.1104,2.83641,19.3886,144.438],"Ce":[29.41,22.2428,11.9818,3.19259,-8.8456,0.12335,2.74837,18.3794,139.603],"Pr":[22.922,22.2518,12.2269,2.72431,-1.1393,2.78604,0.18015,17.6663,160.91499],"Nd":[23.4069,19.7073,12.5016,2.7285,1.64038,2.71587,0.2095,16.9122,156.556],"Pm":[23.848,17.5535,12.7324,2.72975,4.12018,2.65746,0.2478,16.2463,152.68201],"Sm":[24.2242,15.9132,12.9238,2.72836,6.19355,2.60993,0.29475,15.6554,149.22099],"Eu":[24.5148,14.80579,13.0799,2.72477,7.85731,2.57255,0.3493,15.128,146.103],"Gd":[24.4004,14.0308,13.1754,3.24472,9.12488,2.47491,0.4023,14.467,119.73804],"Tb":[24.3736,13.8649,13.251,3.24435,10.242,2.46637,0.47517,14.0424,117.446],"Dy":[24.6193,14.2735,13.3567,2.70316,11.029,2.52208,0.54556,13.8487,138.385],"Ho":[24.3162,14.9012,13.3895,2.69309,11.6817,2.52724,0.61572,13.5041,136.246],"Er":[23.8201,15.8796,13.3938,2.6819,12.2062,2.54419,0.68445,13.1932,134.282],"Tm":[23.1386,17.1707,13.3703,2.66981,12.6322,2.5732,0.74948,12.9126,132.468],"Yb":[22.3028,18.7202,13.32,2.65701,12.9818,2.61393,0.80868,12.659,130.78301],"Lu":[21.1866,20.176,13.0532,3.2119,13.3489,0.88654,2.6861,12.2746,107.128],"Hf":[24.6725,17.2295,12.8069,3.5597,13.7049,0.974,2.89038,12.2897,93.4381],"Ta":[28.1757,14.4288,12.6412,3.74436,13.9824,1.04034,3.20784,12.5054,85.0183],"W":[31.0935,12.5273,12.3769,3.79138,14.1842,1.07885,12.8331,3.63298,79.7647],"Re":[33.2961,12.3497,11.2819,3.72367,14.3239,1.09315,13.2559,4.16736,76.6562],"Os":[34.8667,11.9524,11.1851,3.56436,14.4097,1.0884,13.8042,4.79179,75.1399],"Ir":[35.9454,11.998,11.2501,3.34312,14.4449,1.06924,5.43443,14.4983,74.7918],"Pt":[36.8102,13.0747,11.3323,2.31421,14.4526,1.04422,6.0734,15.7018,73.8375],"Au":[37.3027,14.9306,10.3425,2.01229,14.3992,1.0081,6.5255,16.51,76.9117],"Hg":[37.5186,17.0353,8.51121,2.6334,14.2911,0.96455,6.65786,16.8438,76.7228],"Tl":[37.6947,19.7195,6.3829,3.0096,14.18,0.92263,6.78248,19.2435,85.9267],"Pb":[37.7383,21.3394,5.17527,3.71604,14.0203,0.87755,6.58964,21.2437,78.8094],"Bi":[37.7143,22.4542,4.84549,4.14816,13.8301,0.83222,6.27051,24.4693,72.1558],"Po":[37.6297,23.1323,5.59203,4.04218,13.5991,0.7864,5.86644,27.8678,68.1617],"At":[37.4971,23.5635,7.15953,3.45924,13.3183,0.74012,5.42694,29.835,66.3564],"Rn":[37.3308,23.8933,9.02222,2.77349,12.9796,0.69354,4.98696,30.0338,65.5799],"Fr":[37.1902,24.1306,11.5026,1.4798,12.6868,0.65303,4.61305,29.2597,257.965],"Ra":[36.982,24.2495,11.8719,2.72428,12.1642,0.60394,4.17857,24.3782,200.024],"Ac":[36.8705,24.7131,12.3889,3.26501,11.7484,0.56458,3.88776,23.1506,161.726],"Th":[36.7754,25.2506,13.0681,3.63791,11.2497,0.5251,3.61658,22.341,139.164],"Pa":[37.1457,25.2998,13.7846,3.29611,11.4561,0.5202,3.663,20.6539,150.97301],"U":[37.2808,25.6563,14.3501,3.30732,11.3864,0.50239,3.58562,19.6342,146.633]};
 
-  function cromerMannF0(el, sVal) {
-    const c = CROMER_MANN[el];
-    if (!c) return (getElInfo(el).z || 10) * Math.exp(-1.5 * sVal * sVal);
-    const s2 = sVal * sVal;
-    return c[4] + c[0]*Math.exp(-c[5]*s2) + c[1]*Math.exp(-c[6]*s2) + c[2]*Math.exp(-c[7]*s2) + c[3]*Math.exp(-c[8]*s2);
-  }
 
   // Published Brown & Altermatt (1985) / Brese & O'Keeffe (1991) Bond Valence Parameters R0 (Å), B = 0.37 Å
   const BVS_PARAMS = {
@@ -367,6 +358,10 @@
     tool: 'rotate',          // rotate, select, pan, zoom, distance, angle, dihedral
     styleMode: 'ballstick',  // ballstick, polyhedral, spacefill, stick, wireframe
     showUnitCell: true,
+    cellMode: 'single',   // single | all (every cell inside the boundary), VESTA Properties > General (D-141)
+    cellStyle: 'solid',   // solid | dashed | dotted
+    cellWidth: 1,         // 1 = hairline; wider edges are drawn as tubes so they scale in a PNG
+    bondRules: [],        // [{ a, b, min, max }] in Angstrom, VESTA Edit > Bonds (D-141); empty = radii rule
     showVectors: false, // spin arrows appear once an ordering or a moment is chosen (D-128)
     showLabels: false,
     showPolyEdges: true,
@@ -1219,64 +1214,16 @@
     return Array.from(pairs.entries()).map(([pair, d]) => ({ pair, d })).sort((a,b) => a.d - b.d);
   }
 
-  function computeSimulatedXRD(lambda = 1.5406, maxTwoTheta = 80) {
+  // Powder XRD from the site's tested calculator (D-140: src/lib/crystal/xrd.ts, golden-tested against pymatgen,
+  // S-034, S-180). Cu K-alpha1 (1.54056 A), no temperature factor, full occupancy. Peaks of 1.5 % or more are listed.
+  const XRD_LAMBDA = 1.54056;
+  function computeSimulatedXRD(maxTwoTheta = 80) {
     const s = state.structure;
-    const B = getReciprocalLattice(s.lattice);
-    const maxS = Math.sin((maxTwoTheta / 2) * Math.PI / 180) / lambda; // 1/(2d)
-    const maxH = Math.min(6, Math.ceil((2 * Math.PI * 2 * maxS) / (vNorm(B[0]) || 1)));
-    const maxK = Math.min(6, Math.ceil((2 * Math.PI * 2 * maxS) / (vNorm(B[1]) || 1)));
-    const maxL = Math.min(6, Math.ceil((2 * Math.PI * 2 * maxS) / (vNorm(B[2]) || 1)));
-
-    const rawPeaks = [];
-    for (let h=-maxH; h<=maxH; h++) {
-      for (let k=-maxK; k<=maxK; k++) {
-        for (let l=-maxL; l<=maxL; l++) {
-          if (h===0 && k===0 && l===0) continue;
-          const gVec = vAdd(vAdd(vScale(B[0], h), vScale(B[1], k)), vScale(B[2], l));
-          const gLen = vNorm(gVec);
-          if (gLen < 1e-6) continue;
-          const d = (2 * Math.PI) / gLen;
-          const sinTh = lambda / (2 * d);
-          if (sinTh >= 1 || sinTh <= 0) continue;
-          const twoTheta = 2 * Math.asin(sinTh) * 180 / Math.PI;
-          if (twoTheta < 5 || twoTheta > maxTwoTheta) continue;
-
-          // Exact International Tables Cromer-Mann 9-parameter form factor + Debye-Waller (B_iso = 0.5 Å^2)
-          let re = 0, im = 0;
-          const sVal = sinTh / lambda;
-          const dw = Math.exp(-0.5 * sVal * sVal);
-          for (const a of s.atoms) {
-            const fj = cromerMannF0(a.el, sVal) * dw;
-            const phase = 2 * Math.PI * (h*a.frac[0] + k*a.frac[1] + l*a.frac[2]);
-            re += fj * Math.cos(phase);
-            im += fj * Math.sin(phase);
-          }
-          const f2 = re*re + im*im;
-          if (f2 < 1e-2) continue;
-          const th = (twoTheta / 2) * Math.PI / 180;
-          const lp = (1 + Math.pow(Math.cos(2 * th), 2)) / (Math.sin(th) * Math.sin(th) * Math.cos(th));
-          rawPeaks.push({ h, k, l, d, twoTheta, intensity: f2 * lp });
-        }
-      }
-    }
-    // Merge equivalent reflections within 0.08 deg
-    rawPeaks.sort((a,b) => a.twoTheta - b.twoTheta);
-    const merged = [];
-    for (const pk of rawPeaks) {
-      const last = merged[merged.length - 1];
-      if (last && Math.abs(last.twoTheta - pk.twoTheta) < 0.08) {
-        last.intensity += pk.intensity;
-        last.mult++;
-      } else {
-        merged.push({ ...pk, mult: 1 });
-      }
-    }
-    const maxI = Math.max(1e-6, ...merged.map(p => p.intensity));
-    return merged
-      .map(p => ({ ...p, relI: (p.intensity / maxI) * 100 }))
-      .filter(p => p.relI >= 1.5)
-      .sort((a,b) => a.twoTheta - b.twoTheta)
-      .slice(0, 25);
+    if (!window.SiteBridge || !window.SiteBridge.xrd) return [];
+    const peaks = window.SiteBridge.xrd({ lattice: s.lattice, species: s.atoms.map((a) => a.el), frac: s.atoms.map((a) => a.frac) }, XRD_LAMBDA, maxTwoTheta);
+    return peaks
+      .filter((p) => p.twoTheta >= 5 && p.intensity >= 1.5)
+      .map((p) => ({ twoTheta: p.twoTheta, d: p.d, relI: p.intensity, h: p.families[0].hkl[0], k: p.families[0].hkl[1], l: p.families[0].hkl[2], mult: p.families.reduce((a, f) => a + f.multiplicity, 0) }));
   }
 
   function buildFullContcarReportText(format = 'md') {
@@ -1330,8 +1277,9 @@
     const nnPairs = computePairwiseNNBonds();
     lines.push('', '--- Shortest PBC Pair Distances ---');
     nnPairs.forEach(x => lines.push(`  ${x.pair.padEnd(8)} : ${x.d.toFixed(4)} Å`));
-    const xrd = computeSimulatedXRD();
-    lines.push('', '--- Simulated Powder XRD Peaks (Cu Kα, λ = 1.5406 Å) ---', '  2θ (°)    d_hkl (Å)   (h  k  l)   Rel. Int (%)');
+    let xrd = [];
+    try { xrd = computeSimulatedXRD(); } catch (e) { lines.push('', `Powder XRD not computed: ${e.message}`); }
+    lines.push('', '--- Simulated Powder XRD Peaks (Cu Kα1, λ = 1.54056 Å, no temperature factor) ---', '  2θ (°)    d_hkl (Å)   (h  k  l)   Rel. Int (%)');
     xrd.slice(0, 12).forEach(pk => {
       lines.push(`  ${pk.twoTheta.toFixed(2).padStart(6)}    ${pk.d.toFixed(4).padStart(8)}    (${pk.h},${pk.k},${pk.l})`.padEnd(36) + `${pk.relI.toFixed(1).padStart(6)}%`);
     });
@@ -1496,6 +1444,15 @@
     return faces;
   }
 
+  // Bond rule for a pair of elements (D-141). A rule from the Bonds table (either order) wins; otherwise two atoms
+  // bond when 0.35 A < d <= (r_A + r_B) x the bond cutoff factor, with the covalent radii of the element table.
+  function bondRange(elA, elB) {
+    const r = state.bondRules.find((x) => (x.a === elA && x.b === elB) || (x.a === elB && x.b === elA));
+    if (r) return [r.min, r.max];
+    return [0.35, (getElInfo(elA).r + getElInfo(elB).r) * state.bondCutoff];
+  }
+  const bonded = (elA, elB, d) => { const [lo, hi] = bondRange(elA, elB); return d > Math.max(lo, 1e-3) && d <= hi; };
+
   // Unit direction of the arrow drawn for a moment, in Cartesian components. Collinear moments (along z) are tilted
   // by vecTiltDeg (default 45 degrees) toward [-1,1,0] so they stay clear of the [100]/[010]/[001] bonds and are seen
   // broadside. The .mcif export uses the same direction, so VESTA draws what the Builder draws (D-137).
@@ -1585,10 +1542,9 @@
         const ri = getElInfo(ai.el).r;
         for (let j=i+1; j<nD; j++) {
           const aj = displayedAtoms[j];
-          const maxD = (ri + getElInfo(aj.el).r) * state.bondCutoff;
           const dv = vSub(aj.cart, ai.cart);
           const dist = vNorm(dv);
-          if (dist > 0.35 && dist <= maxD) {
+          if (bonded(ai.el, aj.el, dist)) {
             neighbors[i].push(aj.cart);
             neighbors[j].push(ai.cart);
             if (!state.showBonds) continue; // neighbours still feed the polyhedra
@@ -1694,21 +1650,51 @@
       });
     }
 
-    // 6. Render Unit Cell Box
+    // 6. Render Unit Cell Box: one cell or every cell inside the boundary; solid, dashed or dotted; hairline or
+    // tubes of a chosen width (VESTA Properties > General, D-141). The a, b, c edges of the origin cell keep their colours.
     if (state.showUnitCell) {
-      const o = [0,0,0], a = L[0], b = L[1], c = L[2];
-      const ab = vAdd(a,b), ac = vAdd(a,c), bc = vAdd(b,c), abc = vAdd(ab,c);
       const cellCol = state.dark ? 0x64748b : 0x334155;
-      const edges = [
-        [o,a,0xef4444], [o,b,0x22c55e], [o,c,0x3b82f6],
-        [a,ab,cellCol], [a,ac,cellCol], [b,ab,cellCol], [b,bc,cellCol],
-        [c,ac,cellCol], [c,bc,cellCol], [ab,abc,cellCol], [ac,abc,cellCol], [bc,abc,cellCol]
-      ];
-      edges.forEach(([p1, p2, col]) => {
-        const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p1), new THREE.Vector3(...p2)]);
-        const m = new THREE.LineBasicMaterial({ color: col });
-        rootGroup.add(new THREE.Line(g, m));
-      });
+      const bnd = state.boundary;
+      const range = (lo, hi) => {
+        if (state.cellMode !== 'all') return [0];
+        const out = [];
+        for (let n = Math.floor(lo + 1e-6); n < Math.ceil(hi - 1e-6); n++) out.push(n);
+        return out.length ? out : [0];
+      };
+      const tube = state.cellWidth > 1 ? 0.012 * state.cellWidth : 0;
+      const pattern = state.cellStyle === 'dashed' ? [0.35, 0.2] : state.cellStyle === 'dotted' ? [0.07, 0.13] : null;
+      const piece = (p1, p2, col) => {
+        if (tube) {
+          const dir = new THREE.Vector3().subVectors(p2, p1);
+          const len = dir.length();
+          if (len < 1e-5) return;
+          const mesh = new THREE.Mesh(cylGeo, new THREE.MeshBasicMaterial({ color: col }));
+          mesh.position.copy(p1).lerp(p2, 0.5);
+          mesh.scale.set(tube, len, tube);
+          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          rootGroup.add(mesh);
+        } else {
+          rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineBasicMaterial({ color: col })));
+        }
+      };
+      const edge = (p1, p2, col) => {
+        const A = new THREE.Vector3(...p1), Bv = new THREE.Vector3(...p2);
+        if (!pattern) return piece(A, Bv, col);
+        const len = A.distanceTo(Bv);
+        for (let x = 0; x < len; x += pattern[0] + pattern[1]) piece(A.clone().lerp(Bv, x / len), A.clone().lerp(Bv, Math.min(len, x + pattern[0]) / len), col);
+      };
+      const drawn = new Set();
+      for (const i of range(bnd.xmin, bnd.xmax)) for (const j of range(bnd.ymin, bnd.ymax)) for (const k of range(bnd.zmin, bnd.zmax)) {
+        const corner = (u, v, w) => fracToCart([i + u, j + v, k + w], L);
+        const E = [[0,0,0,1,0,0],[0,0,0,0,1,0],[0,0,0,0,0,1],[1,0,0,1,1,0],[1,0,0,1,0,1],[0,1,0,1,1,0],[0,1,0,0,1,1],[0,0,1,1,0,1],[0,0,1,0,1,1],[1,1,0,1,1,1],[1,0,1,1,1,1],[0,1,1,1,1,1]];
+        E.forEach((e, n) => {
+          const key = [i + e[0], j + e[1], k + e[2], i + e[3], j + e[4], k + e[5]].join(',');
+          if (drawn.has(key)) return; // shared edges of neighbouring cells once
+          drawn.add(key);
+          const col = i === 0 && j === 0 && k === 0 && n < 3 ? [0xef4444, 0x22c55e, 0x3b82f6][n] : cellCol;
+          edge(corner(e[0], e[1], e[2]), corner(e[3], e[4], e[5]), col);
+        });
+      }
     }
 
     // 6b. Lattice planes (hkl) cutting the unit cell (D-129)
@@ -1780,7 +1766,7 @@
       if (aj === ai) continue;
       const w = vSub(aj.cart, ai.cart);
       const d = vNorm(w);
-      if (d < 0.35 || d > (getElInfo(ai.el).r + getElInfo(aj.el).r) * state.bondCutoff) continue;
+      if (!bonded(ai.el, aj.el, d)) continue;
       const u = new THREE.Vector3(...w).normalize();
       if (Math.abs(u.dot(b)) < 0.95) { ref = u; break; }
     }
@@ -2171,6 +2157,10 @@
     const s = state.structure;
     if (!s) return;
     initSpeciesConfig();
+    // bond rules apply to the elements of this structure only (D-141)
+    { const els = new Set(s.atoms.map((a) => a.el)); state.bondRules = state.bondRules.filter((r) => els.has(r.a) && els.has(r.b)); }
+    fillBondSelects();
+    renderBondRules();
     document.getElementById('hud-title').textContent = `${s.name} (${s.atoms.length} atoms)`;
     document.getElementById('chk-seldyn').checked = !!s.selectiveDynamics;
 
@@ -2760,14 +2750,19 @@
   if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', syncTheme);
 
   // Sidebar Toggles
-  document.getElementById('btn-toggle-left').addEventListener('click', () => {
-    document.getElementById('left-sidebar').classList.toggle('hidden');
+  document.getElementById('btn-toggle-left').addEventListener('click', (e) => {
+    const lp = document.getElementById('left-sidebar');
+    lp.classList.toggle('hidden');
+    const on = !lp.classList.contains('hidden');
+    e.currentTarget.classList.toggle('v-btn-active', on);
+    e.currentTarget.setAttribute('aria-pressed', String(on));
     setTimeout(updateCameraTransform, 20);
   });
   document.getElementById('btn-toggle-right').addEventListener('click', (e) => {
     const rw = document.getElementById('right-workbench');
     rw.classList.toggle('hidden');
     e.currentTarget.classList.toggle('v-btn-active', !rw.classList.contains('hidden'));
+    e.currentTarget.setAttribute('aria-pressed', String(!rw.classList.contains('hidden')));
     setTimeout(updateCameraTransform, 20);
   });
   document.getElementById('btn-toggle-console').addEventListener('click', () => {
@@ -2958,6 +2953,64 @@
       else setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]);
     });
   });
+  // Orientation (VESTA Objects > Orientation, D-141): look along a direction [u v w] = u a + v b + w c, or along the
+  // normal of the plane (h k l), which is h a* + k b* + l c*.
+  const orientNum = (id) => Number(document.getElementById(id).value);
+  const orientGo = (kind) => {
+    const L = state.structure.lattice;
+    const v = ['1', '2', '3'].map((n) => orientNum(`orient-${kind}-${n}`));
+    if (v.some((x) => !Number.isFinite(x)) || v.every((x) => x === 0)) { showToast('Give three numbers, not all zero'); return; }
+    const basis = kind === 'uvw' ? L : getReciprocalLattice(L);
+    const dir = [0, 1, 2].map((j) => v[0] * basis[0][j] + v[1] * basis[1][j] + v[2] * basis[2][j]);
+    const n = vNorm(dir);
+    const c = L[2], cn = vNorm(c);
+    const up = Math.abs((dir[0] * c[0] + dir[1] * c[1] + dir[2] * c[2]) / (n * cn)) > 0.98 ? L[1] : L[2];
+    setCameraViewDirection(dir, up);
+    logConsole(kind === 'uvw' ? `View along [${v.join(' ')}]` : `View along the normal of (${v.join(' ')})`, 'accent');
+  };
+  document.getElementById('btn-orient-uvw').addEventListener('click', () => orientGo('uvw'));
+  document.getElementById('btn-orient-hkl').addEventListener('click', () => orientGo('hkl'));
+  // Unit cell lines
+  document.getElementById('sel-cell-mode').addEventListener('change', (e) => { state.cellMode = e.target.value; rebuildScene(); });
+  document.getElementById('sel-cell-style').addEventListener('change', (e) => { state.cellStyle = e.target.value; rebuildScene(); });
+  document.getElementById('num-cell-width').addEventListener('change', (e) => {
+    const w = Math.min(8, Math.max(1, Number(e.target.value) || 1));
+    e.target.value = String(w);
+    state.cellWidth = w;
+    rebuildScene();
+  });
+  // Bond rules by element pair (VESTA Edit > Bonds)
+  function renderBondRules() {
+    const box = document.getElementById('bond-rules');
+    if (!box) return;
+    box.innerHTML = state.bondRules.length
+      ? state.bondRules.map((r, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>${r.a}-${r.b}: ${r.min.toFixed(2)} to ${r.max.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-bond-del="${i}" aria-label="Remove the ${r.a}-${r.b} rule">Remove</button></div>`).join('')
+      : '<div class="text-[10px] text-mut">No rules: atoms bond within (r<sub>A</sub> + r<sub>B</sub>) &times; the cutoff factor.</div>';
+    box.querySelectorAll('[data-bond-del]').forEach((b) => b.addEventListener('click', () => { state.bondRules.splice(Number(b.dataset.bondDel), 1); renderBondRules(); rebuildScene(); }));
+  }
+  function fillBondSelects() {
+    const els = state.structure ? [...new Set(state.structure.atoms.map((a) => a.el))] : [];
+    ['sel-bond-a', 'sel-bond-b'].forEach((id) => {
+      const s = document.getElementById(id);
+      if (!s) return;
+      const keep = s.value;
+      s.innerHTML = els.map((e) => `<option>${e}</option>`).join('');
+      if (els.includes(keep)) s.value = keep;
+    });
+  }
+  document.getElementById('btn-bond-add').addEventListener('click', () => {
+    const a = document.getElementById('sel-bond-a').value, b = document.getElementById('sel-bond-b').value;
+    const min = Number(document.getElementById('num-bond-min').value), max = Number(document.getElementById('num-bond-max').value);
+    if (!a || !b) return;
+    if (!(Number.isFinite(min) && Number.isFinite(max) && min >= 0 && max > min && max <= 6)) { showToast('Give 0 <= min < max <= 6 Angstrom'); return; }
+    state.bondRules = state.bondRules.filter((r) => !((r.a === a && r.b === b) || (r.a === b && r.b === a)));
+    state.bondRules.push({ a, b, min, max });
+    renderBondRules();
+    rebuildScene();
+  });
+  document.getElementById('btn-bond-clear').addEventListener('click', () => { state.bondRules = []; renderBondRules(); rebuildScene(); });
+  renderBondRules();
+
   document.querySelectorAll('.orient-btn[data-rot]').forEach(btn => {
     btn.addEventListener('click', () => {
       const deg = parseFloat(document.getElementById('step-angle').value) || 90;
@@ -3076,6 +3129,7 @@
   const closeRep = () => { repModal.classList.add('hidden'); repModal.classList.remove('flex'); };
   document.getElementById('btn-close-report').addEventListener('click', closeRep);
   repModal.addEventListener('click', e => { if (e.target === repModal) closeRep(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !repModal.classList.contains('hidden')) closeRep(); });
 
   document.querySelectorAll('[data-rep-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -3158,8 +3212,10 @@
       </div>
     `;
 
-    // Tab 3: Simulated Powder XRD (Exact Cromer-Mann 9-param f0 + SVG Diffractogram)
-    const xrd = computeSimulatedXRD(1.5406, 80);
+    // Tab 3: simulated powder XRD (D-140) and an SVG diffractogram
+    let xrd = [];
+    let xrdError = '';
+    try { xrd = computeSimulatedXRD(80); } catch (e) { xrdError = e.message; }
     const svgW = 640, svgH = 150, padL = 36, padR = 14, padT = 16, padB = 24;
     const plotW = svgW - padL - padR, plotH = svgH - padT - padB;
     const xMap = (tt) => padL + ((tt - 5) / 75) * plotW;
@@ -3185,7 +3241,7 @@
         ${topPeaks.map(pk => `<text x="${xMap(pk.twoTheta).toFixed(1)}" y="${Math.max(10, yMap(pk.relI)-4).toFixed(1)}" font-size="8.5" font-weight="600" text-anchor="middle" fill="#2563eb">(${pk.h}${pk.k}${pk.l})</text>`).join('')}
       </svg>`;
     document.getElementById('rep-tab-xrd').innerHTML = `
-      <div class="text-sub mb-1">Exact 9-parameter <b>Cromer–Mann</b> X-ray form factors (Cu Kα, λ = 1.5406 Å, B<sub>iso</sub> = 0.5 Å², 2θ = 5°–80°):</div>
+      <div class="text-sub mb-1">${xrdError ? `Not computed: ${xrdError}` : 'Cu Kα1 (λ = 1.54056 Å), 2θ = 5° to 80°, no temperature factor, full occupancy; tested against pymatgen. Peak shapes are drawn for reading only (Illustrative); positions and heights are computed.'}</div>
       ${xrdSvg}
       <table class="w-full font-mono-code text-[10.5px] border-collapse">
         <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">2θ (°)</th><th>d_hkl (Å)</th><th>(h k l)</th><th>Mult</th><th>Rel. Intensity</th></tr></thead>
@@ -3219,6 +3275,24 @@
   document.getElementById('btn-open-report').addEventListener('click', () => {
     populateContcarReportModal();
     repModal.classList.remove('hidden'); repModal.classList.add('flex');
+  });
+  // Utilities (VESTA Utilities menu, D-140)
+  document.getElementById('btn-util-xrd').addEventListener('click', () => {
+    populateContcarReportModal();
+    repModal.classList.remove('hidden'); repModal.classList.add('flex');
+    const tab = document.querySelector('[data-rep-tab="xrd"]');
+    if (tab) tab.click();
+  });
+  document.getElementById('btn-util-niggli').addEventListener('click', () => {
+    if (!window.SiteBridge || !window.SiteBridge.niggliPoscar) { showToast('Still loading. Try again in a moment.'); return; }
+    try {
+      const r = window.SiteBridge.niggliPoscar(generatePOSCAR());
+      if (!r.changed) { showToast('This cell is already Niggli-reduced'); return; }
+      window.VESTA.applyPOSCAR(r.poscar, `Niggli-reduced cell (T = ${JSON.stringify(r.transform)}): same crystal, same atoms`);
+      fitCameraToStructure();
+    } catch (e) {
+      showToast(`Could not reduce the cell: ${e.message}`);
+    }
   });
   document.getElementById('btn-copy-report-md').addEventListener('click', () => copyToClipboard(buildFullContcarReportText('md'), 'CONTCAR Report'));
   document.getElementById('btn-copy-report-latex').addEventListener('click', () => copyToClipboard(buildFullContcarReportText('latex'), 'LaTeX Table'));

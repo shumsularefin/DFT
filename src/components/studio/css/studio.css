@@ -1458,3 +1458,12 @@
   padding-inline: 2px;
   min-width: 0;
 }
+
+/* Features by reading level (D-141), keyed on html[data-level] like the handbook (D-011). No attribute = Beginner. */
+html:not([data-level]) .studio-root [data-level-min],
+html[data-level='beginner'] .studio-root [data-level-min],
+html[data-level='intermediate'] .studio-root [data-level-min='pro'],
+html[data-level='intermediate'] .studio-root [data-level-max='beginner'],
+html[data-level='pro'] .studio-root [data-level-max='beginner'] {
+  display: none !important;
+}

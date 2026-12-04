@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+// BUILDER_LEVEL: most Builder controls are Intermediate or Pro (D-141); run these specs at Pro unless a test sets a level.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('dft:level'))
+      localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'pro' }));
+  });
+});
+
 // M15.3: keyboard path and axe for the Material Builder. Crystal mode (/builder/) is the Studio workspace,
 // hosted natively in the page (D-105); molecule mode (/builder/molecule/) is the same workspace with the
 // Molecule tab, and Crystal | Molecule switches between them in place (D-107).

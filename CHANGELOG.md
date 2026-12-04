@@ -7,6 +7,9 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's powder XRD now comes from a calculator tested peak by peak against pymatgen (positions, heights, d-spacings, multiplicities), and the Builder can re-express a cell in its Niggli-reduced form (D-140).
+- The Material Builder gains VESTA-style unit-cell line options, bond search by element pair, a view along [uvw] or normal to (hkl), and a Utilities card; its controls follow your reading level (Beginner, Intermediate, Pro) (D-141).
+- The site links (About, References, Glossary, Privacy, Changelog, Keyboard shortcuts) now sit in the status line at the bottom of every page, and the footer is gone; the Builder's panel buttons are labelled Display and Workbench (D-141).
 - Input Builder tag cards link to the handbook topics that cover each tag (D-125).
 - The Material Builder builds FM, A, C, G and rock-salt II orderings in its Magnetic tab, with spin arrows on the 3D cell, MAGMOM in POSCAR order, a shared cell so energies compare, and a way back to the parent cell (D-127).
 - The structure you open or build is kept in your browser: the Material Builder finds it again when you come back, and the Magnetic, k-path, Input Builder and Planner tools start from it (D-127).

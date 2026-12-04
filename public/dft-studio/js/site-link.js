@@ -598,6 +598,21 @@
       if (c) el.setAttribute('aria-label', c);
     });
   };
+  // ---------------------------------------------------------------- features by reading level (D-141)
+  // A tab hidden at the chosen level is never left open: the first visible tab of its strip opens instead.
+  const keepVisibleTabs = () => {
+    ['[data-left-tab]', '[data-right-tab]'].forEach((sel) => {
+      const tabs = [...document.querySelectorAll(sel)];
+      const active = tabs.find((b) => b.classList.contains('active'));
+      if (active && active.offsetParent === null) {
+        const first = tabs.find((b) => b.offsetParent !== null);
+        if (first) first.click();
+      }
+    });
+  };
+  new MutationObserver(keepVisibleTabs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-level'] });
+  keepVisibleTabs();
+
   // ---------------------------------------------------------------- resizable side panels (D-139)
   // Drag a divider, or focus it and use the arrow keys (Shift for larger steps, Home for the default width). The
   // widths are kept in localStorage (dft:builder-panels, envelope { v: 1, data }).

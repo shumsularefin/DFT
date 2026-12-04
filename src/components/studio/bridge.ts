@@ -5,6 +5,8 @@
 import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
 import { readStructure } from '../../lib/crystal/io';
 import { writeMcif, type McifInput } from '../../lib/magnetism/mcif';
+import { xrdPattern } from '../../lib/crystal/xrd';
+import { niggliCell } from '../../lib/crystal/niggliCell';
 import { check, composition, exportGate, withOverrideComment, type Issue } from '../../lib/chem/validity';
 import { gentleRelax, mergeDuplicates, wrap, type OpResult } from '../../lib/crystal/ops';
 import { parseIncar, expandRepeats, writeIncar } from '../../lib/vasp/incar';
@@ -250,6 +252,16 @@ export const SiteBridge = {
   /** A magnetic CIF of the Builder's structure and moments, for VESTA (D-134). */
   mcif(inp: McifInput): string {
     return writeMcif(inp);
+  },
+  /** Powder XRD peaks (D-140, src/lib/crystal/xrd.ts). */
+  xrd(s: Structure, wavelength: number, twoThetaMax = 90) {
+    return xrdPattern(s, wavelength, twoThetaMax);
+  },
+  /** The POSCAR re-expressed in its Niggli-reduced cell, atoms in the same order (D-140). */
+  niggliPoscar(poscar: string) {
+    const s = readAny(poscar);
+    const r = niggliCell(s);
+    return { poscar: toPoscar(r.structure, s.comment), transform: r.transform, changed: r.changed };
   },
   /** A VESTA (.vesta) file as POSCAR text for the Builder (D-132); throws with a line number when malformed. */
   vestaToPoscar(text: string): { poscar: string; warnings: string[] } {

@@ -1,27 +1,9 @@
 ---
-import { FOOTER_LINKS, SITE } from '../../lib/site';
 ---
 
-<footer class="site-footer">
-  <div class="container">
-    <nav aria-label="Footer">
-      <ul class="footer-links">
-        {FOOTER_LINKS.map((l) => (
-          <li>
-            <a href={l.href}>{l.label}</a>
-          </li>
-        ))}
-        <li>
-          <button type="button" class="link-btn js-only" data-help-open>
-            Keyboard shortcuts
-          </button>
-        </li>
-      </ul>
-    </nav>
-    <p class="footer-note">
-      {SITE.name} is learning material, not a substitute for the VASP manual or the published literature.
-      Every page cites the sources it draws on, so you can check any claim yourself.
-    </p>
+<!-- The site links live in the status line (D-141); this keeps the keyboard shortcuts dialog. -->
+<div class="site-dialogs">
+  <div>
     <dialog class="help-dialog" aria-labelledby="help-title" data-help-dialog>
       <h2 id="help-title">Keyboard shortcuts</h2>
       <table>
@@ -84,7 +66,7 @@ import { FOOTER_LINKS, SITE } from '../../lib/site';
       </p>
     </dialog>
   </div>
-</footer>
+</div>
 
 <style is:global>
   /* Two short lines: the links, then the note. Lined up with the page content, not centred. */

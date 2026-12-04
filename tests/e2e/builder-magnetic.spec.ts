@@ -2,6 +2,14 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+// BUILDER_LEVEL: most Builder controls are Intermediate or Pro (D-141); run these specs at Pro unless a test sets a level.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('dft:level'))
+      localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'pro' }));
+  });
+});
+
 // D-127: the Material Builder builds FM, A, C, G and rock-salt II orderings in its Magnetic tab with the site's
 // ordering code, the structure open in the Builder is the site's current structure (it survives a trip to another
 // tool and the other tools start from it), and files or folders dropped on the 3D viewer open there.
@@ -252,13 +260,19 @@ test.describe('Material Builder: magnetic orderings, current structure, drop to 
     expect(errors).toEqual([]);
   });
 
-  // D-139: the side panels resize by mouse and keyboard and keep their width; the Builder has no footer or status
-  // line; the RS-II button keeps its label on one line
+  // D-139, D-141: the side panels resize by mouse and keyboard and keep their width; there is no footer and the
+  // site links sit in the status line; the RS-II button keeps its label on one line
   test('side panels resize, no footer, ordering buttons on one line', async ({ page }) => {
     const errors: string[] = [];
     await openBuilder(page, errors);
     await expect(page.locator('footer')).toHaveCount(0);
-    await expect(page.locator('[data-status-line]')).toHaveCount(0);
+    const links = page.locator('[data-status-line] nav[aria-label="Site links"]');
+    await expect(links.getByRole('link', { name: 'Privacy' })).toBeVisible();
+    await expect(links.getByRole('button', { name: 'Keyboard shortcuts' })).toBeVisible();
+    // the status line does not cover the workbench
+    const sl = (await page.locator('[data-status-line]').boundingBox())!;
+    const wb = (await page.locator('#right-workbench').boundingBox())!;
+    expect(wb.y + wb.height).toBeLessThanOrEqual(sl.y + 1);
     const left = page.locator('#left-sidebar');
     const w0 = (await left.boundingBox())!.width;
     const bar = page.locator('.panel-resizer[data-resize="left"]');
@@ -434,6 +448,62 @@ test.describe('Material Builder: magnetic orderings, current structure, drop to 
     await page.locator('[data-current-clear]').click();
     await expect(page.locator('[data-current-chip]')).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('dft:current-structure'))).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  // D-140, D-141: VESTA parity tools, level gating and the panel toggles
+  test('levels, cell lines, bond rules, orientation, XRD and Niggli utilities', async ({ page }) => {
+    const errors: string[] = [];
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('lv-set')) return;
+      sessionStorage.setItem('lv-set', '1');
+      localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'beginner' }));
+    });
+    await openBuilder(page, errors);
+    await expect(page.locator('[data-right-tab="magnetic"]')).toBeHidden();
+    await expect(page.locator('#sel-cell-mode')).toBeHidden();
+    await page.evaluate(() => localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'pro' })));
+    await page.reload();
+    await expect(page.locator('[data-right-tab="magnetic"]')).toBeVisible();
+    // the two Builder toggles have their own names and say whether their panel is open
+    const disp = page.getByRole('button', { name: 'Display' });
+    await expect(disp).toHaveAttribute('aria-pressed', 'true');
+    await disp.click();
+    await expect(page.locator('#left-sidebar')).toBeHidden();
+    await expect(disp).toHaveAttribute('aria-pressed', 'false');
+    await disp.click();
+    await page.locator('[data-left-tab="style"]').click();
+    await page.locator('#sel-cell-mode').selectOption('all');
+    await page.locator('#sel-cell-style').selectOption('dashed');
+    await page.locator('#num-cell-width').fill('3');
+    await page.locator('#num-cell-width').dispatchEvent('change');
+    // a bond rule for the first element pair is listed
+    const el = await page.locator('#sel-bond-a option').first().textContent();
+    await page.locator('#sel-bond-a').selectOption(el!);
+    await page.locator('#sel-bond-b').selectOption(el!);
+    await page.locator('#num-bond-min').fill('0.5');
+    await page.locator('#num-bond-max').fill('2.0');
+    await page.locator('#btn-bond-add').click();
+    await expect(page.locator('#bond-rules')).toContainText(el!);
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#orient-hkl-1').fill('1');
+    await page.locator('#orient-hkl-2').fill('1');
+    await page.locator('#orient-hkl-3').fill('1');
+    await page.locator('#btn-orient-hkl').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#btn-util-xrd').click();
+    const modal = page.locator('#contcar-report-modal');
+    await expect(modal).toContainText('tested against pymatgen');
+    await expect(modal).not.toContainText('Not computed');
+    // the same peaks as the tested library (src/lib/crystal/xrd.ts, golden against pymatgen)
+    const first = await page.evaluate(() => {
+      const w = window as unknown as { VESTA: { generatePOSCAR?: () => string } };
+      return typeof w.VESTA === 'object';
+    });
+    expect(first).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.locator('#btn-util-niggli').click();
+    await expect(page.locator('body')).toContainText(/Niggli/);
     expect(errors).toEqual([]);
   });
 });

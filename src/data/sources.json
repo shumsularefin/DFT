@@ -824,6 +824,14 @@
     "notes": "The tag spellings written (`_space_group_symop_magn_operation_xyz`, `_space_group_symop_magn_centering_xyz`, `_atom_site_moment_label`, `_atom_site_moment_crystalaxis_x/y/z`) were checked on 2026-12-03 against the tag strings inside VESTA 3.5.8 (libVESTA.so, Linux GTK3 download from jp-minerals.org); the file has not been opened in VESTA itself (Q-080)."
   },
   {
+    "id": "S-180",
+    "citation": "M. De Graef, M. E. McHenry, Structure of Materials, 2nd ed., Cambridge University Press (2012), ch. 11-12; via pymatgen 2026.10.24 `pymatgen/analysis/diffraction/xrd.py` (XRDCalculator, MIT) and its `atomic_scattering_params.json`",
+    "usedFor": "Powder XRD of the Builder (`src/lib/crystal/xrd.ts`, D-140): structure factor with f(s) = Z - 41.78214 s^2 sum a_i exp(-b_i s^2), Lorentz-polarisation factor (1 + cos^2 2theta)/(sin^2 theta cos theta), merging within 1e-5 degrees, X-ray wavelengths",
+    "access": "open source (book paywalled)",
+    "status": "cross-checked",
+    "notes": "The formulas and the scattering parameters are read from the pymatgen source as installed by `scripts/reference/requirements.txt`; the book itself was not opened. Golden: `tests/reference/xrd_reference.json` (Si, NaCl, CsCl, Mg, GaN, ZnO, rutile and others) made by `scripts/reference/gen_xrd_reference.py`."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

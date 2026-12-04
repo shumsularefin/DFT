@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+// BUILDER_LEVEL: most Builder controls are Intermediate or Pro (D-141); run these specs at Pro unless a test sets a level.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('dft:level'))
+      localStorage.setItem('dft:level', JSON.stringify({ v: 1, data: 'pro' }));
+  });
+});
+
 // D-129: tools for designing a material in the Material Builder: bonds on or off, equal arrows, lattice planes,
 // doping, strain and rattle (src/components/studio/design.ts, unit-tested in design.test.ts).
 const CUBE = `Cubic perovskite (illustrative geometry)
