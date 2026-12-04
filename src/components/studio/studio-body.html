@@ -596,6 +596,64 @@
           />
         </div>
         <button id="btn-apply-boundary" class="v-btn v-btn-primary w-full mt-1">Apply Boundary</button>
+        <label class="flex items-center justify-between gap-2 text-[10.5px] text-sub" for="sel-bond-search">
+          <span>Bonds beyond the box</span>
+          <select id="sel-bond-search" class="v-input py-0.5 text-[10.5px] w-40">
+            <option value="boundary">Stop at the boundary</option>
+            <option value="once">Add bonded atoms (one step)</option>
+            <option value="molecule">Complete whole molecules</option>
+          </select>
+        </label>
+        <p id="bnd-search-note" class="text-[10px] text-mut leading-snug" aria-live="polite"></p>
+        <div class="space-y-1" role="group" aria-labelledby="cut-title">
+          <div class="flex items-center justify-between">
+            <span id="cut-title" class="text-[10.5px] text-sub">Cutoff planes</span>
+            <button id="btn-cut-clear" type="button" class="text-[10.5px] text-blue-500 hover:underline">
+              Clear
+            </button>
+          </div>
+          <p class="text-[10px] text-mut leading-snug">
+            Hides the atoms farther than the distance from the origin along the (hkl) normal, for example to
+            show a cut surface. Use a minus sign on h, k, l to cut from the other side.
+          </p>
+          <div class="flex items-center gap-1">
+            <input
+              id="cut-h"
+              type="number"
+              step="1"
+              value="0"
+              class="v-input py-0.5 w-10 text-center"
+              aria-label="Cutoff plane h"
+            />
+            <input
+              id="cut-k"
+              type="number"
+              step="1"
+              value="0"
+              class="v-input py-0.5 w-10 text-center"
+              aria-label="Cutoff plane k"
+            />
+            <input
+              id="cut-l"
+              type="number"
+              step="1"
+              value="1"
+              class="v-input py-0.5 w-10 text-center"
+              aria-label="Cutoff plane l"
+            />
+            <input
+              id="cut-dist"
+              type="number"
+              step="0.1"
+              value="5"
+              class="v-input py-0.5 w-14 text-center"
+              aria-label="Distance from the origin in Angstrom"
+            />
+            <span class="text-[10px] text-mut">&Aring;</span>
+            <button id="btn-cut-add" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Add</button>
+          </div>
+          <div id="cut-planes" class="space-y-0.5"></div>
+        </div>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5">

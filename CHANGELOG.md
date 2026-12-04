@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Boundary tab can draw the atoms bonded to those in the box from the next cells (one step, or until each molecule is whole, stopping on a framework that never ends), and hides atoms beyond cutoff planes (hkl) at a set distance from the origin (D-149).
 - The Material Builder's Cell tab opens a second structure as a second phase: it is drawn above the current one where an interface would put it, with the in-plane strain it takes, and can be stacked into one cell with a chosen gap and vacuum (or periodic), as one undo step (D-148).
 - The Material Builder can standardize the cell from the Symmetry tab: the standard conventional cell (the one the space-group symbol describes) or the standard primitive cell (the one k-paths use), with a plain report of what changed and one undo step (D-147).
 - The Material Builder's Symmetry tab finds the asymmetric unit with the moyo library in your browser: each symmetry-unique atom with its Wyckoff position (such as 4a) and site symmetry, a view of only those atoms, and a CIF download that keeps the symmetry (D-146).

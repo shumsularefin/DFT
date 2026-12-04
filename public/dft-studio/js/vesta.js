@@ -379,6 +379,8 @@
     magDnColor: '#0284c7',
     magMode: 'collinear',    // collinear | noncollinear
     boundary: { xmin:-0.05, xmax:1.05, ymin:-0.05, ymax:1.05, zmin:-0.05, zmax:1.05 },
+    bondSearch: 'boundary', // boundary | once | molecule: atoms drawn through bonds beyond the box (D-149)
+    cutPlanes: [],          // [{ h, k, l, dist }]: atoms beyond dist (A) from the origin along (hkl) are hidden (D-149)
     speciesConfig: {},       // { El: { color, visible, polyCenter } }
     selectedAtomIndices: [], // indices into structure.atoms
     symLink: true,           // crystal mode: delete, element and move act on whole symmetry sites, as VESTA (D-143)
@@ -1582,6 +1584,33 @@
   // Asymmetric unit view (symmetryTools.ts, D-146): draw only these atoms, one copy each in the cell. It holds while
   // the atom count is the one it was set for; any edit that changes the count drops it.
   let atomFilter = null;
+  // Cutoff planes and the bond search beyond the boundary box (D-149, VESTA's Boundary dialog). The planes hide
+  // atoms of the box beyond a distance along (hkl); the search then adds atoms bonded to those drawn, one step or
+  // until each molecule is whole, from neighbouring cells. Skipped while only chosen atoms are drawn.
+  function extendBoundary(s, L) {
+    const B = window.SiteBridge && window.SiteBridge.boundary;
+    const note = document.getElementById('bnd-search-note');
+    if (note) note.textContent = '';
+    if (!B || atomFilter) return;
+    if (state.cutPlanes.length) displayedAtoms = displayedAtoms.filter((da) => B.insideCutoff(L, state.cutPlanes, da.frac));
+    if (state.bondSearch === 'boundary' || state.styleMode === 'spacefill' || !displayedAtoms.length) return;
+    const visible = (el) => { const c = state.speciesConfig[el]; return !c || c.visible !== false; };
+    const els = [...new Set(s.atoms.map((a) => a.el))].filter(visible);
+    let reach = 0;
+    els.forEach((x) => els.forEach((y) => { reach = Math.max(reach, bondRange(x, y)[1]); }));
+    const start = displayedAtoms.map((da) => ({ i: da.origIdx, n: [Math.round(da.frac[0] - s.atoms[da.origIdx].frac[0]), Math.round(da.frac[1] - s.atoms[da.origIdx].frac[1]), Math.round(da.frac[2] - s.atoms[da.origIdx].frac[2])] }));
+    const r = B.bondSearch(L, s.atoms.map((a) => a.frac), start, (i, j, d) => visible(s.atoms[i].el) && visible(s.atoms[j].el) && bonded(s.atoms[i].el, s.atoms[j].el, d), reach, state.bondSearch, 3000);
+    r.added.forEach(({ i, n }) => {
+      const a = s.atoms[i];
+      const frac = [a.frac[0] + n[0], a.frac[1] + n[1], a.frac[2] + n[2]];
+      const cfg = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
+      displayedAtoms.push({ origIdx: i, el: a.el, frac, cart: fracToCart(frac, L), mag: a.mag, sel: a.sel, cfg, beyond: true });
+    });
+    if (note) note.textContent = r.capped
+      ? 'The bonds form a network without an end (a framework or a chain), so the search stopped at 3000 atoms. Use one step instead.'
+      : r.added.length ? `${r.added.length} atom${r.added.length === 1 ? '' : 's'} added through bonds beyond the boundary.` : '';
+  }
+
   function rebuildScene() {
     invalidate();
     clearGroup(rootGroup);
@@ -1620,6 +1649,7 @@
         }
       }
     });
+    extendBoundary(s, L);
 
     // 2. Render Atoms
     const isWire = state.styleMode === 'wireframe';
@@ -3103,6 +3133,30 @@
     rebuildScene();
     showToast('Updated visual boundary');
   });
+  // Bond search beyond the boundary and cutoff planes (D-149)
+  document.getElementById('sel-bond-search')?.addEventListener('change', (e) => { state.bondSearch = e.target.value; rebuildScene(); });
+  function renderCutPlanes() {
+    const box = document.getElementById('cut-planes');
+    if (!box) return;
+    box.innerHTML = state.cutPlanes.length
+      ? state.cutPlanes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>(${p.h} ${p.k} ${p.l}) at ${p.dist.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-cut-del="${i}" aria-label="Remove the (${p.h} ${p.k} ${p.l}) cutoff plane">Remove</button></div>`).join('')
+      : '<div class="text-[10px] text-mut">No cutoff planes.</div>';
+    box.querySelectorAll('[data-cut-del]').forEach((b) => b.addEventListener('click', () => { state.cutPlanes.splice(Number(b.dataset.cutDel), 1); renderCutPlanes(); rebuildScene(); }));
+  }
+  document.getElementById('btn-cut-add')?.addEventListener('click', () => {
+    const v = (id) => Number(document.getElementById(id).value);
+    const h = v('cut-h'), k = v('cut-k'), l = v('cut-l'), dist = v('cut-dist');
+    const B = window.SiteBridge && window.SiteBridge.boundary;
+    if (![h, k, l].every(Number.isInteger) || (!h && !k && !l)) { showToast('h, k and l are whole numbers, not all zero.'); return; }
+    if (!Number.isFinite(dist)) { showToast('The distance is a number in Angstrom.'); return; }
+    if (!B || !state.structure) return;
+    state.cutPlanes.push({ h, k, l, dist });
+    renderCutPlanes();
+    rebuildScene();
+    showToast(`Atoms beyond ${dist} Å along (${h} ${k} ${l}) are hidden (d = ${B.planeSpacing(state.structure.lattice, h, k, l).toFixed(3)} Å)`);
+  });
+  document.getElementById('btn-cut-clear')?.addEventListener('click', () => { state.cutPlanes = []; renderCutPlanes(); rebuildScene(); });
+  renderCutPlanes();
   document.getElementById('btn-reset-boundary').addEventListener('click', () => {
     ['xmin','ymin','zmin'].forEach(k => document.getElementById('bnd-'+k).value = '-0.05');
     ['xmax','ymax','zmax'].forEach(k => document.getElementById('bnd-'+k).value = '1.05');
@@ -4105,6 +4159,8 @@
       rebuildScene();
     },
     getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
+    // How many atoms the view draws now (boundary copies, atoms added through bonds, cutoff planes; D-149).
+    drawnAtomCount: () => displayedAtoms.length,
     siteGroups: () => {
       const o = linkedOn() ? currentOrbits() : null;
       return o ? { orbit: o.orbit.slice(), nOps: o.nOps, labels: orbitLabels(state.structure) } : null;

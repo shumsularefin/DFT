@@ -381,6 +381,40 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('boundary: bonded atoms beyond the box, whole-molecule search stops on a framework, cutoff planes (D-149)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    const drawn = () =>
+      page.evaluate(() =>
+        (window as unknown as { VESTA: { drawnAtomCount(): number } }).VESTA.drawnAtomCount(),
+      );
+    // rock salt NiO, 8 atoms: the box from -0.05 to 1.05 draws 27 (corners, edges and faces repeat)
+    await expect.poll(drawn).toBe(27);
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#sel-bond-search').selectOption('once');
+    await expect.poll(drawn).toBeGreaterThan(27);
+    await expect(page.locator('#bnd-search-note')).toContainText('added through bonds');
+    await page.locator('#sel-bond-search').selectOption('molecule');
+    await expect(page.locator('#bnd-search-note')).toContainText('network without an end');
+    await page.locator('#sel-bond-search').selectOption('boundary');
+    await expect.poll(drawn).toBe(27);
+    // (001) at 2.1 A hides the top layer z = 1 (9 copies)
+    await page.locator('#cut-h').fill('0');
+    await page.locator('#cut-k').fill('0');
+    await page.locator('#cut-l').fill('1');
+    await page.locator('#cut-dist').fill('2.1');
+    await page.locator('#btn-cut-add').click();
+    await expect.poll(drawn).toBe(18);
+    await expect(page.locator('#cut-planes')).toContainText('(0 0 1) at 2.10');
+    await page.getByRole('button', { name: 'Remove the (0 0 1) cutoff plane' }).click();
+    await expect.poll(drawn).toBe(27);
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

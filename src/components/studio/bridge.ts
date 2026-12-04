@@ -29,6 +29,7 @@ import { ALL_ELEMENTS } from '../ui/PeriodicTable';
 import { editShortcut } from './shortcuts';
 import { combineSelection, inRect, pickMode } from './selection';
 import { siteOrbits, symmetricShift } from '../../lib/crystal/siteOrbits';
+import { bondSearch, insideCutoff, planeSpacing } from '../../lib/crystal/boundary';
 import presetsFile from '../../data/incar-presets.json';
 
 /** Site tools Studio can hand a structure to, with what each one adds over Studio. */
@@ -277,6 +278,8 @@ export const SiteBridge = {
   },
   /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
   design: { dSpacing, dope, planePolygons, rattle, strainLattice },
+  /** Atoms drawn beyond the boundary box (D-149): bond search across cells and cutoff planes. */
+  boundary: { bondSearch, insideCutoff, planeSpacing },
   /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
   /** A magnetic CIF of the Builder's structure and moments, for VESTA (D-134). */
   mcif(inp: McifInput): string {
