@@ -189,6 +189,8 @@ test.describe('material builder: crystal mode', () => {
     await x.fill(String((x0 + 0.02).toFixed(5)));
     await x.press('Enter');
     await expect.poll(async () => (await fracs()).filter((f, i) => f !== before[i]).length).toBe(mult);
+    // Ctrl+Z inside a text box is the box's own undo (D-142), so leave the box before undoing the edit
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+z');
     await expect.poll(async () => (await fracs()).join(';')).toBe(before.join(';'));
 

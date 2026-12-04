@@ -90,7 +90,7 @@ export function initAnalysis(): { refresh(): void } | null {
     const half = r.refl.filter(({ hkl: [h, k, l] }) => h > 0 || (h === 0 && (k > 0 || (k === 0 && l >= 0))));
     const shown = half.slice(0, 60);
     out.innerHTML = `<p class="m-0">${half.length} reflections with d ≥ ${dMin()} Å (one of each Friedel pair; F(000) = ${r.refl[0]!.amp.toFixed(1)} electrons, the electrons in the cell).${half.length > shown.length ? ` The ${shown.length} with the largest d:` : ''}</p>
-      <div class="ed-sites"><table class="ed-table"><thead><tr><th scope="col">h k l</th><th scope="col">d (Å)</th><th scope="col">|F|</th><th scope="col">Phase (°)</th></tr></thead><tbody>${shown
+      <div class="ed-sites" role="region" aria-label="Structure factors" tabindex="0"><table class="ed-table"><thead><tr><th scope="col">h k l</th><th scope="col">d (Å)</th><th scope="col">|F|</th><th scope="col">Phase (°)</th></tr></thead><tbody>${shown
         .map(
           (x) =>
             `<tr><td class="font-mono-code">${x.hkl.join(' ')}</td><td class="font-mono-code">${Number.isFinite(x.d) ? x.d.toFixed(4) : '∞'}</td><td class="font-mono-code">${x.amp.toFixed(3)}</td><td class="font-mono-code">${x.amp > 1e-6 ? x.phaseDeg.toFixed(1) : ''}</td></tr>`,
