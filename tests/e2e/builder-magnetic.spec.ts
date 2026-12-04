@@ -153,9 +153,147 @@ test.describe('Material Builder: magnetic orderings, current structure, drop to 
     expect(dl.suggestedFilename()).toMatch(/\.mcif$/);
     const text = readFileSync(await dl.path(), 'utf8');
     expect(text).toContain('_atom_site_moment_crystalaxis_z');
-    expect(text).toMatch(/^Mn1 0\.0000 0\.0000 4\.0000$/m);
-    expect(text).toMatch(/^Mn2 0\.0000 0\.0000 -4\.0000$/m);
+    // G-type: Mn1 and Mn2 exactly opposite (the direction is checked in the D-137 test)
+    const mn = [...text.matchAll(/^Mn(\d) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/gm)].map((m) => [
+      +m[2]!,
+      +m[3]!,
+      +m[4]!,
+    ]);
+    expect(mn).toHaveLength(2);
+    mn[0]!.forEach((x, i) => expect(x).toBeCloseTo(-mn[1]![i]!, 4));
+    expect(Math.hypot(...mn[0]!)).toBeGreaterThan(0.5);
     expect(text.match(/^(Sr|O)\d+ [-\d.]+ [-\d.]+ [-\d.]+$/gm)).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  // D-137: each ordering gives its own .mcif (named after it), and every arrow points in space where the Builder draws
+  // it (collinear: along z, tilted 45 degrees toward [-1,1,0] by default), also in the slanted C and G cells.
+  test('the .mcif follows the ordering and the drawn arrow direction', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await dropFiles(page, [{ name: 'SrMnO3.vasp', text: PEROVSKITE }]);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    await page.locator('[data-mag-val="Mn"]').fill('4');
+    const names = new Set<string>();
+    const cells = new Set<string>();
+    const t = Math.SQRT1_2 * Math.SQRT1_2 * 4; // 4 sin45 / sqrt2 = 2
+    for (const k of ['A', 'C', 'G']) {
+      await page.locator(`[data-order="${k}"]`).click();
+      const [dl] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#btn-mcif-magnetic').click(),
+      ]);
+      names.add(dl.suggestedFilename());
+      expect(dl.suggestedFilename()).toBe(`SrMnO3_AFM-${k}.mcif`);
+      const text = readFileSync(await dl.path(), 'utf8');
+      cells.add(
+        text
+          .split('\n')
+          .filter((l) => l.startsWith('_cell_'))
+          .join(' '),
+      );
+      const L = await page.evaluate(
+        () =>
+          (window as unknown as { VESTA: { getStructure(): { lattice: number[][] } } }).VESTA.getStructure()
+            .lattice,
+      );
+      const unit = L.map((r) => r.map((x) => x / Math.hypot(r[0]!, r[1]!, r[2]!)));
+      const rows = [...text.matchAll(/^Mn\d+ (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/gm)].map((m) => [
+        +m[1]!,
+        +m[2]!,
+        +m[3]!,
+      ]);
+      expect(rows).toHaveLength(2);
+      const cart = rows.map((c) =>
+        [0, 1, 2].map((j) => c[0]! * unit[0]![j]! + c[1]! * unit[1]![j]! + c[2]! * unit[2]![j]!),
+      );
+      const up = cart.filter((v) => v[2]! > 0);
+      const dn = cart.filter((v) => v[2]! < 0);
+      expect(up).toHaveLength(1);
+      expect(dn).toHaveLength(1);
+      [
+        [up[0]!, 1],
+        [dn[0]!, -1],
+      ].forEach(([v, sg]) => {
+        const w = v as number[];
+        expect(w[0]).toBeCloseTo(-(sg as number) * t, 3);
+        expect(w[1]).toBeCloseTo((sg as number) * t, 3);
+        expect(w[2]).toBeCloseTo((sg as number) * 4 * Math.SQRT1_2, 3);
+      });
+    }
+    expect(names.size).toBe(3);
+    expect(cells.size).toBe(3);
+    expect(errors).toEqual([]);
+  });
+
+  // D-138: the image export is drawn again at 4x the view and tagged 300 DPI, so it stays sharp when zoomed
+  test('the PNG snapshot is high resolution and tagged 300 DPI', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    const css = await page.locator('#btn-snapshot').evaluate(() => {
+      const c = document.querySelector('canvas')!;
+      return { w: c.clientWidth, h: c.clientHeight, pw: c.width };
+    });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-snapshot').click()]);
+    const png = readFileSync(await dl.path());
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    const w = png.readUInt32BE(16);
+    const h = png.readUInt32BE(20);
+    expect(w).toBeGreaterThanOrEqual(Math.min(8192, 4 * css.w) - 2);
+    expect(Math.abs(w / h - css.w / css.h)).toBeLessThan(0.02);
+    expect(dl.suggestedFilename()).toBe(dl.suggestedFilename().replace(/_\d+x\d+\.png$/, `_${w}x${h}.png`));
+    // pHYs right after IHDR: 11811 pixels per metre (300 DPI), unit metre
+    expect(png.subarray(37, 41).toString()).toBe('pHYs');
+    expect(png.readUInt32BE(41)).toBe(11811);
+    expect(png.readUInt32BE(45)).toBe(11811);
+    expect(png[49]).toBe(1);
+    // the viewer goes back to its own resolution
+    await expect.poll(() => page.evaluate(() => document.querySelector('canvas')!.width)).toBe(css.pw);
+    expect(errors).toEqual([]);
+  });
+
+  // D-139: the side panels resize by mouse and keyboard and keep their width; the Builder has no footer or status
+  // line; the RS-II button keeps its label on one line
+  test('side panels resize, no footer, ordering buttons on one line', async ({ page }) => {
+    const errors: string[] = [];
+    await openBuilder(page, errors);
+    await expect(page.locator('footer')).toHaveCount(0);
+    await expect(page.locator('[data-status-line]')).toHaveCount(0);
+    const left = page.locator('#left-sidebar');
+    const w0 = (await left.boundingBox())!.width;
+    const bar = page.locator('.panel-resizer[data-resize="left"]');
+    const b = (await bar.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 120, b.y + b.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await left.boundingBox())!.width).toBeGreaterThan(w0 + 100);
+    const right = page.locator('#right-workbench');
+    const r0 = (await right.boundingBox())!.width;
+    const rbar = page.locator('.panel-resizer[data-resize="right"]');
+    await rbar.focus();
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect.poll(async () => (await right.boundingBox())!.width).toBeCloseTo(r0 + 48, 0);
+    await expect(rbar).toHaveAttribute('aria-valuenow', String(Math.round(r0 + 48)));
+    // kept after a reload
+    await page.reload();
+    await expect
+      .poll(async () => (await page.locator('#left-sidebar').boundingBox())!.width)
+      .toBeGreaterThan(w0 + 100);
+    await page.locator('[data-right-tab="magnetic"]').click();
+    const rs = page.locator('[data-order="RS2"]');
+    const h = await rs.evaluate((el) => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 16;
+      return { h: (el as HTMLElement).scrollHeight, lh, sw: el.scrollWidth, cw: el.clientWidth };
+    });
+    expect(h.h).toBeLessThan(2 * h.lh + 8);
+    expect(h.sw).toBeLessThanOrEqual(h.cw + 1);
+    // Home goes back to the default width
+    await page.locator('.panel-resizer[data-resize="left"]').focus();
+    await page.keyboard.press('Home');
+    await expect
+      .poll(async () => (await page.locator('#left-sidebar').boundingBox())!.width)
+      .toBeCloseTo(248, 0);
     expect(errors).toEqual([]);
   });
 

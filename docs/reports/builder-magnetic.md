@@ -101,3 +101,17 @@ The owner asked to keep the Magnetic tool only for what the Builder does not do.
 - Named orderings are checked by an independent oracle (brute-force nearest magnetic neighbours, S-058, S-177): FM 6/0, A 4/2, C 2/4, G 0/6, rock-salt II 6/6 of 12, the A or C axis the same line at every site, compensation, and MAGMOM in POSCAR order. Structures: cubic and tetragonal perovskite, Pnma, Pbnm NdCuO3, rock salt, each as given, 2x1x1, 1x2x1, 1x1x2, 2x2x2, rotated sqrt2 x sqrt2 x 1, shuffled and shifted; plus all 39 reference structures (correct or refused with a MagneticError).
 - Bug found and fixed: the rotated supercell of Pnma put the axis on c. The axis is now chosen on the repeating cell (`repeatUnit`).
 - Input Builder audit: MAGMOM count and order, LDAU count and order, handoff MAGMOM (collinear and non-collinear), convergence series. Bugs found and fixed: interleaved species (MAGMOM in file order while the POSCAR was regrouped) and labelled groups (LDAU short by one value). New tests in `src/lib/vasp/order.test.ts`.
+
+## D-137 follow-up (2026-12-04): .mcif after switching orderings
+
+- Reported: in VESTA the .mcif did not change from AFM-A to AFM-C, and the arrows stood straight, unlike the Builder.
+- Found: on SrMnO3 the A, C and G files differed only in the cell (2 Mn each, one up, one down); the moments were written along c, which in the slanted C and G cells is not the drawn direction; and every file had the same name.
+- Fixed: arrows written as the drawn vectors; file name and title carry the ordering. Tests: `the .mcif follows the ordering and the drawn arrow direction` (e2e, A, C, G, back-converted to Cartesian) and a monoclinic round trip in `mcif.test.ts`.
+
+## D-138 follow-up (2026-12-04): sharp PNG
+
+- Reported: the saved image is blurry when zoomed. Found: the button copied the screen canvas. Fixed: drawn again at 4x the view (GPU-capped, at most 8192 px), 300 DPI pHYs chunk. Test: `the PNG snapshot is high resolution and tagged 300 DPI` (size, aspect, pHYs bytes, viewer restored).
+
+## D-139 follow-up (2026-12-04): Builder layout
+
+- Resizable side panels (mouse and keyboard, kept across reloads), no footer or status line on the Builder pages, RS-II label on one line. Test: `side panels resize, no footer, ordering buttons on one line`.

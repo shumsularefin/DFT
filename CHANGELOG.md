@@ -33,6 +33,9 @@ All notable changes to the DFT Handbook are listed here. The format follows
 - The Material Builder exports a magnetic CIF (.mcif) with the moments, which VESTA opens with the arrows (D-134).
 - Fixed: the A and C axis of a rotated supercell of a Pnma perovskite now stays on the long axis (D-135).
 - Fixed: the Input Builder MAGMOM and LDAU values now follow the downloaded POSCAR when a file lists a species in more than one block or uses labelled groups (D-136).
+- Fixed: the .mcif export is named after the ordering (e.g. AFM-C) and its arrows point as the Builder draws them, also in slanted cells (D-137).
+- Fixed: the Builder image export is sharp: drawn at 4x the view and tagged 300 DPI (D-138).
+- The Builder side panels can be resized (drag or arrow keys) and keep their width; the Builder has no footer or status line; the RS-II button no longer wraps (D-139).
 
 - The Planner no longer throws a React hydration error when it opens with a structure, and the Material Builder's structure menu says "Your structure" after a file is opened instead of the sample's name (D-127).
 - A, C and G orderings now build on strongly distorted perovskites (such as a relaxed NdCuO3) and on their rare-earth sites; before, only FM worked there. Spin arrows appear only once an ordering or a moment is chosen (D-128).

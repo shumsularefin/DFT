@@ -195,3 +195,6 @@ See `docs/SETUP_FIREBASE.md` and the "author" rows of `docs/OPEN_QUESTIONS.md` (
 - 2026-12-03, D-134: the Builder exports a magnetic CIF (.mcif) that VESTA opens with the moment arrows. See [report](reports/builder-magnetic.md).
 - 2026-12-03, D-135: ordering axis taken from the repeating cell; orderings checked against their definitions on supercells, rotated, shuffled and shifted cells. See [report](reports/builder-magnetic.md).
 - 2026-12-03, D-136: Input Builder MAGMOM and LDAU follow the written POSCAR for interleaved and labelled species. See [report](reports/builder-magnetic.md).
+- 2026-12-04, D-137: the .mcif is named after the ordering and its arrows point as the Builder draws them. See [report](reports/builder-magnetic.md).
+- 2026-12-04, D-138: the Builder saves a sharp PNG (4x the view, 300 DPI). See [report](reports/builder-magnetic.md).
+- 2026-12-04, D-139: Builder side panels resize; no footer or status line on the Builder; RS-II on one line. See [report](reports/builder-magnetic.md).

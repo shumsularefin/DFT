@@ -212,6 +212,8 @@
     if (!r.ok) { setOrdStatus(r.error, true); return; }
     V.applyPOSCAR(r.poscar, `${r.label}: built from the ${base.natoms}-atom parent cell`);
     V.setMomentsByIndex(r.values);
+    const tagOf = (k) => ({ FM: 'FM', A: 'AFM-A', C: 'AFM-C', G: 'AFM-G', RS2: 'AFM-II' })[k] || k;
+    if (V.setMagTag) V.setMagTag(subs.every((x) => x.kind === subs[0].kind) ? tagOf(subs[0].kind) : subs.map((x) => `${x.element}-${tagOf(x.kind)}`).join('_'));
     if (V.showArrows) V.showArrows(true);
     if (V.fit) V.fit();
     parent = base;
@@ -596,6 +598,71 @@
       if (c) el.setAttribute('aria-label', c);
     });
   };
+  // ---------------------------------------------------------------- resizable side panels (D-139)
+  // Drag a divider, or focus it and use the arrow keys (Shift for larger steps, Home for the default width). The
+  // widths are kept in localStorage (dft:builder-panels, envelope { v: 1, data }).
+  (() => {
+    const LIM = { left: [180, 520, 248], right: [280, 620, 328] };
+    const KEY = 'dft:builder-panels';
+    const panelOf = (side) => $(side === 'left' ? 'left-sidebar' : 'right-workbench');
+    let saved = {};
+    try {
+      const e = JSON.parse(localStorage.getItem(KEY));
+      if (e && e.v === 1 && e.data && typeof e.data === 'object') saved = e.data;
+    } catch { /* storage unavailable */ }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, data: saved })); } catch { /* ignore */ } };
+    const setW = (side, w, persist) => {
+      const [lo, hi] = LIM[side];
+      const v = Math.round(Math.min(hi, Math.max(lo, w)));
+      const p = panelOf(side);
+      if (!p) return;
+      p.style.width = `${v}px`;
+      const r = document.querySelector(`.panel-resizer[data-resize="${side}"]`);
+      if (r) { r.setAttribute('aria-valuenow', String(v)); r.setAttribute('aria-valuemin', String(lo)); r.setAttribute('aria-valuemax', String(hi)); }
+      if (persist) { saved[side] = v; save(); }
+    };
+    document.querySelectorAll('.panel-resizer[data-resize]').forEach((r) => {
+      const side = r.dataset.resize;
+      const p = panelOf(side);
+      if (!p) return;
+      setW(side, Number(saved[side]) || p.getBoundingClientRect().width || LIM[side][2], false);
+      r.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        ev.preventDefault();
+        r.setPointerCapture(ev.pointerId);
+        const x0 = ev.clientX;
+        const w0 = p.getBoundingClientRect().width;
+        const root = $('studio-root');
+        r.classList.add('is-dragging');
+        if (root) root.classList.add('is-resizing');
+        const move = (e) => setW(side, w0 + (side === 'left' ? 1 : -1) * (e.clientX - x0), false);
+        const up = (e) => {
+          r.releasePointerCapture(e.pointerId);
+          r.removeEventListener('pointermove', move);
+          r.removeEventListener('pointerup', up);
+          r.removeEventListener('pointercancel', up);
+          r.classList.remove('is-dragging');
+          if (root) root.classList.remove('is-resizing');
+          setW(side, p.getBoundingClientRect().width, true);
+        };
+        r.addEventListener('pointermove', move);
+        r.addEventListener('pointerup', up);
+        r.addEventListener('pointercancel', up);
+      });
+      r.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 48 : 16;
+        const w = p.getBoundingClientRect().width;
+        const grow = side === 'left' ? 1 : -1;
+        if (e.key === 'ArrowRight') setW(side, w + grow * step, true);
+        else if (e.key === 'ArrowLeft') setW(side, w - grow * step, true);
+        else if (e.key === 'Home') setW(side, LIM[side][2], true);
+        else return;
+        e.preventDefault();
+      });
+      r.addEventListener('dblclick', () => setW(side, LIM[side][2], true));
+    });
+  })();
+
   nameControls(document);
   let namePending = false;
   new MutationObserver(() => {

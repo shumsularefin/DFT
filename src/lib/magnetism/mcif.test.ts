@@ -41,6 +41,17 @@ describe('magnetic CIF writer (D-134)', () => {
     const t = writeMcif({ structure: s, moments: [[(2 * b[0]) / n, (2 * b[1]) / n, (2 * b[2]) / n]] });
     expect(t).toMatch(/\nFe1 0\.0000 2\.0000 0\.0000\n/);
   });
+  it('a Cartesian moment survives a slanted (monoclinic) cell: components along a, b, c add back to it (D-137)', () => {
+    const L = fromParameters(3.905, 5.5225, 6.7637, 90, 125.26, 90);
+    const s: Structure = { lattice: L, species: ['Mn'], frac: [[0, 0, 0]] };
+    const v: [number, number, number] = [-2, 2, 2.8284];
+    const t = writeMcif({ structure: s, moments: [v], note: 'arrows as drawn' });
+    expect(t).toContain('# arrows as drawn');
+    const c = /\nMn1 (\S+) (\S+) (\S+)\n/.exec(t)!.slice(1).map(Number);
+    const unit = L.map((r) => r.map((x) => x / Math.hypot(...r)));
+    const back = [0, 1, 2].map((j) => c[0]! * unit[0]![j]! + c[1]! * unit[1]![j]! + c[2]! * unit[2]![j]!);
+    back.forEach((x, j) => expect(x).toBeCloseTo(v[j]!, 3));
+  });
   it('needs one moment per atom', () => {
     expect(() => writeMcif({ structure: cubic, moments: [1] })).toThrow(/one moment per atom/);
   });

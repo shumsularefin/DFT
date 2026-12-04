@@ -51,7 +51,7 @@
   --st-purple: #c084fc;
 }
 
-/* The workspace fills the main column: no page padding or max-width; footer and status line sit below. */
+/* The workspace fills the main column: no page padding or max-width, and no footer or status line (D-139). */
 html[data-page-class='workspace'] main {
   padding: 0;
   max-width: none;

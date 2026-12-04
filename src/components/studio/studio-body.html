@@ -149,7 +149,12 @@
       <i data-lucide="download" class="w-3.5 h-3.5"></i>
       <span class="hidden sm:inline">POSCAR</span>
     </button>
-    <button id="btn-snapshot" class="v-btn" title="Save high-res PNG screenshot">
+    <button
+      id="btn-snapshot"
+      class="v-btn"
+      title="Save a sharp PNG (4x the view, 300 DPI)"
+      aria-label="Save a sharp PNG image (4x the view, 300 DPI)"
+    >
       <i data-lucide="camera" class="w-3.5 h-3.5"></i>
     </button>
     <button id="btn-toggle-right" class="v-btn v-btn-active px-2" title="Toggle VASP Workbench">
@@ -505,6 +510,15 @@
   </section>
 
   <!-- CENTER 3D VIEWPORT + ORIENTATION BAR + CONSOLE -->
+  <div
+    class="panel-resizer"
+    data-resize="left"
+    role="separator"
+    tabindex="0"
+    aria-orientation="vertical"
+    aria-controls="left-sidebar"
+    aria-label="Resize the left panel (drag, or use the arrow keys)"
+  ></div>
   <section id="center-main" aria-label="3D viewer" class="flex-1 flex flex-col min-w-0 min-h-0 relative">
     <!-- 3D Canvas Container -->
     <div
@@ -650,6 +664,15 @@
     </div>
   </section>
 
+  <div
+    class="panel-resizer"
+    data-resize="right"
+    role="separator"
+    tabindex="0"
+    aria-orientation="vertical"
+    aria-controls="right-workbench"
+    aria-label="Resize the right panel (drag, or use the arrow keys)"
+  ></div>
   <!-- RIGHT DOCKABLE PANEL: VASP WORKFLOW WORKBENCH -->
   <section
     id="right-workbench"

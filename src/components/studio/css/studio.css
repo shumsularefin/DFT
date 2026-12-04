@@ -1421,3 +1421,40 @@
   outline-offset: -2px;
   font-weight: 700;
 }
+
+/* Panel dividers (D-139): drag, or focus and use the arrow keys, to resize the side panels. */
+.studio-root .panel-resizer {
+  flex: 0 0 6px;
+  margin-inline: -3px;
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.studio-root .panel-resizer:hover,
+.studio-root .panel-resizer.is-dragging,
+.studio-root .panel-resizer:focus-visible {
+  background: color-mix(in srgb, var(--st-accent) 45%, transparent);
+  outline: none;
+}
+.studio-root .panel-resizer:has(+ #right-workbench.hidden) {
+  display: none;
+}
+.studio-root.is-resizing,
+.studio-root.is-resizing * {
+  cursor: col-resize !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-root .panel-resizer {
+    transition: none;
+  }
+}
+
+/* Ordering buttons keep their label on one line (RS-II wrapped). */
+.studio-root [data-order] {
+  white-space: nowrap;
+  padding-inline: 2px;
+  min-width: 0;
+}

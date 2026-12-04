@@ -1496,6 +1496,25 @@
     return faces;
   }
 
+  // Unit direction of the arrow drawn for a moment, in Cartesian components. Collinear moments (along z) are tilted
+  // by vecTiltDeg (default 45 degrees) toward [-1,1,0] so they stay clear of the [100]/[010]/[001] bonds and are seen
+  // broadside. The .mcif export uses the same direction, so VESTA draws what the Builder draws (D-137).
+  function arrowDir(mag) {
+    const n = Math.hypot(mag[0], mag[1], mag[2]) || 1;
+    const d = [mag[0] / n, mag[1] / n, mag[2] / n];
+    if (state.vecTiltDeg > 0 && state.magMode === 'collinear' && Math.abs(d[0]) < 1e-4 && Math.abs(d[1]) < 1e-4) {
+      const sign = d[2] >= 0 ? 1 : -1;
+      const rad = state.vecTiltDeg * Math.PI / 180;
+      const s = Math.sin(rad) * Math.SQRT1_2;
+      return [-sign * s, sign * s, sign * Math.cos(rad)];
+    }
+    return d;
+  }
+  // The ordering last built in the magnetic panel, kept with a fingerprint of the moments it set: it names the
+  // .mcif only while the moments are still the ones it built.
+  const momentSig = () => (state.structure ? state.structure.atoms.map((a) => a.mag.map((x) => x.toFixed(3)).join(',')).join(';') : '');
+  let magTag = null;
+
   function rebuildScene() {
     invalidate();
     clearGroup(rootGroup);
@@ -1652,15 +1671,7 @@
       displayedAtoms.forEach(da => {
         const mLen = vNorm(da.mag);
         if (mLen < 0.05) return;
-        const rawDir = new THREE.Vector3(...da.mag).normalize();
-        const dir = rawDir.clone();
-        // Tilt collinear ±z arrows by vecTiltDeg (default 45°) toward [-1,1,0] so they stay clear of all [100]/[010]/[001] bonds AND are clearly visible broadside
-        if (state.vecTiltDeg > 0 && state.magMode === 'collinear' && Math.abs(rawDir.x) < 1e-4 && Math.abs(rawDir.y) < 1e-4) {
-          const sign = rawDir.z >= 0 ? 1 : -1;
-          const rad = state.vecTiltDeg * Math.PI / 180;
-          const diag = Math.SQRT1_2;
-          dir.set(-sign * Math.sin(rad) * diag, sign * Math.sin(rad) * diag, sign * Math.cos(rad)).normalize();
-        }
+        const dir = new THREE.Vector3(...arrowDir(da.mag));
         const atomRad = getElInfo(da.el).r * state.atomScale;
         const totalLen = state.vecByMoment ? Math.max(0.5, baseLen * mLen / maxM) : baseLen;
         void atomRad;
@@ -2641,13 +2652,24 @@
     if (!s || !window.SiteBridge || !window.SiteBridge.mcif) { showToast('The exporter is still loading. Try again in a moment.'); return; }
     const order = poscarOrder(s.atoms).map((i) => s.atoms[i]);
     const nc = state.magMode === 'noncollinear';
+    // Each arrow as a vector in space, in the direction the Builder draws it (D-137); |m| is kept.
+    const vec = (a) => {
+      const m = nc ? Math.hypot(a.mag[0], a.mag[1], a.mag[2]) : Math.abs(a.mag[2]);
+      if (m < 1e-6) return [0, 0, 0];
+      return arrowDir(nc ? a.mag : [0, 0, a.mag[2]]).map((x) => x * m);
+    };
+    const tag = magTag && magTag.sig === momentSig() ? magTag.tag : '';
+    const title = [s.name || 'structure', tag].filter(Boolean).join(' ');
     try {
       const text = window.SiteBridge.mcif({
         structure: { lattice: s.lattice, species: order.map((a) => a.el), frac: order.map((a) => a.frac) },
-        moments: order.map((a) => (nc ? a.mag.slice(0, 3) : a.mag[2])),
-        title: s.name || 'structure',
+        moments: order.map(vec),
+        title,
+        note: nc
+          ? 'Arrows are the non-collinear moments as set in the Builder.'
+          : `Collinear moments have no direction in space in VASP; each arrow points as the Builder draws it (along z${state.vecTiltDeg > 0 ? `, tilted ${state.vecTiltDeg} degrees for visibility` : ''}).`,
       });
-      const base = (s.name || 'structure').replace(/[^a-z0-9_-]+/gi, '_');
+      const base = title.replace(/[^a-z0-9_-]+/gi, '_');
       downloadTextFile(`${base}.mcif`, text);
       if (!s.atoms.some((a) => a.mag.some((x) => Math.abs(x) > 1e-4))) showToast('No moments set: the file has no arrows');
     } catch (e) {
@@ -2656,13 +2678,66 @@
   }
   document.getElementById('btn-export-mcif').addEventListener('click', exportMcif);
   document.getElementById('btn-mcif-magnetic').addEventListener('click', exportMcif);
+  // High-resolution PNG (D-138): the scene is drawn again at SNAP_SCALE times the viewer size (capped by what the GPU
+  // can render, 8192 px on the long side), not copied from the screen, so it stays sharp when zoomed or printed. The
+  // file carries a pHYs chunk of 300 DPI so documents place it at print size.
+  const SNAP_SCALE = 4;
+  const SNAP_DPI = 300;
+  const crcTable = (() => {
+    const tb = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; }
+    return tb;
+  })();
+  const crc32 = (bytes) => { let c = 0xffffffff; for (const b of bytes) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function withDpi(png, dpi) {
+    // insert a pHYs chunk (pixels per metre, unit = metre) right after IHDR (8-byte signature + 25-byte IHDR chunk)
+    const ppm = Math.round(dpi / 0.0254);
+    const chunk = new Uint8Array(21);
+    const dv = new DataView(chunk.buffer);
+    dv.setUint32(0, 9);
+    chunk.set([0x70, 0x48, 0x59, 0x73], 4); // "pHYs"
+    dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+    dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+    const out = new Uint8Array(png.length + chunk.length);
+    out.set(png.subarray(0, 33)); out.set(chunk, 33); out.set(png.subarray(33), 33 + chunk.length);
+    return out;
+  }
+  function snapshotScale() {
+    const gl = renderer.getContext();
+    const maxGpu = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0], 8192);
+    const el = renderer.domElement;
+    const longCss = Math.max(el.clientWidth, el.clientHeight, 1);
+    return Math.max(1, Math.min(SNAP_SCALE, maxGpu / longCss));
+  }
   document.getElementById('btn-snapshot').addEventListener('click', () => {
-    renderer.render(scene, activeCam);
-    const a = document.createElement('a');
-    a.href = renderer.domElement.toDataURL('image/png');
-    a.download = `${(state.structure.name || 'vesta').replace(/[^a-z0-9]/gi,'_')}.png`;
-    a.click();
-    showToast('Saved PNG snapshot');
+    const before = renderer.getPixelRatio();
+    const scale = snapshotScale();
+    const restore = () => { renderer.setPixelRatio(before); renderer.render(scene, activeCam); invalidate(); };
+    try {
+      renderer.setPixelRatio(scale);
+      renderer.render(scene, activeCam);
+      const el = renderer.domElement;
+      const w = el.width, h = el.height;
+      el.toBlob(async (blob) => {
+        try {
+          if (!blob) throw new Error('the browser could not encode the image');
+          const bytes = withDpi(new Uint8Array(await blob.arrayBuffer()), SNAP_DPI);
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+          a.download = `${(state.structure.name || 'vesta').replace(/[^a-z0-9]/gi, '_')}_${w}x${h}.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          showToast(`Saved PNG, ${w} x ${h} px at ${SNAP_DPI} DPI`);
+        } catch (e) {
+          showToast(`Could not save the image: ${e.message}`);
+        } finally {
+          restore();
+        }
+      }, 'image/png');
+    } catch (e) {
+      restore();
+      showToast(`Could not save the image: ${e.message}`);
+    }
   });
 
   // Theme: follow the site (html[data-theme], or prefers-color-scheme when unset). The site shell owns the
@@ -3726,6 +3801,8 @@
     resize: () => setTimeout(updateCameraTransform, 30),
     fit: () => fitCameraToStructure(),
     showArrows: (on) => { setArrows(on); rebuildScene(); },
+    // Name of the ordering just built (e.g. "AFM-A"), used for the .mcif file name and title (D-137).
+    setMagTag: (tag) => { magTag = tag ? { tag: String(tag), sig: momentSig() } : null; },
     isDark: () => state.dark,
     refresh: () => refreshVaspPreview()
   };
