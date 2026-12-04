@@ -8,7 +8,9 @@ import type { Structure } from '../crystal/types';
 import { parseChgcar } from './chgcar';
 import { parseLocpot } from './locpot';
 
-export type VolumetricKind = 'charge' | 'elf' | 'potential';
+import type { VolumetricKind } from './volumetricKind';
+
+export { kindFromName, type VolumetricKind } from './volumetricKind';
 
 export interface VolumetricField {
   key: string;
@@ -28,15 +30,6 @@ export interface VolumetricFile {
   grid: readonly [number, number, number];
   volumeA3: number;
   fields: VolumetricField[];
-}
-
-/** The kind of file a name stands for (VASP's own file names, with any extension or prefix), or null. */
-export function kindFromName(name: string): VolumetricKind | null {
-  const n = name.toUpperCase();
-  if (n.includes('LOCPOT')) return 'potential';
-  if (n.includes('ELFCAR')) return 'elf';
-  if (/CHGCAR|PARCHG|AECCAR|(^|[^A-Z])CHG([^A-Z]|$)/.test(n)) return 'charge';
-  return null;
 }
 
 /** Read a volumetric file of the given kind. Throws with a reason a reader can act on when it does not parse. */

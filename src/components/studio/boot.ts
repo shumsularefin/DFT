@@ -5,7 +5,7 @@ import { MiniPlotly } from './miniPlot';
 import { MiniZip } from './zipShim';
 import { SiteBridge } from './bridge';
 import { initMolecule } from './molecule';
-import { initVolume } from './volume';
+import { kindFromName } from '../../lib/vasp/volumetricKind';
 
 const BASE = '/dft-studio/';
 // A hash of the Studio files (astro.config.mjs), so a new build never runs next to an old cached script.
@@ -74,8 +74,25 @@ async function boot() {
   }
   // Crystal | Molecule: the Molecule tab, and the switch between the two modes of this one workspace.
   initMolecule();
-  // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144).
-  initVolume();
+  // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144). Its code loads on first
+  // use (the tab, its file box, or a volumetric file opened or dropped), so the page starts as fast as before.
+  let volume: Promise<{ open(f: File): Promise<void> } | null> | null = null;
+  const loadVolume = () => (volume ??= import('./volume').then((m) => m.initVolume()));
+  w.SiteVolume = {
+    claims: (name: string) => kindFromName(name) !== null,
+    open: (f: File) => loadVolume().then((v) => v?.open(f)),
+  };
+  document
+    .querySelector('[data-right-tab="volume"]')
+    ?.addEventListener('click', () => void loadVolume(), { once: true });
+  document.getElementById('vol-file')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (f)
+      void loadVolume()
+        .then((v) => v?.open(f))
+        .finally(() => (input.value = ''));
+  });
   window.removeEventListener('error', keepError);
   document.documentElement.dataset.studioReady = 'true';
 }

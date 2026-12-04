@@ -148,9 +148,10 @@ function scaleOf(s: Slice, signed: boolean): (v: number) => number {
   return (v) => (v - s.min) / span;
 }
 
-export function initVolume(): void {
+/** Set up the tab; boot.ts loads this module on first use and routes files to `open`. */
+export function initVolume(): { open(f: File): Promise<void> } | null {
   const found = (window as unknown as { VESTA?: Vesta }).VESTA;
-  if (!found || !$('right-tab-volume')) return;
+  if (!found || !$('right-tab-volume')) return null;
   const V: Vesta = found;
   const view: View = {
     loaded: null,
@@ -514,15 +515,6 @@ export function initVolume(): void {
   }
 
   // ---- wiring
-  (window as unknown as { SiteVolume: unknown }).SiteVolume = {
-    claims: (name: string) => kindFromName(name) !== null,
-    open: (f: File) => open(f),
-  };
-  $<HTMLInputElement>('vol-file')?.addEventListener('change', (e) => {
-    const input = e.target as HTMLInputElement;
-    const f = input.files?.[0];
-    if (f) void open(f).finally(() => (input.value = ''));
-  });
   $<HTMLSelectElement>('vol-field')?.addEventListener('change', (e) =>
     selectField(Number((e.target as HTMLSelectElement).value)),
   );
@@ -654,4 +646,5 @@ export function initVolume(): void {
       info.textContent =
         'The cell has changed since the file was opened, so the data is hidden. Undo, or open the file again.';
   });
+  return { open };
 }
