@@ -1554,6 +1554,7 @@
   const momentSig = () => (state.structure ? state.structure.atoms.map((a) => a.mag.map((x) => x.toFixed(3)).join(',')).join(';') : '');
   let magTag = null;
 
+  const sceneOverlays = [];
   function rebuildScene() {
     invalidate();
     clearGroup(rootGroup);
@@ -1801,6 +1802,9 @@
         rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color: 0x7c3aed })));
       });
     }
+
+    // 6c. Drawings from site modules, such as the Volume tab's isosurfaces and slices (volume.ts, D-144)
+    sceneOverlays.forEach(fn => { try { fn(rootGroup, THREE, L); } catch (e) { console.error(e); } });
 
     // 7. Render Active Measurement Picking Markers (P1, P2, P3...) & Completed 3D Lines
     state.measureQueue.forEach((qa) => {
@@ -2701,6 +2705,8 @@
   document.getElementById('file-input').addEventListener('change', e => {
     const file = e.target.files[0];
     if (!file) return;
+    // A CHGCAR, ELFCAR, LOCPOT and the like opens in the Volume tab (volume.ts, D-144).
+    if (window.SiteVolume && window.SiteVolume.claims(file.name)) { window.SiteVolume.open(file); e.target.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -2947,7 +2953,7 @@
   document.querySelectorAll('[data-right-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-right-tab]').forEach(b => b.classList.toggle('active', b === btn));
-      ['molecule','supercell','catalyst','symmetry','magnetic','atoms','vasp','checks'].forEach(t => {
+      ['molecule','supercell','catalyst','symmetry','magnetic','atoms','volume','vasp','checks'].forEach(t => {
         const panel = document.getElementById(`right-tab-${t}`);
         if (panel) panel.classList.toggle('hidden', t !== btn.dataset.rightTab);
       });
@@ -4049,6 +4055,9 @@
     },
     poscarToAtomIndex: (idxs) => { const o = poscarOrder(state.structure.atoms); return idxs.map(i => o[i]).filter(i => i !== undefined); },
     selectAtoms: (idxs) => { state.selectedAtomIndices = idxs.slice(); syncSelectionUI(); rebuildScene(); },
+    // Site modules draw into the scene on every rebuild: fn(group, THREE, lattice) (volume.ts, D-144).
+    addSceneOverlay: fn => { sceneOverlays.push(fn); },
+    redraw: () => rebuildScene(),
     // Molecule mode: bond orders to draw, keyed "i-j" with i < j (atom indices). They live on the structure,
     // so undo and redo bring them back; a new load or a rewritten POSCAR starts with none.
     setBondOrders: (map, undoable) => { if (!state.structure) return; if (undoable) pushHistory(); state.structure.bondOrders = map && typeof map === 'object' ? { ...map } : {}; rebuildScene(); },

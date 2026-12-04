@@ -907,6 +907,7 @@
         Magnetic
       </button>
       <button class="tab-btn flex-1" data-right-tab="atoms">Atoms</button>
+      <button class="tab-btn flex-1" data-right-tab="volume" data-mode-only="crystal">Volume</button>
       <button data-level-min="intermediate" class="tab-btn flex-1" data-right-tab="vasp">VASP</button>
       <button class="tab-btn flex-1" data-right-tab="checks">Checks</button>
     </div>
@@ -2176,6 +2177,205 @@
           id="atoms-table-body"
           class="max-h-64 overflow-y-auto divide-y divide-[var(--st-border-subtle)] font-mono-code text-[10.5px]"
         ></div>
+      </div>
+    </div>
+
+    <!-- RIGHT TAB 4b: VOLUME (CHGCAR, PARCHG, AECCAR, ELFCAR, LOCPOT: isosurfaces, slices, profiles, integrals; volume.ts, D-144) -->
+    <div id="right-tab-volume" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+        <span class="text-[11px] font-bold text-main block">Open a volumetric file</span>
+        <p class="text-[10.5px] text-sub leading-snug m-0">
+          CHGCAR, CHG, PARCHG or AECCAR (charge), ELFCAR (electron localization) or LOCPOT (potential). The
+          file is read in this browser and never uploaded. Its structure replaces the one in the view (Ctrl+Z
+          brings the old one back).
+        </p>
+        <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+          <input
+            id="vol-file"
+            type="file"
+            class="text-[10.5px] text-sub w-full"
+            aria-label="Volumetric file (CHGCAR, PARCHG, ELFCAR or LOCPOT)"
+          />
+          <select id="vol-kind" class="v-input py-0.5 text-[11px]" aria-label="What the file holds">
+            <option value="auto">Type from name</option>
+            <option value="charge">Charge density</option>
+            <option value="elf">ELF</option>
+            <option value="potential">Potential (eV)</option>
+          </select>
+        </div>
+        <div id="vol-info" class="text-[10.5px] text-sub font-mono-code leading-snug" aria-live="polite">
+          No file open.
+        </div>
+        <label class="flex items-center justify-between gap-2 text-[11px] text-sub"
+          >Field
+          <select
+            id="vol-field"
+            class="v-input py-0.5 text-[11px] w-48"
+            aria-label="Field to show"
+            disabled
+          ></select
+        ></label>
+      </div>
+
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-iso-card">
+        <label class="flex items-center gap-2 text-[11px] font-bold text-main"
+          ><input id="vol-iso-on" type="checkbox" checked disabled /> Isosurface</label
+        >
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+          <span class="text-sub">Level</span>
+          <input
+            id="vol-level-range"
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            value="300"
+            class="w-full"
+            aria-label="Isosurface level, as a share of the largest value"
+            disabled
+          />
+          <input
+            id="vol-level"
+            type="number"
+            step="any"
+            class="v-input py-0.5 text-[11px] w-24 font-mono-code"
+            aria-label="Isosurface level, in the field's unit"
+            disabled
+          />
+        </div>
+        <div class="grid grid-cols-[auto_1fr] gap-1.5 items-center text-[11px]">
+          <span class="text-sub">Opacity</span>
+          <input
+            id="vol-opacity"
+            type="range"
+            min="0.15"
+            max="1"
+            step="0.05"
+            value="0.6"
+            class="w-full"
+            aria-label="Isosurface opacity"
+            disabled
+          />
+        </div>
+        <p id="vol-iso-note" class="text-[10.5px] text-mut leading-snug m-0"></p>
+      </div>
+
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+        <label class="flex items-center gap-2 text-[11px] font-bold text-main"
+          ><input id="vol-slice-on" type="checkbox" disabled /> Slice through a lattice plane</label
+        >
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+          <select id="vol-slice-axis" class="v-input py-0.5 text-[11px]" aria-label="Lattice plane" disabled>
+            <option value="2">(001)</option>
+            <option value="1">(010)</option>
+            <option value="0">(100)</option>
+          </select>
+          <input
+            id="vol-slice-pos"
+            type="range"
+            min="0"
+            max="1"
+            step="0.005"
+            value="0.5"
+            class="w-full"
+            aria-label="Position of the plane along its normal axis (fraction of the cell)"
+            disabled
+          />
+          <span id="vol-slice-val" class="font-mono-code text-mut w-10 text-right">0.500</span>
+        </div>
+        <canvas
+          id="vol-slice-canvas"
+          width="296"
+          height="200"
+          class="w-full rounded border border-subtle"
+          role="img"
+          aria-label="Map of the field in the chosen plane"
+        ></canvas>
+        <div id="vol-slice-scale" class="vol-scale text-[10px] font-mono-code text-mut"></div>
+      </div>
+
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+        <span class="text-[11px] font-bold text-main block">Line profile and planar average</span>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <label class="text-sub"
+            >From (fractional)
+            <input
+              id="vol-line-a"
+              class="v-input py-0.5 w-full font-mono-code"
+              value="0 0 0"
+              aria-describedby="vol-line-help"
+          /></label>
+          <label class="text-sub"
+            >To (fractional)
+            <input
+              id="vol-line-b"
+              class="v-input py-0.5 w-full font-mono-code"
+              value="0 0 1"
+              aria-describedby="vol-line-help"
+          /></label>
+        </div>
+        <p id="vol-line-help" class="text-[10px] text-mut m-0">
+          Three numbers each, as fractions of a, b and c. With two atoms selected, "Between atoms" uses them.
+        </p>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="vol-line-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Profile
+          </button>
+          <button id="vol-line-atoms" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Between atoms
+          </button>
+          <button id="vol-avg-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Average
+          </button>
+        </div>
+        <label class="flex items-center justify-between gap-2 text-[11px] text-sub"
+          >Planar average along
+          <select
+            id="vol-avg-axis"
+            class="v-input py-0.5 text-[11px] w-20"
+            aria-label="Axis of the planar average"
+            disabled
+          >
+            <option value="2">c</option>
+            <option value="1">b</option>
+            <option value="0">a</option>
+          </select></label
+        >
+        <div id="vol-plot" class="vol-plot" aria-live="polite"></div>
+      </div>
+
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-main">Integrate</span>
+          <span class="heur-badge" title="A sphere sum depends on the radius you choose">Heuristic</span>
+        </div>
+        <div id="vol-total" class="text-[10.5px] text-sub font-mono-code leading-snug"></div>
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+          <span class="text-sub">Sphere r (Å)</span>
+          <input
+            id="vol-r"
+            type="number"
+            min="0.1"
+            max="6"
+            step="0.1"
+            value="1.0"
+            class="v-input py-0.5 w-full font-mono-code"
+            aria-label="Sphere radius in Angstrom"
+            disabled
+          />
+          <button id="vol-int-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Selected atoms
+          </button>
+        </div>
+        <div
+          id="vol-int-out"
+          class="text-[10.5px] text-sub font-mono-code leading-snug"
+          aria-live="polite"
+        ></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          A sphere sum counts the grid points within r of the atom. It changes with r and is not an atomic
+          charge: CHGCAR has no core electrons, and Bader charges use AECCAR0 plus AECCAR2 instead.
+        </p>
       </div>
     </div>
 

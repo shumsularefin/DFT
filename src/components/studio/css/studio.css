@@ -1489,3 +1489,18 @@ html[data-level='pro'] .studio-root [data-level-max='beginner'] {
 .studio-root .box-select[hidden] {
   display: none;
 }
+.studio-root .vol-plot {
+  height: 180px;
+}
+.studio-root .vol-plot:empty {
+  height: 0;
+}
+.studio-root .vol-scale-bar {
+  height: 8px;
+  border-radius: 3px;
+}
+.studio-root .vol-scale-lab {
+  white-space: pre;
+  text-align: center;
+  margin-top: 2px;
+}

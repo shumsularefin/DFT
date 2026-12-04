@@ -316,3 +316,57 @@ test.describe('material builder: molecule mode', () => {
     await expect(modes.getByRole('link', { name: 'Molecule' })).toHaveAttribute('aria-current', 'page');
   });
 });
+
+test.describe('material builder: Volume tab (D-144)', () => {
+  test('opens a CHGCAR: surfaces, slice, planar average, sphere sums; LOCPOT through Open; axe clean', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="volume"]').click();
+    await expect(page.locator('#right-tab-volume')).toBeVisible();
+    await page.locator('#vol-file').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-info')).toContainText('grid 6 × 5 × 16');
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await expect(page.locator('#vol-field option')).toHaveCount(2);
+    await expect(page.locator('#vol-total')).toContainText('Electrons in the cell');
+    await expect(page.locator('#vol-total')).toContainText('Net moment in the cell');
+    await expect(page.locator('#vol-iso-note')).toContainText('triangles');
+
+    // The spin density shows two lobes (above +level and below -level).
+    await page.locator('#vol-field').selectOption('1');
+    await expect(page.locator('#vol-iso-note')).toContainText('blue');
+
+    // A slice: the map is drawn.
+    await page.locator('#vol-slice-on').check();
+    const painted = await page.evaluate(() => {
+      const c = document.getElementById('vol-slice-canvas') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
+      return n;
+    });
+    expect(painted).toBeGreaterThan(1000);
+
+    // The planar average along c and a profile between the two atoms.
+    await page.locator('#vol-avg-go').click();
+    await expect(page.locator('#vol-plot svg')).toHaveCount(1);
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA.selectAtoms([0, 1]),
+    );
+    await page.locator('#vol-line-atoms').click();
+    await expect(page.locator('#vol-plot svg')).toHaveAttribute('aria-label', /Distance along the line/);
+    await page.locator('#vol-int-go').click();
+    await expect(page.locator('#vol-int-out')).toContainText('grid points within 1 Å');
+    expect((await new AxeBuilder({ page }).include('#right-tab-volume').analyze()).violations).toEqual([]);
+
+    // A LOCPOT through the toolbar's Open goes to the Volume tab too.
+    await page.locator('#file-input').setInputFiles('tests/reference/volumetric/LOCPOT_slab');
+    await expect(page.locator('#vol-info')).toContainText('local potential');
+    await expect(page.locator('#vol-total')).toContainText('eV');
+    await expect(page.locator('#vol-int-go')).toBeDisabled();
+    expect(await overflow(page)).toBe(0);
+  });
+});

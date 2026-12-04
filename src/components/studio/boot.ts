@@ -5,6 +5,7 @@ import { MiniPlotly } from './miniPlot';
 import { MiniZip } from './zipShim';
 import { SiteBridge } from './bridge';
 import { initMolecule } from './molecule';
+import { initVolume } from './volume';
 
 const BASE = '/dft-studio/';
 // A hash of the Studio files (astro.config.mjs), so a new build never runs next to an old cached script.
@@ -73,6 +74,8 @@ async function boot() {
   }
   // Crystal | Molecule: the Molecule tab, and the switch between the two modes of this one workspace.
   initMolecule();
+  // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144).
+  initVolume();
   window.removeEventListener('error', keepError);
   document.documentElement.dataset.studioReady = 'true';
 }

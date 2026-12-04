@@ -22,6 +22,7 @@ export {
   Raycaster,
   Scene,
   SphereGeometry,
+  Uint32BufferAttribute,
   Vector2,
   Vector3,
   WebGLRenderer,
