@@ -53,7 +53,7 @@ const bins = (lo: number, hi: number, dx: number) => {
 export function rdf(s: Structure, rMax: number, dr: number, a?: string, b?: string): Histogram {
   const { n, x, w } = bins(0, rMax, dr);
   const count = new Array<number>(n).fill(0);
-  const centres = s.species.map((e, i) => i).filter((i) => !a || s.species[i] === a);
+  const centres = s.species.map((_, i) => i).filter((i) => !a || s.species[i] === a);
   const nb = b ? s.species.filter((e) => e === b).length : s.species.length;
   for (const i of centres)
     for (const p of neighbours(s, i, rMax, b)) {
@@ -83,7 +83,7 @@ export function bondLengths(
   const inB = (j: number) => !b || s.species[j] === b;
   // half of the image vectors, so that an atom's bond to its own image is counted once
   const half = (v: Vec3) => v[0] > 0 || (v[0] === 0 && (v[1] > 0 || (v[1] === 0 && v[2] > 0)));
-  s.species.forEach((e, i) => {
+  s.species.forEach((_, i) => {
     if (!inA(i)) return;
     for (const p of neighbours(s, i, rMax, b)) {
       // a pair that is also counted from its other end (both atoms in both sets) is kept from one end only

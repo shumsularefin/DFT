@@ -111,12 +111,6 @@ export function fromMoyoCell(c: MoyoCellLike, comment?: string): Structure {
   };
 }
 
-let registered: MoyoApi | undefined;
-/** Register the loaded moyo module (the worker does this once after init). */
-export const registerMoyo = (api: MoyoApi | undefined): void => {
-  registered = api;
-};
-
 export interface AnalyzeOptions {
   symprec?: number;
   setting?: SymmetrySetting;
@@ -159,12 +153,6 @@ export function analyzeWith(api: MoyoApi, s: Structure, opts: AnalyzeOptions = {
     symprec,
     setting,
   };
-}
-
-/** Analyze with the registered moyo module. */
-export function analyze(s: Structure, opts: AnalyzeOptions = {}): SymmetryResult {
-  if (!registered) throw new Error('The symmetry engine is not loaded yet.');
-  return analyzeWith(registered, s, opts);
 }
 
 export { ParseError };

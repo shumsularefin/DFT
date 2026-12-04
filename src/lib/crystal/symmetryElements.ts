@@ -44,11 +44,6 @@ const wrap1 = (x: number): number => {
 const wrap3 = (f: Vec3): V => [wrap1(f[0]), wrap1(f[1]), wrap1(f[2])];
 const mv = (m: Mat3, x: Vec3): V => [vdot(m[0], x), vdot(m[1], x), vdot(m[2], x)];
 
-/** True when every atom of `s` lands within `tol` (Angstrom) of an atom of the same species under f -> f R + t. */
-export function mapsOntoItself(s: Structure, op: CellOp, tol = 1e-3): boolean {
-  return mismatch(s, op) < tol;
-}
-
 /** Largest distance (Angstrom) from an image f R + t to the nearest atom of the same species, periodic images included. */
 export function mismatch(s: Structure, op: CellOp): number {
   let worst = 0;

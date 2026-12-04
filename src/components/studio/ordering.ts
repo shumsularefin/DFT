@@ -18,8 +18,6 @@ import { MagneticError, selectMagneticSites } from '../../lib/magnetism/sublatti
 import { IDENTITY, determinant, minimalCommonSupercell } from '../../lib/crystal/supercell';
 import type { IntMat3 } from '../../lib/crystal/reduction';
 
-export const ORDER_KINDS: readonly NamedKind[] = ['FM', 'A', 'C', 'G', 'RS2'];
-
 export interface OrderingInput {
   kind: NamedKind;
   /** Stacking (A) or chain (C) axis on the magnetic grid; 'auto' lets the grid choose and says why. */

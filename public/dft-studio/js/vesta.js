@@ -964,9 +964,9 @@
 
     // 2. Test translations for each lattice rotation R
     const spMap = getSpeciesOrder(s.atoms);
-    let minSp = null, minList = null;
-    for (const [el, list] of spMap.entries()) {
-      if (!minList || list.length < minList.length) { minSp = el; minList = list; }
+    let minList = null;
+    for (const list of spMap.values()) {
+      if (!minList || list.length < minList.length) minList = list;
     }
     const refAtom = minList[0];
     const verifiedOps = [];
@@ -1099,10 +1099,6 @@
     else if (system === 'Trigonal') kpathKey = 'Hexagonal';
 
     // Detect nonsymmorphic screw/glide & map to International Tables Space Group (#1-230)
-    const isFracShift = (v) => v.some(c => {
-      const m = wrap01(c);
-      return m > 0.05 && m < 0.95;
-    });
     const hasQuarter = verifiedOps.some(op => op.t.some(c => Math.abs(wrap01(c) - 0.25) < 0.04 || Math.abs(wrap01(c) - 0.75) < 0.04));
     const hasHalfZ = verifiedOps.some(op => {
       const key = op.R.flat().join(',');
@@ -1771,7 +1767,6 @@
       const nD = displayedAtoms.length;
       for (let i=0; i<nD; i++) {
         const ai = displayedAtoms[i];
-        const ri = getElInfo(ai.el).r;
         for (let j=i+1; j<nD; j++) {
           const aj = displayedAtoms[j];
           const dv = vSub(aj.cart, ai.cart);
@@ -4289,7 +4284,6 @@
     // Add vacuum along c, keep slab anchored near bottom (z_min ≈ 0.08) for adsorbates on top
     const s = state.structure;
     const carts = s.atoms.map(a => fracToCart(a.frac, s.lattice));
-    const cLen = vNorm(s.lattice[2]);
     const cUnit = vUnit(s.lattice[2]);
     const zProjs = carts.map(r => vDot(r, cUnit));
     const zMin = Math.min(...zProjs), zMax = Math.max(...zProjs);
