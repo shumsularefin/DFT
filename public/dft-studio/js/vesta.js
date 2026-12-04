@@ -3047,7 +3047,7 @@
     rebuildScene();
   }
 
-  function loadSample(key) {
+  function loadSample(key, runSym = true) {
     state.structure = cloneStructure(SAMPLES[key]);
     const sel = document.getElementById('sample-select');
     if (sel) sel.value = key;
@@ -3057,7 +3057,7 @@
     state.selectedAtomIndices = [];
     state.measurements = [];
     state.speciesConfig = {};
-    refreshAllUI(true);
+    refreshAllUI(runSym);
     setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]);
     fitCameraToStructure();
     logConsole(`Loaded ${state.structure.name} (${state.structure.atoms.length} atoms)`, 'accent');
@@ -4751,7 +4751,10 @@
   // first structure are two short tasks instead of one long one.
   window.VESTA.start = function () {
     state.dark = siteIsDark();
-    loadSample('nio_afm');
+    // The molecule page swaps this sample for a molecule as soon as it starts (molecule.ts), and its symmetry
+    // panel is hidden there, so it skips the symmetry search of a crystal nobody sees.
+    const molecule = ws && ws.dataset.mode === 'molecule';
+    loadSample('nio_afm', !molecule);
     if (animId) cancelAnimationFrame(animId);
     animate();
   };
