@@ -335,6 +335,9 @@
   async function handleDrop(dt) {
     const files = await droppedFiles(dt);
     if (!files.length) return;
+    // A CHGCAR, ELFCAR, LOCPOT and the like opens in the Volume tab (volume.ts, D-144).
+    const SV = window.SiteVolume;
+    if (files.length === 1 && SV && SV.claims(files[0].path.split('/').pop())) { SV.open(files[0].file); return; }
     const structs = files.filter((f) => STRUCT_RE.test(f.path.split('/').pop())).sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
     const pots = files.filter((f) => POT_RE.test(f.path.split('/').pop()));
     const notes = [];

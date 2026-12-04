@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadMoyoNode } from './moyo-node';
 import { analyzeWith, type MoyoApi } from './symmetry';
-import { describeStandardization } from './standardize';
+import { describeConventional, describeStandardization } from './standardize';
 import type { Structure } from './types';
 
 let api: MoyoApi;
@@ -87,5 +87,38 @@ describe('describeStandardization', () => {
       m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
       m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
     expect(Math.abs(det)).toBeCloseTo(d.volumeAfter / d.volumeBefore, 8);
+  });
+});
+
+// Rock salt: the primitive fcc cell (vectors (0, a/2, a/2) and its cyclic partners, 2 atoms) and the cubic
+// conventional cell of edge a with 4 formula units (International Tables A, Fm-3m; S-105).
+describe('standard conventional cell (D-147)', () => {
+  const a0 = 5.64;
+  const naclPrim: Structure = {
+    lattice: [
+      [0, a0 / 2, a0 / 2],
+      [a0 / 2, 0, a0 / 2],
+      [a0 / 2, a0 / 2, 0],
+    ],
+    species: ['Na', 'Cl'],
+    frac: [
+      [0, 0, 0],
+      [0.5, 0.5, 0.5],
+    ],
+  };
+  it('a primitive rock salt cell becomes the cube of edge a with 8 atoms', () => {
+    const r = analyzeWith(api, naclPrim, { symprec: 1e-4 });
+    const c = describeConventional(naclPrim, r);
+    expect(c.changed).toBe(true);
+    expect([c.atomsBefore, c.atomsAfter]).toEqual([2, 8]);
+    for (const x of [c.after.a, c.after.b, c.after.c]) expect(x).toBeCloseTo(a0, 8);
+    for (const x of [c.after.alpha, c.after.beta, c.after.gamma]) expect(x).toBeCloseTo(90, 8);
+    expect(c.volumeAfter / c.volumeBefore).toBeCloseTo(4, 8);
+    expect(c.headline).toContain('standard conventional cell of space group F m -3 m');
+  });
+  it('the conventional cubic Cu cell is already standard', () => {
+    const c = describeConventional(cuConv, analyzeWith(api, cuConv, { symprec: 1e-4 }));
+    expect(c.changed).toBe(false);
+    expect(c.headline).toContain('already the standard conventional cell');
   });
 });

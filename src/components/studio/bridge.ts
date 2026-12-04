@@ -13,7 +13,7 @@ import { parseIncar, expandRepeats, writeIncar } from '../../lib/vasp/incar';
 import { entriesFromPreset, type Preset } from '../../lib/vasp/builder';
 import { validate } from '../../lib/vasp/validate';
 import { stashHandoff, takeHandoff, type Handoff } from '../../lib/handoff';
-import type { Structure } from '../../lib/crystal/types';
+import type { Mat3, Structure, Vec3 } from '../../lib/crystal/types';
 import { CRYSTAL_TEMPLATES } from '../tools/builder/crystalTemplates';
 import { loadCurrent, saveCurrent } from '../../lib/currentStructure';
 import { mpMagmom } from '../../lib/vasp/mpDefaults';
@@ -26,6 +26,12 @@ import {
 } from './ordering';
 import { dSpacing, dope, planePolygons, rattle, strainLattice } from './design';
 import { ALL_ELEMENTS } from '../ui/PeriodicTable';
+import { editShortcut } from './shortcuts';
+import { combineSelection, inRect, pickMode } from './selection';
+import { enantiomorphs, siteOrbits, symmetricShift } from '../../lib/crystal/siteOrbits';
+import { bondSearch, insideCutoff, planeSpacing } from '../../lib/crystal/boundary';
+import { bestFitPlane, millerOfNormal, planePatch } from '../../lib/crystal/planeFit';
+import { atomLabels, labelsWithValues, placeLabels } from './labels';
 import presetsFile from '../../data/incar-presets.json';
 
 /** Site tools Studio can hand a structure to, with what each one adds over Studio. */
@@ -151,6 +157,36 @@ function perovskiteFrom(h: Extract<Handoff, { kind: 'composition' }>): Incoming 
 
 export const SiteBridge = {
   tools: SITE_TOOLS,
+  /** Which workspace shortcut (undo, redo, delete, escape) a key press is; null inside a text field. */
+  shortcut: editShortcut,
+  /** Selection rules (D-143): pick mode from the keys, combining picks, atoms inside a dragged box. */
+  pickMode,
+  combineSelection,
+  inRect,
+  /**
+   * Symmetry-equivalent atoms (D-143, VESTA-style linked editing). labels: one per atom; atoms link only when
+   * their labels match (the Builder adds the magnetic moment). orbit[i] is the first atom of i's orbit.
+   */
+  orbits(lattice: Mat3, frac: Vec3[], labels: string[]): { orbit: number[]; nOps: number } {
+    const r = siteOrbits({ lattice, frac, labels });
+    return { orbit: r.orbit, nOps: r.nOps };
+  },
+  /** For each atom, whether only an improper operation makes it from the first atom of its orbit (D-166). */
+  enantiomorphs(lattice: Mat3, frac: Vec3[], labels: string[]): boolean[] {
+    return enantiomorphs({ lattice, frac, labels });
+  },
+  /** New fractional coordinates of an orbit after moving its atom `rep` by d (fractional), every equivalent atom following. */
+  symmetricShift(
+    lattice: Mat3,
+    frac: Vec3[],
+    labels: string[],
+    rep: number,
+    members: number[],
+    d: Vec3,
+  ): Vec3[] {
+    const c = { lattice, frac, labels };
+    return symmetricShift(c, siteOrbits(c).ops, rep, members, d);
+  },
   analyzers: SITE_ANALYZERS,
   /** The Input Builder's tasks (its presets, S-042), so the Builder can open it on the right one (D-108). */
   tasks: (presetsFile.presets as Preset[]).map((p) => ({ id: p.id, title: p.title })),
@@ -248,6 +284,12 @@ export const SiteBridge = {
   },
   /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
   design: { dSpacing, dope, planePolygons, rattle, strainLattice },
+  /** Atoms drawn beyond the boundary box (D-149): bond search across cells and cutoff planes. */
+  boundary: { bondSearch, insideCutoff, planeSpacing },
+  /** Best plane through selected atoms and its nearest lattice plane (D-151). */
+  planeFit: { bestFitPlane, millerOfNormal, planePatch },
+  /** Atom label text and placement in the view (D-154). */
+  labels: { atomLabels, labelsWithValues, placeLabels },
   /** Each magnetic element with its own ordering and moment, in one cell (D-128). */
   /** A magnetic CIF of the Builder's structure and moments, for VESTA (D-134). */
   mcif(inp: McifInput): string {

@@ -364,8 +364,15 @@
     bondRules: [],        // [{ a, b, min, max }] in Angstrom, VESTA Edit > Bonds (D-141); empty = radii rule
     showVectors: false, // spin arrows appear once an ordering or a moment is chosen (D-128)
     showLabels: false,
+    // Atom labels (D-154): text 'site' (Nd1 to Nd16, Cu1 to Cu16, as VESTA), 'symmetry' (one label per symmetry
+    // site), 'number' (Cu #17, the place in the file) or 'element'; which atoms ('all', 'selected' or an element);
+    // every drawn copy or one per atom; size in px; and whether labels are moved apart (and crowded ones left out).
+    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true, mirror: false, move: false, offsets: {}, values: null },
     showPolyEdges: true,
     isOrtho: true,
+    fov: 38,               // perspective field of view, degrees (D-153)
+    zoomStep: 10,          // percent per zoom step (D-153)
+    dots: { on: false, factor: 1.6, perAtom: 120 }, // dot surfaces around atoms (D-153)
     atomScale: 0.42,
     bondRadius: 0.10,
     bondCutoff: 1.18,
@@ -373,14 +380,19 @@
     vecScale: 0.95,
     vecByMoment: false, // off: every arrow has the same length, whatever the element (D-129)
     showBonds: true,
-    planes: null, // { hkl, polys: [{ n, corners }], d } lattice planes to draw (D-129)
+    planes: [], // [{ hkl, polys: [{ n, corners }], color, opacity }] lattice planes to draw (D-129, colours D-151)
+    fitPlane: null, // { corners (Cartesian), color }: best plane through selected atoms (D-151)
+    vectors: [], // [{ atoms: [atom index], dir: Cartesian vector in A, color }] arrows drawn on atoms (D-151)
     vecTiltDeg: 45,
     magUpColor: '#e11d48',
     magDnColor: '#0284c7',
     magMode: 'collinear',    // collinear | noncollinear
     boundary: { xmin:-0.05, xmax:1.05, ymin:-0.05, ymax:1.05, zmin:-0.05, zmax:1.05 },
+    bondSearch: 'boundary', // boundary | once | molecule: atoms drawn through bonds beyond the box (D-149)
+    cutPlanes: [],          // [{ h, k, l, dist }]: atoms beyond dist (A) from the origin along (hkl) are hidden (D-149)
     speciesConfig: {},       // { El: { color, visible, polyCenter } }
     selectedAtomIndices: [], // indices into structure.atoms
+    symLink: true,           // crystal mode: delete, element and move act on whole symmetry sites, as VESTA (D-143)
     measureQueue: [],        // displayed atom objects clicked during measurement
     measurements: [],        // { type, pts, label }
     symmetryResult: null,
@@ -402,13 +414,95 @@
       selectiveDynamics: !!s.selectiveDynamics,
       polyCenters: [...(s.polyCenters || [])],
       bondOrders: { ...(s.bondOrders || {}) },
-      atoms: s.atoms.map(a => ({
-        el: a.el,
-        frac: [...a.frac],
-        mag: [...(a.mag || [0,0,0])],
-        sel: [...(a.sel || [true,true,true])]
-      }))
+      atoms: s.atoms.map(a => {
+        const c = { el: a.el, frac: [...a.frac], mag: [...(a.mag || [0,0,0])], sel: [...(a.sel || [true,true,true])] };
+        // site label and occupancy from a CIF or the structure parameters table (D-145)
+        if (a.label) c.label = a.label;
+        if (typeof a.occ === 'number' && a.occ < 1) c.occ = a.occ;
+        if (a.style) c.style = { ...a.style }; // per-atom drawing style (D-150)
+        if (a.adp) c.adp = { ...a.adp }; // displacement parameters from a CIF (D-169)
+        return c;
+      })
     };
+  }
+
+  // ---- Symmetry-linked editing (D-143). The cell is kept as every atom (P1, what VASP reads); Linked asks the site
+  // code which atoms are equivalent by symmetry (atoms with different moments never are), and the structural edits
+  // (delete, change element, move) act on each picked atom's whole site, as VESTA does. The selection itself stays
+  // the atoms clicked, so distances, adsorption sites, moments and T/F flags still go by single atoms.
+  const SB = () => window.SiteBridge || null;
+  let orbitCache = { key: '', orbit: null, nOps: 1 };
+  function isCrystalMode() {
+    const r = document.getElementById('studio-root');
+    return !r || r.dataset.mode !== 'molecule';
+  }
+  function linkedOn() { return !!state.symLink && isCrystalMode(); }
+  function orbitLabels(s) {
+    return s.atoms.map(a => {
+      const m = a.mag || [0, 0, 0];
+      const occ = typeof a.occ === 'number' && a.occ < 1 ? `@${a.occ}` : '';
+      return Math.hypot(m[0], m[1], m[2]) > 1e-3 ? `${a.el}${occ}|${m.map(x => x.toFixed(2)).join(',')}` : a.el + occ;
+    });
+  }
+  function currentOrbits() {
+    const s = state.structure;
+    const b = SB();
+    if (!s || !s.atoms.length || !b || !b.orbits || s.atoms.length > 2000) return null;
+    const key = JSON.stringify([s.lattice, s.atoms.map(a => [a.el, a.frac, a.mag])]);
+    if (orbitCache.key !== key) {
+      try {
+        const r = b.orbits(s.lattice, s.atoms.map(a => a.frac), orbitLabels(s));
+        orbitCache = { key, orbit: r.orbit, nOps: r.nOps };
+      } catch (e) {
+        console.error(e);
+        orbitCache = { key, orbit: null, nOps: 1 };
+      }
+    }
+    return orbitCache.orbit ? orbitCache : null;
+  }
+  /** The atoms an edit acts on: with Linked, every atom equivalent to a picked one. */
+  function expandPick(idxs) {
+    if (!linkedOn()) return idxs.slice();
+    const o = currentOrbits();
+    if (!o) return idxs.slice();
+    const want = new Set(idxs.map(i => o.orbit[i]));
+    const out = [];
+    o.orbit.forEach((v, i) => { if (want.has(v)) out.push(i); });
+    // the picked atom first, so single-atom readouts name the one that was clicked
+    return [...idxs.filter(i => out.includes(i)), ...out.filter(i => !idxs.includes(i))];
+  }
+  /** Apply a pick to the selection: Shift adds (a click toggles), Ctrl or Cmd removes, nothing replaces. */
+  function applyPick(e, idxs, click) {
+    const picked = idxs.slice();
+    const b = SB();
+    if (b && b.combineSelection) {
+      state.selectedAtomIndices = b.combineSelection(state.selectedAtomIndices, picked, b.pickMode(e || {}, click));
+    } else if (e && e.shiftKey) {
+      const cur = new Set(state.selectedAtomIndices);
+      const allIn = picked.every(i => cur.has(i));
+      state.selectedAtomIndices = allIn ? state.selectedAtomIndices.filter(i => !picked.includes(i)) : [...state.selectedAtomIndices, ...picked.filter(i => !cur.has(i))];
+    } else {
+      state.selectedAtomIndices = picked;
+    }
+  }
+  /** Atoms a structural edit of the selection changes (the selection, grown to whole sites when Linked). */
+  function editTargets() { return expandPick(state.selectedAtomIndices); }
+  function setSymLink(on, announce) {
+    state.symLink = !!on;
+    try { localStorage.setItem('dft:builder-symlink', on ? '1' : '0'); } catch (e) { /* private window */ }
+    const a = document.getElementById('btn-sym-linked');
+    const p = document.getElementById('btn-sym-p1');
+    if (a) a.setAttribute('aria-pressed', String(!!on));
+    if (p) p.setAttribute('aria-pressed', String(!on));
+    if (!state.structure) return;
+    syncSelectionUI();
+    rebuildScene();
+    if (announce) {
+      const o = on ? currentOrbits() : null;
+      showToast(on
+        ? `Linked by symmetry${o ? ` (${o.nOps} operations in this cell)` : ''}: delete, element and move act on whole sites`
+        : 'Symmetry removed (P1): delete, element and move act on the picked atoms only');
+    }
   }
 
   function pushHistory() {
@@ -425,7 +519,10 @@
     if (r) r.disabled = !state.future || state.future.length === 0;
   }
   function undoStep() {
-    if (state.history.length === 0) return false;
+    if (state.history.length === 0) {
+      showToast('Nothing to undo yet. Undo covers structure edits (atoms, cell, spins), not the view.');
+      return false;
+    }
     if (!state.future) state.future = [];
     state.future.push(cloneStructure(state.structure));
     state.structure = state.history.pop();
@@ -436,7 +533,7 @@
     return true;
   }
   function redoStep() {
-    if (!state.future || state.future.length === 0) return false;
+    if (!state.future || state.future.length === 0) { showToast('Nothing to redo'); return false; }
     state.history.push(cloneStructure(state.structure));
     state.structure = state.future.pop();
     syncHistoryButtons();
@@ -572,6 +669,8 @@
     const lines = text.replace(/\r/g,'').split('\n');
     const symOps = [];
     const baseAtoms = [];
+    // anisotropic displacement parameters by site label (D-169): U11 U22 U33 U12 U13 U23 in Å² (B divided by 8 pi^2)
+    const aniso = new Map();
     let i = 0;
     while (i < lines.length) {
       const line = lines[i].trim();
@@ -598,12 +697,25 @@
             if (expr && expr.includes(',')) symOps.push(expr);
           });
         }
+        const aLbl = cols.indexOf('_atom_site_aniso_label');
+        if (aLbl >= 0) {
+          const kind = cols.includes('_atom_site_aniso_u_11') ? 'u' : (cols.includes('_atom_site_aniso_b_11') ? 'b' : null);
+          const ix = kind ? ['11', '22', '33', '12', '13', '23'].map((k) => cols.indexOf(`_atom_site_aniso_${kind}_${k}`)) : [];
+          if (kind && ix.every((k) => k >= 0)) rows.forEach((r) => {
+            const toks = r.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/g) || [];
+            const v = ix.map((k) => cleanNum(toks[k]) / (kind === 'b' ? 8 * Math.PI * Math.PI : 1));
+            if (toks[aLbl] && v.every((x) => Number.isFinite(x))) aniso.set(toks[aLbl].replace(/['"]/g, ''), v);
+          });
+        }
         const xCol = cols.indexOf('_atom_site_fract_x');
         const yCol = cols.indexOf('_atom_site_fract_y');
         const zCol = cols.indexOf('_atom_site_fract_z');
         if (xCol >= 0 && yCol >= 0 && zCol >= 0) {
           const symTypeCol = cols.indexOf('_atom_site_type_symbol');
           const lblCol = cols.indexOf('_atom_site_label');
+          const occCol = cols.indexOf('_atom_site_occupancy');
+          const uCol = cols.indexOf('_atom_site_u_iso_or_equiv');
+          const bCol = cols.indexOf('_atom_site_b_iso_or_equiv');
           rows.forEach(r => {
             const toks = r.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/g) || [];
             if (toks.length <= Math.max(xCol, yCol, zCol)) return;
@@ -611,7 +723,10 @@
             const elMatch = rawEl.match(/^([A-Z][a-z]?)/);
             const el = elMatch ? elMatch[1] : 'X';
             const fx = cleanNum(toks[xCol]), fy = cleanNum(toks[yCol]), fz = cleanNum(toks[zCol]);
-            if (!isNaN(fx) && !isNaN(fy) && !isNaN(fz)) baseAtoms.push({ el, frac:[wrap01(fx), wrap01(fy), wrap01(fz)] });
+            const label = lblCol >= 0 ? toks[lblCol].replace(/['"]/g,'') : '';
+            const occ = occCol >= 0 ? cleanNum(toks[occCol]) : 1;
+            const uiso = uCol >= 0 ? cleanNum(toks[uCol]) : (bCol >= 0 ? cleanNum(toks[bCol]) / (8 * Math.PI * Math.PI) : NaN);
+            if (!isNaN(fx) && !isNaN(fy) && !isNaN(fz)) baseAtoms.push({ el, label, occ: occ > 0 && occ < 1 - 1e-6 ? occ : 1, frac:[wrap01(fx), wrap01(fy), wrap01(fz)], uiso: uiso > 0 ? uiso : null });
           });
         }
       } else {
@@ -619,6 +734,10 @@
       }
     }
     if (baseAtoms.length === 0) throw new Error('No _atom_site_fract_* found in CIF');
+    baseAtoms.forEach((ba) => {
+      if (ba.label && aniso.has(ba.label)) ba.adp = { u: aniso.get(ba.label) };
+      else if (ba.uiso) ba.adp = { iso: ba.uiso };
+    });
 
     // Expand symmetry operations safely
     function evalSymExpr(expr, x, y, z) {
@@ -642,10 +761,19 @@
     for (const ba of baseAtoms) {
       for (const op of ops) {
         const f = evalSymExpr(op, ba.frac[0], ba.frac[1], ba.frac[2]);
-        const dup = atoms.some(a => pbcDist(a.frac, f, L) < 0.08);
-        if (!dup) atoms.push({ el: ba.el, frac: f, mag:[0,0,0], sel:[true,true,true] });
+        // A different element on the same spot is a mixed (partly occupied) site, kept as both atoms (D-145).
+        const dup = atoms.some(a => a.el === ba.el && pbcDist(a.frac, f, L) < 0.08);
+        if (dup) continue;
+        const at = { el: ba.el, frac: f, mag:[0,0,0], sel:[true,true,true] };
+        if (ba.label && ba.label !== ba.el) at.label = ba.label;
+        if (ba.occ < 1) at.occ = ba.occ;
+        // with the operation that made this atom and the cell they refer to, to turn the ellipsoid
+        if (ba.adp) at.adp = { ...ba.adp, op, lattice: L.map((r) => [...r]) };
+        atoms.push(at);
       }
     }
+    const partial = atoms.filter(x => x.occ).length;
+    if (partial) logConsole(`${partial} atoms of this CIF are on partly occupied sites (occupancy below 1). A POSCAR has no occupancy, so VASP would count each as a whole atom: build an ordered supercell before a calculation (Atoms tab, Structure parameters).`, 'warn');
     return { name: fallbackName || 'Imported CIF', cifSG: sgName, lattice: L, selectiveDynamics: false, polyCenters: [], atoms };
   }
 
@@ -730,10 +858,22 @@
       '_atom_site_type_symbol',
       '_atom_site_fract_x',
       '_atom_site_fract_y',
-      '_atom_site_fract_z'
+      '_atom_site_fract_z',
+      '_atom_site_occupancy'
     ];
-    s.atoms.forEach((a, i) => {
-      lines.push(`${a.el}${i+1} ${a.el} ${a.frac[0].toFixed(6)} ${a.frac[1].toFixed(6)} ${a.frac[2].toFixed(6)}`);
+    // Labels: the ones set in the structure parameters table or read from a CIF, else El + a number per element.
+    const seen = new Map();
+    const used = new Set(s.atoms.map(a => a.label).filter(Boolean));
+    s.atoms.forEach((a) => {
+      let label = a.label;
+      if (!label) {
+        let n = seen.get(a.el) || 0;
+        do { n++; } while (used.has(`${a.el}${n}`));
+        seen.set(a.el, n);
+        label = `${a.el}${n}`;
+      }
+      const occ = typeof a.occ === 'number' && a.occ < 1 ? a.occ : 1;
+      lines.push(`${label} ${a.el} ${a.frac[0].toFixed(6)} ${a.frac[1].toFixed(6)} ${a.frac[2].toFixed(6)} ${occ.toFixed(4)}`);
     });
     return lines.join('\n') + '\n';
   }
@@ -1344,6 +1484,7 @@
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camState.quat);
 
     perspCam.aspect = aspect;
+    perspCam.fov = state.fov;
     perspCam.position.copy(camState.target).add(offset);
     perspCam.up.copy(up);
     perspCam.lookAt(camState.target);
@@ -1472,6 +1613,49 @@
   const momentSig = () => (state.structure ? state.structure.atoms.map((a) => a.mag.map((x) => x.toFixed(3)).join(',')).join(';') : '');
   let magTag = null;
 
+  const sceneOverlays = [];
+  // Atoms drawn as ellipsoids (D-169): a function of the atom index giving { axes, radii } or null for a ball.
+  let atomShape = null;
+  // Asymmetric unit view (symmetryTools.ts, D-146): draw only these atoms, one copy each in the cell. It holds while
+  // the atom count is the one it was set for; any edit that changes the count drops it.
+  let atomFilter = null;
+  // Per-atom style (D-150, VESTA's style of one site): an atom may carry style { color, r, polyOp, hidden } that
+  // overrides its element's colour, its ball radius (Angstrom), the opacity of the polyhedron around it, or hides it.
+  // Kept on the structure (so undo covers it) but never written to a file: it changes only the drawing.
+  function atomCfg(a) {
+    const base = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
+    return a.style && a.style.color ? { ...base, color: a.style.color } : base;
+  }
+  const atomStyle = (i) => (state.structure && state.structure.atoms[i] && state.structure.atoms[i].style) || null;
+
+  // Cutoff planes and the bond search beyond the boundary box (D-149, VESTA's Boundary dialog). The planes hide
+  // atoms of the box beyond a distance along (hkl); the search then adds atoms bonded to those drawn, one step or
+  // until each molecule is whole, from neighbouring cells. Skipped while only chosen atoms are drawn.
+  function extendBoundary(s, L) {
+    const B = window.SiteBridge && window.SiteBridge.boundary;
+    const note = document.getElementById('bnd-search-note');
+    if (note) note.textContent = '';
+    if (!B || atomFilter) return;
+    if (state.cutPlanes.length) displayedAtoms = displayedAtoms.filter((da) => B.insideCutoff(L, state.cutPlanes, da.frac));
+    if (state.bondSearch === 'boundary' || state.styleMode === 'spacefill' || !displayedAtoms.length) return;
+    const visible = (el) => { const c = state.speciesConfig[el]; return !c || c.visible !== false; };
+    const shown = (i) => visible(s.atoms[i].el) && !(s.atoms[i].style && s.atoms[i].style.hidden);
+    const els = [...new Set(s.atoms.map((a) => a.el))].filter(visible);
+    let reach = 0;
+    els.forEach((x) => els.forEach((y) => { reach = Math.max(reach, bondRange(x, y)[1]); }));
+    const start = displayedAtoms.map((da) => ({ i: da.origIdx, n: [Math.round(da.frac[0] - s.atoms[da.origIdx].frac[0]), Math.round(da.frac[1] - s.atoms[da.origIdx].frac[1]), Math.round(da.frac[2] - s.atoms[da.origIdx].frac[2])] }));
+    const r = B.bondSearch(L, s.atoms.map((a) => a.frac), start, (i, j, d) => shown(i) && shown(j) && bonded(s.atoms[i].el, s.atoms[j].el, d), reach, state.bondSearch, 3000);
+    r.added.forEach(({ i, n }) => {
+      const a = s.atoms[i];
+      const frac = [a.frac[0] + n[0], a.frac[1] + n[1], a.frac[2] + n[2]];
+      const cfg = atomCfg(a);
+      displayedAtoms.push({ origIdx: i, el: a.el, frac, cart: fracToCart(frac, L), mag: a.mag, sel: a.sel, cfg, beyond: true });
+    });
+    if (note) note.textContent = r.capped
+      ? 'The bonds form a network without an end (a framework or a chain), so the search stopped at 3000 atoms. Use one step instead.'
+      : r.added.length ? `${r.added.length} atom${r.added.length === 1 ? '' : 's'} added through bonds beyond the boundary.` : '';
+  }
+
   function rebuildScene() {
     invalidate();
     clearGroup(rootGroup);
@@ -1487,16 +1671,21 @@
     const iyMin = Math.floor(bnd.ymin) - 1, iyMax = Math.ceil(bnd.ymax) + 1;
     const izMin = Math.floor(bnd.zmin) - 1, izMax = Math.ceil(bnd.zmax) + 1;
 
+    if (atomFilter && atomFilter.n !== s.atoms.length) atomFilter = null;
     s.atoms.forEach((a, origIdx) => {
-      const cfg = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
-      if (!cfg.visible) return;
+      const cfg = atomCfg(a);
+      if (!cfg.visible || (a.style && a.style.hidden)) return;
+      if (atomFilter && !atomFilter.idx.has(origIdx)) return;
       for (let ix=ixMin; ix<=ixMax; ix++) {
+        if (atomFilter && ix !== 0) continue;
         const fx = a.frac[0] + ix;
         if (fx < bnd.xmin - 1e-4 || fx > bnd.xmax + 1e-4) continue;
         for (let iy=iyMin; iy<=iyMax; iy++) {
+          if (atomFilter && iy !== 0) continue;
           const fy = a.frac[1] + iy;
           if (fy < bnd.ymin - 1e-4 || fy > bnd.ymax + 1e-4) continue;
           for (let iz=izMin; iz<=izMax; iz++) {
+            if (atomFilter && iz !== 0) continue;
             const fz = a.frac[2] + iz;
             if (fz < bnd.zmin - 1e-4 || fz > bnd.zmax + 1e-4) continue;
             const cart = fracToCart([fx, fy, fz], L);
@@ -1505,19 +1694,32 @@
         }
       }
     });
+    extendBoundary(s, L);
 
     // 2. Render Atoms
     const isWire = state.styleMode === 'wireframe';
     const isStick = state.styleMode === 'stick';
     const isSpace = state.styleMode === 'spacefill';
 
+    // With Linked, atoms equivalent to a selected one get a fainter halo: an edit changes them too.
+    const linkedSet = (linkedOn() && state.selectedAtomIndices.length) ? new Set(editTargets()) : null;
     displayedAtoms.forEach((da, dIdx) => {
       const info = getElInfo(da.el);
-      const rad = isSpace ? info.r * 1.15 : (isStick ? state.bondRadius * 1.05 : (isWire ? 0.08 : info.r * state.atomScale));
+      const st = atomStyle(da.origIdx);
+      const ri = st && st.r > 0 ? st.r : info.r;
+      const rad = isSpace ? ri * 1.15 : (isStick ? state.bondRadius * 1.05 : (isWire ? 0.08 : ri * (st && st.r > 0 ? 1 : state.atomScale)));
       const mat = glossy(da.cfg.color);
       const mesh = new THREE.Mesh(sphereGeo, mat);
       mesh.position.set(da.cart[0], da.cart[1], da.cart[2]);
       mesh.scale.setScalar(rad);
+      const shp = atomShape && !isWire ? atomShape(da.origIdx) : null;
+      if (shp) {
+        // the unit sphere carried onto the ellipsoid's axes; scale.x keeps the largest semi-axis for label spacing
+        const [e1, e2, e3] = shp.axes, [r1, r2, r3] = shp.radii, c = da.cart;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.set(e1[0] * r1, e2[0] * r2, e3[0] * r3, c[0], e1[1] * r1, e2[1] * r2, e3[1] * r3, c[1], e1[2] * r1, e2[2] * r2, e3[2] * r3, c[2], 0, 0, 0, 1);
+        mesh.scale.setScalar(Math.max(r1, r2, r3));
+      }
       mesh.userData = { dIdx, origIdx: da.origIdx };
       rootGroup.add(mesh);
       atomMeshes.push(mesh);
@@ -1530,8 +1732,38 @@
         halo.position.copy(mesh.position);
         halo.scale.setScalar(rad * 1.28);
         rootGroup.add(halo);
+      } else if (linkedSet && linkedSet.has(da.origIdx)) {
+        const haloMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true, transparent: true, opacity: 0.3 });
+        const halo = new THREE.Mesh(sphereGeo, haloMat);
+        halo.position.copy(mesh.position);
+        halo.scale.setScalar(rad * 1.2);
+        rootGroup.add(halo);
       }
     });
+
+    // 2b. Dot surfaces (D-153): points spread evenly on a sphere around each drawn atom (a Fibonacci lattice).
+    if (state.dots.on && displayedAtoms.length) {
+      const n = state.dots.perAtom;
+      const unitPts = [];
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let k = 0; k < n; k++) {
+        const y = 1 - (2 * (k + 0.5)) / n;
+        const rr = Math.sqrt(1 - y * y);
+        unitPts.push([Math.cos(golden * k) * rr, y, Math.sin(golden * k) * rr]);
+      }
+      const byColor = new Map();
+      displayedAtoms.slice(0, 4000).forEach((da) => {
+        const r = (da.mesh ? da.mesh.scale.x : getElInfo(da.el).r) * state.dots.factor;
+        const arr = byColor.get(da.cfg.color) || [];
+        unitPts.forEach((u) => arr.push(da.cart[0] + u[0] * r, da.cart[1] + u[1] * r, da.cart[2] + u[2] * r));
+        byColor.set(da.cfg.color, arr);
+      });
+      byColor.forEach((arr, color) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        rootGroup.add(new THREE.Points(g, new THREE.PointsMaterial({ color, size: 2, sizeAttenuation: false })));
+      });
+    }
 
     // 3. Compute & Render Bonds (and Neighbor list for Polyhedra)
     const neighbors = displayedAtoms.map(() => []);
@@ -1602,9 +1834,10 @@
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
         geo.computeVertexNormals();
+        const pst = atomStyle(da.origIdx);
         const mat = glossy(da.cfg.color, {
           transparent: true,
-          opacity: state.polyOpacity,
+          opacity: pst && typeof pst.polyOp === 'number' ? pst.polyOp : state.polyOpacity,
           shininess: 30,
           side: THREE.DoubleSide,
           depthWrite: false
@@ -1619,6 +1852,7 @@
     }
 
     // 5. Render Magnetic Moment Vectors (3D Arrows)
+    arrowSegs = [];
     if (state.showVectors) {
       // Same length for every arrow unless the reader asks for |m| scaling, so a large atom (a rare earth) does
       // not get a longer arrow than a small one (D-129).
@@ -1641,6 +1875,7 @@
         const tip = start.clone().addScaledVector(dir, totalLen);
 
         addCylinderSegment(start, shaftEnd, 0.095, col);
+        arrowSegs.push({ start: start.toArray(), tip: tip.toArray(), dIdx: displayedAtoms.indexOf(da) });
         const coneMat = glossy(col);
         const cone = new THREE.Mesh(coneGeo, coneMat);
         cone.position.copy(shaftEnd).lerp(tip, 0.5);
@@ -1698,19 +1933,41 @@
     }
 
     // 6b. Lattice planes (hkl) cutting the unit cell (D-129)
-    if (state.planes && state.planes.polys.length) {
-      const pm = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
-      state.planes.polys.forEach(pl => {
-        const pts = pl.corners.map(f => fracToCart(f, L));
-        const pos = [];
-        for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        rootGroup.add(new THREE.Mesh(g, pm));
-        const loop = pts.concat([pts[0]]).map(p => new THREE.Vector3(...p));
-        rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color: 0x7c3aed })));
+    const drawPolygon = (pts, color, opacity) => {
+      const pos = [];
+      for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      rootGroup.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })));
+      const loop = pts.concat([pts[0]]).map(p => new THREE.Vector3(...p));
+      rootGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop), new THREE.LineBasicMaterial({ color })));
+    };
+    state.planes.forEach((pl) => pl.polys.forEach((poly) => drawPolygon(poly.corners.map(f => fracToCart(f, L)), pl.color, pl.opacity)));
+    // the best plane through selected atoms (D-151)
+    if (state.fitPlane) drawPolygon(state.fitPlane.corners, state.fitPlane.color, 0.35);
+    // 6b'. Vectors from the Vectors card (D-151): one arrow per drawn copy of each atom, starting at its centre.
+    state.vectors.forEach((vec) => {
+      const len = vNorm(vec.dir);
+      if (!(len > 1e-6) || vec.n !== s.atoms.length) return; // atoms added or removed: the indices no longer hold
+      const on = new Set(vec.atoms);
+      const dir = new THREE.Vector3(vec.dir[0] / len, vec.dir[1] / len, vec.dir[2] / len);
+      const headLen = Math.min(0.5, len * 0.3);
+      displayedAtoms.forEach((da) => {
+        if (!on.has(da.origIdx)) return;
+        const start = new THREE.Vector3(...da.cart);
+        const shaftEnd = start.clone().addScaledVector(dir, len - headLen);
+        const tip = start.clone().addScaledVector(dir, len);
+        addCylinderSegment(start, shaftEnd, 0.07, vec.color);
+        const cone = new THREE.Mesh(coneGeo, glossy(vec.color));
+        cone.position.copy(shaftEnd).lerp(tip, 0.5);
+        cone.scale.set(0.18, headLen, 0.18);
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        rootGroup.add(cone);
       });
-    }
+    });
+
+    // 6c. Drawings from site modules, such as the Volume tab's isosurfaces and slices (volume.ts, D-144)
+    sceneOverlays.forEach(fn => { try { fn(rootGroup, THREE, L); } catch (e) { console.error(e); } });
 
     // 7. Render Active Measurement Picking Markers (P1, P2, P3...) & Completed 3D Lines
     state.measureQueue.forEach((qa) => {
@@ -1792,6 +2049,113 @@
     rootGroup.add(mesh);
   }
 
+  // Magnetic moment arrows as drawn (world start and tip, and the drawn atom they sit on), so labels keep off them.
+  let arrowSegs = [];
+  // What the last label pass drew (for the note under the settings, and tests).
+  let labelStats = { drawn: 0, hidden: 0, texts: [] };
+
+  // The text of each atom's label (D-154), from the shared helper so the view, the structure parameters table and
+  // the CIF writer number sites the same way.
+  function labelTexts(s) {
+    const b = SB();
+    const mode = state.labels.text;
+    if (b && b.labels) {
+      const o = mode === 'symmetry' ? currentOrbits() : null;
+      const prop = mode === 'moment' || mode === 'value';
+      const base = b.labels.atomLabels(s.atoms, o ? o.orbit : null, mode === 'symmetry' || prop ? 'site' : mode);
+      // a property after the label (D-167): the magnetic moment, or a value per atom such as a Bader charge
+      if (mode === 'moment')
+        return b.labels.labelsWithValues(base, s.atoms.map((a) => {
+          const m = a.mag || [0, 0, 0];
+          return Math.abs(m[0]) < 1e-9 && Math.abs(m[1]) < 1e-9 ? m[2] : m;
+        }));
+      if (mode === 'value') {
+        const v = state.labels.values;
+        return v && v.owner === s && v.byAtom.length === s.atoms.length ? b.labels.labelsWithValues(base, v.byAtom) : base;
+      }
+      return base;
+    }
+    return s.atoms.map((a, i) => `${a.el}${i + 1}`);
+  }
+  // Mirror-image copies (D-166): atoms that only an improper operation (inversion, mirror, glide, rotoinversion)
+  // makes from the first atom of their symmetry site get a trailing asterisk.
+  let mirrorCache = { key: '', marks: null };
+  function mirrorMarks(s) {
+    const b = SB();
+    if (!s || !s.atoms.length || !b || !b.enantiomorphs || s.atoms.length > 2000) return null;
+    const key = JSON.stringify([s.lattice, s.atoms.map(a => [a.el, a.frac, a.mag])]);
+    if (mirrorCache.key !== key) {
+      try { mirrorCache = { key, marks: b.enantiomorphs(s.lattice, s.atoms.map(a => a.frac), orbitLabels(s)) }; }
+      catch (e) { console.error(e); mirrorCache = { key, marks: null }; }
+    }
+    return mirrorCache.marks;
+  }
+
+  // Which drawn atoms get a label: the chosen atoms, and every copy or only the copy inside the cell.
+  function labelledAtoms() {
+    const L = state.labels;
+    const sel = new Set(state.selectedAtomIndices);
+    const keep = displayedAtoms.map((da) => {
+      if (L.which === 'selected') return sel.has(da.origIdx);
+      if (L.which !== 'all') return da.el === L.which;
+      return true;
+    });
+    if (L.copies === 'one') {
+      const seen = new Map();
+      displayedAtoms.forEach((da, k) => {
+        if (!keep[k]) return;
+        const inCell = da.frac.every((x) => x >= -1e-6 && x < 1 - 1e-6);
+        const prev = seen.get(da.origIdx);
+        if (prev === undefined || (inCell && !prev.inCell)) seen.set(da.origIdx, { k, inCell });
+      });
+      const one = new Set([...seen.values()].map((v) => v.k));
+      return displayedAtoms.map((_, k) => one.has(k));
+    }
+    return keep;
+  }
+
+  // Moving labels by hand (D-167, as Mercury's Move Labels): each drawn copy is keyed by its atom and its cell, and a
+  // moved label keeps its offset in screen pixels from the place the layout gave it, so it follows its atom when the
+  // view turns. Drag a label, or Tab to it and use the arrow keys (Shift for bigger steps).
+  const labelKey = (da) => `${da.origIdx}:${da.frac.map((x) => Math.floor(x + 1e-6)).join(',')}`;
+  function makeLabelMovable(el, key, text, at) {
+    const L = state.labels;
+    el.style.pointerEvents = 'auto';
+    el.style.cursor = 'move';
+    el.style.touchAction = 'none';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `Label ${text}: drag it, or use the arrow keys, to move it`);
+    const setOff = (dx, dy) => {
+      L.offsets[key] = [dx, dy];
+      el.style.left = `${at.x + dx}px`;
+      el.style.top = `${at.y + dy}px`;
+      invalidate();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.setPointerCapture(e.pointerId);
+      el.focus({ preventScroll: true });
+      const start = L.offsets[key] || [0, 0];
+      const x0 = e.clientX, y0 = e.clientY;
+      const move = (ev) => setOff(start[0] + ev.clientX - x0, start[1] + ev.clientY - y0);
+      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 16 : 4;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const o = L.offsets[key] || [0, 0];
+      setOff(o[0] + d[0], o[1] + d[1]);
+    });
+  }
+
   // Projected 2D Labels (Atom Labels & Measurement Badges)
   function updateProjectedLabels() {
     invalidate();
@@ -1806,19 +2170,82 @@
       return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
     };
 
-    if (state.showLabels) {
-      displayedAtoms.forEach(da => {
+    labelStats = { drawn: 0, hidden: 0, texts: [] };
+    syncLabelControls();
+    if (state.showLabels && state.structure) {
+      const L = state.labels;
+      // offsets moved by hand belong to the structure they were made on
+      if (L.offsetsOwner !== state.structure) { L.offsets = {}; L.offsetsOwner = state.structure; }
+      let texts = labelTexts(state.structure);
+      const marks = L.mirror ? mirrorMarks(state.structure) : null;
+      if (marks) texts = texts.map((t, i) => (marks[i] ? `${t}*` : t));
+      labelStats.mirrored = marks ? marks.filter(Boolean).length : 0;
+      const want = labelledAtoms();
+      const camPos = activeCam.position;
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(activeCam.quaternion);
+      const b = SB();
+      const cands = [];
+      const ks = [];
+      const labelKeys = [];
+      displayedAtoms.forEach((da, k) => {
+        if (!want[k]) return;
         const p = projectPt(da.cart);
-        if (!p) return;
+        if (!p || p.x < -40 || p.y < -20 || p.x > w + 40 || p.y > h + 20) return;
+        const rad = da.mesh ? da.mesh.scale.x : getElInfo(da.el).r * state.atomScale;
+        const edge = projectPt(new THREE.Vector3(...da.cart).addScaledVector(right, rad).toArray());
+        const rPx = edge ? Math.hypot(edge.x - p.x, edge.y - p.y) : 6;
+        const text = texts[da.origIdx] || da.el;
+        labelKeys.push(labelKey(da));
+        // monospaced: about 0.62 em a character, plus the padding
+        cands.push({ x: p.x, y: p.y, r: Math.min(rPx, 60), w: text.length * L.size * 0.62 + 8, h: L.size + 5, depth: camPos.distanceTo(new THREE.Vector3(...da.cart)), text, away: [0, 0] });
+        ks.push(k);
+      });
+      // arrows on screen: labels keep off them, and an atom's own label goes to the side away from its arrow
+      const segs = [];
+      arrowSegs.forEach((a) => {
+        const p0 = projectPt(a.start), p1 = projectPt(a.tip);
+        if (!p0 || !p1) return;
+        segs.push([p0.x, p0.y, p1.x, p1.y]);
+        const ci = ks.indexOf(a.dIdx);
+        if (ci >= 0) cands[ci].away = [p1.x - p0.x, p1.y - p0.y];
+      });
+      const pos = b && b.labels ? b.labels.placeLabels(cands, L.spread ? segs : [], 3, L.spread) : cands.map((c) => ({ x: c.x + c.r + 3, y: c.y - c.h / 2 }));
+      // farther labels first in the page, so nearer ones sit on top where they still touch
+      const order = cands.map((_, i) => i).sort((i, j) => cands[j].depth - cands[i].depth);
+      const focusKey = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('atom-label') ? document.activeElement.dataset.key : null;
+      order.forEach((i) => {
+        const c = cands[i];
+        const key = labelKeys[i];
+        // a label moved by hand (D-167) keeps its offset from where it was placed, and is never left out
+        const off = L.offsets[key];
+        const at = pos[i] || (off ? { x: c.x + c.r + 3, y: c.y - c.h / 2 } : null);
+        if (!at) { labelStats.hidden++; return; }
         const el = document.createElement('div');
-        el.className = 'absolute text-[10px] font-mono-code font-bold px-1 rounded shadow-xs';
-        el.style.left = `${p.x + 6}px`;
-        el.style.top = `${p.y - 10}px`;
+        el.className = 'absolute font-mono-code font-bold px-1 rounded shadow-xs atom-label';
+        el.dataset.key = key;
+        el.style.fontSize = `${L.size}px`;
+        el.style.lineHeight = `${L.size + 5}px`;
+        el.style.left = `${at.x + (off ? off[0] : 0)}px`;
+        el.style.top = `${at.y + (off ? off[1] : 0)}px`;
+        if (L.move) makeLabelMovable(el, key, c.text, at);
         el.style.background = state.dark ? 'rgba(38,38,36,0.8)' : 'rgba(250,249,245,0.85)';
         el.style.color = state.dark ? '#f5f4ef' : '#141413';
-        el.textContent = `${da.el}${da.origIdx + 1}`;
+        el.textContent = c.text;
         overlay.appendChild(el);
+        labelStats.drawn++;
+        labelStats.texts.push(c.text);
+        if (key === focusKey && L.move) el.focus({ preventScroll: true });
       });
+    }
+    const note = document.getElementById('lbl-note');
+    if (note) {
+      note.textContent = !state.showLabels ? '' : labelStats.hidden
+        ? `${labelStats.drawn} labels shown; ${labelStats.hidden} left out because they would cover other labels or arrows. Zoom in, label fewer atoms or untick Keep labels apart to see them.`
+        : `${labelStats.drawn} labels shown.`;
+      if (state.showLabels && state.labels.mirror)
+        note.textContent += labelStats.mirrored
+          ? ` ${labelStats.mirrored} atom${labelStats.mirrored === 1 ? ' is a mirror-image copy' : 's are mirror-image copies'} (marked *).`
+          : ' No atom is a mirror-image copy.';
     }
 
     state.measurements.forEach(meas => {
@@ -1909,9 +2336,50 @@
   let isDragging = false, dragMoved = false, prevX = 0, prevY = 0, activeButton = 0;
 
   renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  // Region tool (D-143): a box dragged over the view selects every atom drawn inside it.
+  const boxEl = document.getElementById('box-select');
+  let boxStart = null;
+  function boxRectLocal(e) {
+    const r = container.getBoundingClientRect();
+    return { x0: boxStart.x - r.left, y0: boxStart.y - r.top, x1: e.clientX - r.left, y1: e.clientY - r.top };
+  }
+  function drawBox(e) {
+    if (!boxEl || !boxStart) return;
+    const b = boxRectLocal(e);
+    boxEl.style.left = `${Math.min(b.x0, b.x1)}px`;
+    boxEl.style.top = `${Math.min(b.y0, b.y1)}px`;
+    boxEl.style.width = `${Math.abs(b.x1 - b.x0)}px`;
+    boxEl.style.height = `${Math.abs(b.y1 - b.y0)}px`;
+    boxEl.hidden = false;
+  }
+  function finishBox(e) {
+    if (boxEl) boxEl.hidden = true;
+    if (!boxStart) return;
+    const rect = boxRectLocal(e);
+    boxStart = null;
+    const cr = container.getBoundingClientRect();
+    rootGroup.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    const pts = displayedAtoms.filter(da => da.mesh).map(da => {
+      da.mesh.getWorldPosition(v);
+      v.project(activeCam);
+      return { x: (v.x + 1) / 2 * cr.width, y: (1 - v.y) / 2 * cr.height, idx: da.origIdx };
+    });
+    const b = SB();
+    const hits = b && b.inRect ? b.inRect(pts, rect) : pts.filter(p =>
+      p.x >= Math.min(rect.x0, rect.x1) && p.x <= Math.max(rect.x0, rect.x1) &&
+      p.y >= Math.min(rect.y0, rect.y1) && p.y <= Math.max(rect.y0, rect.y1)).map(p => p.idx);
+    applyPick(e, [...new Set(hits)], false);
+    logConsole(`Region: ${hits.length} atom(s) inside the box; ${state.selectedAtomIndices.length} selected`);
+    syncSelectionUI();
+    renderAtomsTable();
+    rebuildScene();
+  }
+
   renderer.domElement.addEventListener('pointerdown', e => {
     isDragging = true;
     dragMoved = false;
+    boxStart = state.tool === 'box' && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
     prevX = e.clientX;
     prevY = e.clientY;
     activeButton = e.button;
@@ -1927,6 +2395,7 @@
     prevY = e.clientY;
 
     const mode = activeButton === 2 ? 'pan' : (activeButton === 1 ? 'zoom' : state.tool);
+    if (mode === 'box') { if (dragMoved) drawBox(e); return; }
     if (mode === 'rotate' || (mode === 'select' && dragMoved) || (['distance','angle','dihedral'].includes(mode) && dragMoved)) {
       const speed = 0.0075;
       const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), -dx * speed);
@@ -1950,9 +2419,51 @@
   renderer.domElement.addEventListener('pointerup', e => {
     if (!isDragging) return;
     isDragging = false;
+    if (state.tool === 'box' && activeButton === 0 && dragMoved) { finishBox(e); return; }
+    boxStart = null;
+    if (boxEl) boxEl.hidden = true;
     if (!dragMoved && activeButton === 0) {
       handleViewportClick(e);
     }
+  });
+
+  // Zoom by a step, in or out (D-153): the buttons, + and - on the view, and the wheel share it.
+  function zoomStep(dir) {
+    const f = dir > 0 ? 1 / (1 + state.zoomStep / 100) : 1 + state.zoomStep / 100;
+    camState.orthoSize = Math.max(1.2, Math.min(80, camState.orthoSize * f));
+    camState.dist = Math.max(3, Math.min(180, camState.dist * f));
+    updateCameraTransform();
+  }
+  // Rotate by the step angle about a screen axis (D-153): the arrow buttons and, with the view focused, the keys.
+  function rotateStep(dir) {
+    const deg = Math.min(180, Math.max(0.1, parseFloat(document.getElementById('step-angle').value) || 90));
+    const rad = deg * Math.PI / 180;
+    const axes = { left: [0, 1, 0, 1], right: [0, 1, 0, -1], up: [1, 0, 0, 1], down: [1, 0, 0, -1], ccw: [0, 0, 1, 1], cw: [0, 0, 1, -1] };
+    const a = axes[dir];
+    if (!a) return;
+    camState.quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(a[0], a[1], a[2]), a[3] * rad)).normalize();
+    updateCameraTransform();
+  }
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', 'Structure view. With the view focused, the arrow keys rotate by the step angle, Shift with left and right rolls, plus and minus zoom.');
+  renderer.domElement.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    const map = { ArrowLeft: e.shiftKey ? 'ccw' : 'left', ArrowRight: e.shiftKey ? 'cw' : 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    if (map[k]) { e.preventDefault(); rotateStep(map[k]); return; }
+    if (k === '+' || k === '=') { e.preventDefault(); zoomStep(1); }
+    else if (k === '-' || k === '_') { e.preventDefault(); zoomStep(-1); }
+  });
+  document.getElementById('btn-zoom-in')?.addEventListener('click', () => zoomStep(1));
+  document.getElementById('btn-zoom-out')?.addEventListener('click', () => zoomStep(-1));
+  document.getElementById('zoom-step')?.addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    if (v >= 1 && v <= 100) state.zoomStep = v; else e.target.value = String(state.zoomStep);
+  });
+  document.getElementById('persp-fov')?.addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    if (v >= 10 && v <= 90) { state.fov = v; updateCameraTransform(); } else e.target.value = String(state.fov);
   });
 
   renderer.domElement.addEventListener('wheel', e => {
@@ -1972,7 +2483,7 @@
     raycaster.setFromCamera(mouse, activeCam);
     const hits = raycaster.intersectObjects(atomMeshes, false);
     if (hits.length === 0) {
-      if (state.tool === 'select' && !e.shiftKey) {
+      if ((state.tool === 'select' || state.tool === 'box') && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         state.selectedAtomIndices = [];
         syncSelectionUI();
         rebuildScene();
@@ -2028,14 +2539,8 @@
       return;
     }
 
-    // Select atom
-    if (e.shiftKey) {
-      const pos = state.selectedAtomIndices.indexOf(origIdx);
-      if (pos >= 0) state.selectedAtomIndices.splice(pos, 1);
-      else state.selectedAtomIndices.push(origIdx);
-    } else {
-      state.selectedAtomIndices = [origIdx];
-    }
+    // Select the atom (with Linked, the whole symmetry-equivalent site)
+    applyPick(e, [origIdx], true);
     logConsole(
       `Atom #${origIdx+1} [${atom.el}] frac=(${atom.frac.map(x=>x.toFixed(4)).join(', ')}) ` +
       `mag=(${atom.mag.map(x=>x.toFixed(2)).join(', ')}) μB sel=(${atom.sel.map(b=>b?'T':'F').join(' ')})`
@@ -2134,20 +2639,30 @@
     hud.classList.remove('hidden');
     hud.classList.add('flex');
 
+    // With Linked, say how many atoms an edit will change, so a whole-site delete is never a surprise.
+    const targets = linkedOn() ? expandPick(sel) : sel;
+    const linkNote = targets.length > sel.length
+      ? ` · Linked: edits change all ${targets.length} equivalent atoms (P1 below for one)`
+      : '';
     if (sel.length === 1) {
       const a = state.structure.atoms[sel[0]];
-      infoEl.textContent = `#${sel[0]+1} ${a.el} (${a.frac.map(x=>x.toFixed(3)).join(', ')}) [${a.sel.map(b=>b?'T':'F').join('')}]`;
+      // An atom on a cell face, edge or corner is drawn once per touching cell (VESTA's boundary); every copy
+      // lights up, but they are one atom, and Delete removes that one atom.
+      // To remove only one of those balls, the copies must become different atoms: a supercell does that.
+      const copies = displayedAtoms.filter(d => d.origIdx === sel[0]).length;
+      infoEl.textContent = `#${sel[0]+1} ${a.el} (${a.frac.map(x=>x.toFixed(3)).join(', ')}) [${a.sel.map(b=>b?'T':'F').join('')}]` +
+        (copies > 1 ? ` · one atom, drawn ${copies}× by the cell's repeat (a supercell splits them)` : '') + linkNote;
       distEl.classList.add('hidden');
       if (siteBadge) siteBadge.textContent = `Top: ${a.el}${sel[0]+1}`;
     } else if (sel.length === 2) {
       const a1 = state.structure.atoms[sel[0]], a2 = state.structure.atoms[sel[1]];
       const dPbc = pbcDist(a1.frac, a2.frac, state.structure.lattice);
-      infoEl.textContent = `${a1.el}${sel[0]+1} & ${a2.el}${sel[1]+1}`;
+      infoEl.textContent = `${a1.el}${sel[0]+1} & ${a2.el}${sel[1]+1}` + linkNote;
       distEl.textContent = `d = ${dPbc.toFixed(4)} Å`;
       distEl.classList.remove('hidden');
       if (siteBadge) siteBadge.textContent = `Bridge: ${a1.el}${sel[0]+1}–${a2.el}${sel[1]+1}`;
     } else {
-      infoEl.textContent = `${sel.length} atoms selected`;
+      infoEl.textContent = `${sel.length} atoms selected` + linkNote;
       distEl.classList.add('hidden');
       if (siteBadge) siteBadge.textContent = sel.length === 3 ? 'Hollow (3 atoms)' : `${sel.length} sites`;
     }
@@ -2431,13 +2946,7 @@
         <span class="text-[9.5px] px-1 rounded ${a.sel.every(Boolean) ? 'text-green-600' : 'text-amber-500'}">${a.sel.map(b=>b?'T':'F').join('')}</span>
       `;
       row.addEventListener('click', (e) => {
-        if (e.shiftKey) {
-          const pos = state.selectedAtomIndices.indexOf(i);
-          if (pos >= 0) state.selectedAtomIndices.splice(pos, 1);
-          else state.selectedAtomIndices.push(i);
-        } else {
-          state.selectedAtomIndices = [i];
-        }
+        applyPick(e, [i], true);
         syncSelectionUI();
         renderAtomsTable();
         rebuildScene();
@@ -2538,7 +3047,7 @@
     rebuildScene();
   }
 
-  function loadSample(key) {
+  function loadSample(key, runSym = true) {
     state.structure = cloneStructure(SAMPLES[key]);
     const sel = document.getElementById('sample-select');
     if (sel) sel.value = key;
@@ -2548,7 +3057,7 @@
     state.selectedAtomIndices = [];
     state.measurements = [];
     state.speciesConfig = {};
-    refreshAllUI(true);
+    refreshAllUI(runSym);
     setCameraViewDirection([1.1, 0.75, 1.35], [0, 0, 1]);
     fitCameraToStructure();
     logConsole(`Loaded ${state.structure.name} (${state.structure.atoms.length} atoms)`, 'accent');
@@ -2568,6 +3077,8 @@
   document.getElementById('file-input').addEventListener('change', e => {
     const file = e.target.files[0];
     if (!file) return;
+    // A CHGCAR, ELFCAR, LOCPOT and the like opens in the Volume tab (volume.ts, D-144).
+    if (window.SiteVolume && window.SiteVolume.claims(file.name)) { window.SiteVolume.open(file); e.target.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -2776,7 +3287,8 @@
   // Tool Strip
   const TOOL_HINTS = {
     rotate: 'Drag to rotate · Right-drag to pan · Scroll to zoom · Drop files or a folder to open',
-    select: 'Click an atom to inspect/select · Shift+Click for multiple',
+    select: 'Click an atom to select it · Shift+click adds or removes · Ctrl+click removes · drag rotates',
+    box: 'Drag a box over atoms to select them · Shift adds · Ctrl removes · a click picks one atom',
     pan: 'Drag to pan/translate the view',
     zoom: 'Drag up/down or scroll to zoom',
     distance: 'Click 2 atoms to measure bond distance (Å)',
@@ -2813,7 +3325,7 @@
   document.querySelectorAll('[data-right-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-right-tab]').forEach(b => b.classList.toggle('active', b === btn));
-      ['molecule','supercell','catalyst','symmetry','magnetic','atoms','vasp','checks'].forEach(t => {
+      ['molecule','supercell','catalyst','symmetry','magnetic','atoms','volume','vasp','checks'].forEach(t => {
         const panel = document.getElementById(`right-tab-${t}`);
         if (panel) panel.classList.toggle('hidden', t !== btn.dataset.rightTab);
       });
@@ -2841,20 +3353,89 @@
     try {
       const polys = D().planePolygons(hkl);
       const d = D().dSpacing(state.structure.lattice, hkl);
-      state.planes = { hkl, polys };
+      const color = document.getElementById('plane-color')?.value || '#8b5cf6';
+      const opacity = Math.min(1, Math.max(0.05, Number(document.getElementById('plane-opacity')?.value) || 0.28));
+      state.planes = state.planes.filter((p) => p.hkl.join() !== hkl.join());
+      state.planes.push({ hkl, polys, color, opacity });
       info.textContent = `(${hkl.join(' ')}): ${polys.length} plane${polys.length === 1 ? '' : 's'} cut the cell, spacing d = ${d.toFixed(4)} Å (d = 1/|h b1 + k b2 + l b3|).`;
       info.classList.remove('text-red-500');
     } catch (e) {
-      state.planes = null;
       info.textContent = e.message; info.classList.add('text-red-500');
     }
+    renderPlaneList();
     rebuildScene();
   });
   document.getElementById('btn-plane-hide').addEventListener('click', () => {
-    state.planes = null;
+    state.planes = [];
+    state.fitPlane = null;
     document.getElementById('plane-info').textContent = '';
+    renderPlaneList();
     rebuildScene();
   });
+  function renderPlaneList() {
+    const box = document.getElementById('plane-list');
+    if (!box) return;
+    const rows = state.planes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${p.color}"></span> (${p.hkl.join(' ')})</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="${i}" aria-label="Remove the (${p.hkl.join(' ')}) planes">Remove</button></div>`);
+    if (state.fitPlane) rows.push(`<div class="flex items-center justify-between text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${state.fitPlane.color}"></span> Best plane, ${state.fitPlane.n} atoms</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="fit" aria-label="Remove the best plane">Remove</button></div>`);
+    box.innerHTML = rows.join('');
+    box.querySelectorAll('[data-plane-del]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.planeDel === 'fit') state.fitPlane = null; else state.planes.splice(Number(b.dataset.planeDel), 1);
+      renderPlaneList();
+      rebuildScene();
+    }));
+  }
+  // Best plane through the selected atoms (D-151): least squares, with the nearest (hkl) and the deviations.
+  document.getElementById('btn-plane-fit')?.addEventListener('click', () => {
+    const info = document.getElementById('plane-info');
+    const P = window.SiteBridge && window.SiteBridge.planeFit;
+    const s = state.structure;
+    const sel = state.selectedAtomIndices;
+    if (!P || !s) return;
+    try {
+      // each selected atom at the copy closest to the first one, so the atoms form one group
+      const f0 = s.atoms[sel[0]] ? s.atoms[sel[0]].frac : [0, 0, 0];
+      const pts = sel.map((i) => { const f = s.atoms[i].frac; return fracToCart(f.map((x, k) => x - Math.round(x - f0[k])), s.lattice); });
+      const fit = P.bestFitPlane(pts);
+      const m = P.millerOfNormal(s.lattice, fit.normal);
+      state.fitPlane = { corners: P.planePatch(fit, pts, 1), color: document.getElementById('plane-color')?.value || '#8b5cf6', n: pts.length };
+      const nrm = fit.normal.map((x) => x.toFixed(3)).join(', ');
+      info.textContent = `Best plane through ${pts.length} atoms: normal (${nrm}) in Cartesian axes, ${fit.offset.toFixed(3)} Å from the origin; RMS distance of the atoms ${fit.rms.toFixed(3)} Å, largest ${fit.maxDev.toFixed(3)} Å. Nearest lattice plane (${m.hkl.join(' ')}), ${m.angleDeg.toFixed(2)}° away.`;
+      info.classList.remove('text-red-500');
+      logConsole(info.textContent, 'accent');
+    } catch (e) {
+      info.textContent = sel.length < 3 ? 'Select three atoms or more first.' : e.message;
+      info.classList.add('text-red-500');
+    }
+    renderPlaneList();
+    rebuildScene();
+  });
+  // Vectors on atoms (D-151, VESTA's Vectors dialog): a direction in a, b, c or Cartesian axes, a length, a colour.
+  function renderVectorList() {
+    const box = document.getElementById('vec-list');
+    if (!box) return;
+    box.innerHTML = state.vectors.length
+      ? state.vectors.map((v, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${v.color}"></span> [${v.label}] on ${v.atoms.length} atom${v.atoms.length === 1 ? '' : 's'}</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-vec-del="${i}" aria-label="Remove the vector ${v.label}">Remove</button></div>`).join('')
+      : '<div class="text-[10px] text-mut">No vectors.</div>';
+    box.querySelectorAll('[data-vec-del]').forEach((b) => b.addEventListener('click', () => { state.vectors.splice(Number(b.dataset.vecDel), 1); renderVectorList(); rebuildScene(); }));
+  }
+  document.getElementById('btn-vec-add')?.addEventListener('click', () => {
+    const s = state.structure;
+    const t = editTargets();
+    if (!s || !t.length) { showToast('Select atoms first.'); return; }
+    const uvw = ['vec-u', 'vec-v', 'vec-w'].map((id) => Number(document.getElementById(id).value));
+    const len = Number(document.getElementById('vec-len').value);
+    if (!uvw.every(Number.isFinite) || uvw.every((x) => x === 0)) { showToast('The direction needs a number that is not zero.'); return; }
+    if (!(len > 0 && len <= 20)) { showToast('The length is in Å, above 0 and at most 20.'); return; }
+    const frame = document.getElementById('vec-frame').value;
+    const d = frame === 'cart' ? uvw : fracToCart(uvw, s.lattice);
+    const dn = vNorm(d);
+    state.vectors.push({ n: s.atoms.length, atoms: t.slice(), dir: d.map((x) => (x / dn) * len), color: document.getElementById('vec-color').value || '#0ea5e9', label: `${uvw.join(' ')}${frame === 'cart' ? ' Cartesian' : ''}` });
+    renderVectorList();
+    rebuildScene();
+  });
+  document.getElementById('btn-vec-clear')?.addEventListener('click', () => { state.vectors = []; renderVectorList(); rebuildScene(); });
+  renderVectorList();
+  renderPlaneList();
   const symOf = (v) => { const t = (v || '').trim(); return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''; };
   document.getElementById('btn-dope').addEventListener('click', () => {
     const s = state.structure;
@@ -2865,7 +3446,7 @@
     try {
       const r = D().dope(s.atoms.map(a => a.el), from, to, count, seed);
       pushHistory();
-      r.changed.forEach(i => { s.atoms[i].el = to; });
+      r.changed.forEach(i => { s.atoms[i].el = to; delete s.atoms[i].label; });
       s.cifSG = null;
       refreshAllUI(true);
       designStatus(`Replaced ${r.changed.length} of ${r.hostCount} ${from} sites by ${to} (atoms ${r.changed.map(i => i + 1).join(', ')}, seed ${seed}). This is one random arrangement: try other seeds and compare their energies.`);
@@ -2901,9 +3482,54 @@
     const c = document.getElementById('chk-vectors');
     if (c) c.checked = !!on;
   }
-  document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; updateProjectedLabels(); });
+  document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; syncLabelControls(); updateProjectedLabels(); });
+  // Label settings (D-154)
+  function syncLabelControls() {
+    const box = document.getElementById('lbl-opts');
+    if (box) box.hidden = !state.showLabels;
+    const which = document.getElementById('lbl-which');
+    if (!which || !state.structure) return;
+    const els = [...new Set(state.structure.atoms.map((a) => a.el))];
+    const want = ['all', 'selected', ...els];
+    const have = [...which.options].map((o) => o.value);
+    if (want.join() !== have.join()) {
+      which.innerHTML = '<option value="all">All atoms</option><option value="selected">Selected atoms</option>' + els.map((e) => `<option value="${e}">Only ${e}</option>`).join('');
+      if (!want.includes(state.labels.which)) state.labels.which = 'all';
+    }
+    which.value = state.labels.which;
+  }
+  const onLabelSetting = (id, key, read) => document.getElementById(id)?.addEventListener('change', (e) => {
+    const v = read(e.target);
+    if (v === null) { syncLabelInputs(); return; }
+    state.labels[key] = v;
+    updateProjectedLabels();
+  });
+  function syncLabelInputs() {
+    const set = (id, v) => { const x = document.getElementById(id); if (x) { if (x.type === 'checkbox') x.checked = v; else x.value = String(v); } };
+    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread); set('chk-lbl-mirror', state.labels.mirror); set('chk-lbl-move', state.labels.move);
+  }
+  onLabelSetting('lbl-text', 'text', (t) => t.value);
+  onLabelSetting('lbl-which', 'which', (t) => t.value);
+  onLabelSetting('lbl-copies', 'copies', (t) => t.value);
+  onLabelSetting('lbl-size', 'size', (t) => { const v = Number(t.value); return v >= 8 && v <= 20 ? v : null; });
+  onLabelSetting('chk-lbl-spread', 'spread', (t) => t.checked);
+  onLabelSetting('chk-lbl-mirror', 'mirror', (t) => t.checked);
+  onLabelSetting('chk-lbl-move', 'move', (t) => t.checked);
+  document.getElementById('lbl-move-reset')?.addEventListener('click', () => { state.labels.offsets = {}; updateProjectedLabels(); });
+  selectListeners.push(() => { if (state.showLabels && state.labels.which === 'selected') updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
-  document.getElementById('chk-ortho').addEventListener('change', e => { state.isOrtho = e.target.checked; updateCameraTransform(); });
+  document.getElementById('chk-ortho').addEventListener('change', e => {
+    state.isOrtho = e.target.checked;
+    const fov = document.getElementById('persp-fov');
+    if (fov) fov.disabled = state.isOrtho;
+    updateCameraTransform();
+  });
+  // Dot surfaces (D-153, VESTA's dotted surface): dots on a sphere of the element radius times a factor
+  document.getElementById('chk-dots')?.addEventListener('change', (e) => { state.dots.on = e.target.checked; rebuildScene(); });
+  document.getElementById('dots-factor')?.addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    if (v >= 0.5 && v <= 4) { state.dots.factor = v; if (state.dots.on) rebuildScene(); } else e.target.value = String(state.dots.factor);
+  });
 
   const bindRange = (id, valId, key) => {
     document.getElementById(id).addEventListener('input', e => {
@@ -2930,6 +3556,79 @@
     };
     rebuildScene();
     showToast('Updated visual boundary');
+  });
+  // Bond search beyond the boundary and cutoff planes (D-149)
+  document.getElementById('sel-bond-search')?.addEventListener('change', (e) => { state.bondSearch = e.target.value; rebuildScene(); });
+  function renderCutPlanes() {
+    const box = document.getElementById('cut-planes');
+    if (!box) return;
+    box.innerHTML = state.cutPlanes.length
+      ? state.cutPlanes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>(${p.h} ${p.k} ${p.l}) at ${p.dist.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-cut-del="${i}" aria-label="Remove the (${p.h} ${p.k} ${p.l}) cutoff plane">Remove</button></div>`).join('')
+      : '<div class="text-[10px] text-mut">No cutoff planes.</div>';
+    box.querySelectorAll('[data-cut-del]').forEach((b) => b.addEventListener('click', () => { state.cutPlanes.splice(Number(b.dataset.cutDel), 1); renderCutPlanes(); rebuildScene(); }));
+  }
+  document.getElementById('btn-cut-add')?.addEventListener('click', () => {
+    const v = (id) => Number(document.getElementById(id).value);
+    const h = v('cut-h'), k = v('cut-k'), l = v('cut-l'), dist = v('cut-dist');
+    const B = window.SiteBridge && window.SiteBridge.boundary;
+    if (![h, k, l].every(Number.isInteger) || (!h && !k && !l)) { showToast('h, k and l are whole numbers, not all zero.'); return; }
+    if (!Number.isFinite(dist)) { showToast('The distance is a number in Angstrom.'); return; }
+    if (!B || !state.structure) return;
+    state.cutPlanes.push({ h, k, l, dist });
+    renderCutPlanes();
+    rebuildScene();
+    showToast(`Atoms beyond ${dist} Å along (${h} ${k} ${l}) are hidden (d = ${B.planeSpacing(state.structure.lattice, h, k, l).toFixed(3)} Å)`);
+  });
+  document.getElementById('btn-cut-clear')?.addEventListener('click', () => { state.cutPlanes = []; renderCutPlanes(); rebuildScene(); });
+  renderCutPlanes();
+
+  // Style of the selected atoms (D-150): colour, ball radius, polyhedron opacity, hide; one undo step each.
+  function renderAtomStyleInfo() {
+    const info = document.getElementById('ast-info');
+    if (!info || !state.structure) return;
+    const t = editTargets();
+    const styled = state.structure.atoms.filter((a) => a.style).length;
+    const hidden = state.structure.atoms.filter((a) => a.style && a.style.hidden).length;
+    info.textContent = (t.length
+      ? `${t.length} atom${t.length === 1 ? '' : 's'} will change${t.length > state.selectedAtomIndices.length ? ' (Linked: the whole site)' : ''}.`
+      : 'Select atoms in the view to style them.') + (styled ? ` ${styled} styled${hidden ? `, ${hidden} hidden` : ''}.` : '');
+  }
+  selectListeners.push(renderAtomStyleInfo);
+  function styleSelection(change, note) {
+    const t = editTargets();
+    if (!state.structure || !t.length) { showToast('Select atoms first.'); return; }
+    pushHistory();
+    t.forEach((i) => {
+      const a = state.structure.atoms[i];
+      const st = change({ ...(a.style || {}) });
+      Object.keys(st).forEach((k) => { if (st[k] === undefined || st[k] === false) delete st[k]; });
+      if (Object.keys(st).length) a.style = st; else delete a.style;
+    });
+    state.selectedAtomIndices = state.selectedAtomIndices.filter((i) => !(state.structure.atoms[i].style && state.structure.atoms[i].style.hidden));
+    rebuildScene();
+    syncSelectionUI();
+    logConsole(`${note} (${t.length} atom${t.length === 1 ? '' : 's'})`, 'accent');
+  }
+  document.getElementById('ast-apply')?.addEventListener('click', () => {
+    const colorOn = document.getElementById('ast-color-on').checked;
+    const color = document.getElementById('ast-color').value;
+    const rTxt = document.getElementById('ast-r').value.trim();
+    const pTxt = document.getElementById('ast-poly').value.trim();
+    const r = rTxt === '' ? undefined : Number(rTxt);
+    const p = pTxt === '' ? undefined : Number(pTxt);
+    if (r !== undefined && !(r >= 0.05 && r <= 5)) { showToast('The radius is in Å, from 0.05 to 5 (empty keeps the element radius).'); return; }
+    if (p !== undefined && !(p >= 0 && p <= 1)) { showToast('The polyhedron opacity is from 0 to 1 (empty keeps the global value).'); return; }
+    styleSelection((st) => ({ ...st, color: colorOn ? color : undefined, r, polyOp: p }), 'Styled the selected atoms');
+  });
+  document.getElementById('ast-hide')?.addEventListener('click', () => styleSelection((st) => ({ ...st, hidden: true }), 'Hid the selected atoms'));
+  document.getElementById('ast-reset')?.addEventListener('click', () => styleSelection(() => ({}), 'Reset the style of the selected atoms'));
+  document.getElementById('ast-reset-all')?.addEventListener('click', () => {
+    if (!state.structure || !state.structure.atoms.some((a) => a.style)) { showToast('No atom has a style of its own.'); return; }
+    pushHistory();
+    state.structure.atoms.forEach((a) => { delete a.style; });
+    rebuildScene();
+    syncSelectionUI();
+    logConsole('Every atom drawn with its element style again, hidden atoms shown', 'accent');
   });
   document.getElementById('btn-reset-boundary').addEventListener('click', () => {
     ['xmin','ymin','zmin'].forEach(k => document.getElementById('bnd-'+k).value = '-0.05');
@@ -3012,21 +3711,7 @@
   renderBondRules();
 
   document.querySelectorAll('.orient-btn[data-rot]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const deg = parseFloat(document.getElementById('step-angle').value) || 90;
-      const rad = deg * Math.PI / 180;
-      const r = btn.dataset.rot;
-      let axis = new THREE.Vector3(0,1,0), ang = rad;
-      if (r === 'left') { axis.set(0,1,0); ang = rad; }
-      else if (r === 'right') { axis.set(0,1,0); ang = -rad; }
-      else if (r === 'up') { axis.set(1,0,0); ang = rad; }
-      else if (r === 'down') { axis.set(1,0,0); ang = -rad; }
-      else if (r === 'ccw') { axis.set(0,0,1); ang = rad; }
-      else if (r === 'cw') { axis.set(0,0,1); ang = -rad; }
-      const q = new THREE.Quaternion().setFromAxisAngle(axis, ang);
-      camState.quat.multiply(q).normalize();
-      updateCameraTransform();
-    });
+    btn.addEventListener('click', () => rotateStep(btn.dataset.rot));
   });
 
   // Supercell & Matrix Controls
@@ -3395,23 +4080,40 @@
     const raw = (document.getElementById('edit-el-input').value || '').trim();
     if (!raw || state.selectedAtomIndices.length === 0) { showToast('Select atom(s) and enter element symbol'); return; }
     const el = raw[0].toUpperCase() + raw.slice(1).toLowerCase();
+    const targets = editTargets();
     pushHistory();
-    state.selectedAtomIndices.forEach(i => { state.structure.atoms[i].el = el; });
+    targets.forEach(i => { const a = state.structure.atoms[i]; a.el = el; delete a.label; });
     state.structure.cifSG = null;
     refreshAllUI(true);
-    showToast(`Substituted ${state.selectedAtomIndices.length} atom(s) → ${el}`);
+    showToast(`Substituted ${targets.length} atom(s) → ${el}` +
+      (targets.length > state.selectedAtomIndices.length ? ' (whole symmetry site; P1 below changes one atom)' : ''));
   });
 
   document.getElementById('btn-delete-selected').addEventListener('click', () => {
     if (state.selectedAtomIndices.length === 0) { showToast('Select atom(s) to delete'); return; }
-    if (state.structure.atoms.length - state.selectedAtomIndices.length < 1) { showToast('Cannot delete all atoms'); return; }
+    const targets = editTargets();
+    if (state.structure.atoms.length - targets.length < 1) {
+      showToast(targets.length > state.selectedAtomIndices.length
+        ? 'That would delete every atom (one symmetry site). Switch to P1 below to delete single atoms.'
+        : 'Cannot delete all atoms');
+      return;
+    }
     pushHistory();
-    const delSet = new Set(state.selectedAtomIndices);
+    const delSet = new Set(targets);
+    const wasLinked = targets.length > state.selectedAtomIndices.length;
+    const gone = [...delSet].sort((x, y) => x - y).map(i => `${state.structure.atoms[i].el}${i + 1}`);
     state.structure.atoms = state.structure.atoms.filter((_, i) => !delSet.has(i));
     state.selectedAtomIndices = [];
+    // The cell is stored as every atom (P1). With Linked the whole symmetry site goes, as in VESTA; with P1 only the
+    // picked atoms go. Either way the space group is found again from what is left.
     state.structure.cifSG = null;
     refreshAllUI(true);
-    showToast(`Created vacancy (deleted ${delSet.size} atom(s))`);
+    showToast(delSet.size === 1
+      ? `Deleted atom ${gone[0]} (only that one; Ctrl+Z brings it back)`
+      : (wasLinked
+        ? `Deleted ${delSet.size} atoms: the whole symmetry site. For one atom, switch to P1 (bottom bar) first. Ctrl+Z undoes.`
+        : `Deleted ${delSet.size} atoms (only those; Ctrl+Z brings them back)`));
+    logConsole(`Deleted ${gone.join(', ')}; the other atoms are unchanged and the symmetry is found again from them.`, 'accent');
   });
 
   document.getElementById('btn-add-atom').addEventListener('click', () => {
@@ -3427,6 +4129,53 @@
     refreshAllUI(true);
     showToast(`Added ${el} at (${fx.toFixed(2)}, ${fy.toFixed(2)}, ${fz.toFixed(2)})`);
   });
+
+  // Move the selected atoms by a Cartesian shift (D-143). With Linked, each site moves as a whole: its first selected
+  // atom takes the shift and every equivalent atom follows by symmetry (site code, siteOrbits.ts).
+  const moveBtn = document.getElementById('btn-move-selected');
+  if (moveBtn) moveBtn.addEventListener('click', () => {
+    const picked = state.selectedAtomIndices.slice();
+    if (!picked.length) { showToast('Select atoms to move first'); return; }
+    const sel = editTargets();
+    const d = ['move-dx', 'move-dy', 'move-dz'].map(id => parseFloat(document.getElementById(id).value) || 0);
+    if (!d.some(x => x !== 0)) { showToast('Give a shift in x, y or z first (Å)'); return; }
+    const s = state.structure;
+    const df = cartToFrac(d, s.lattice);
+    const o = linkedOn() ? currentOrbits() : null;
+    const b = SB();
+    pushHistory();
+    const fracs = s.atoms.map(a => a.frac.slice());
+    if (o && b && b.symmetricShift) {
+      const labels = orbitLabels(s);
+      // One representative per site: the atom the user picked (picked atoms come first), the others follow it.
+      const bySite = new Map();
+      [...picked, ...sel].forEach(i => {
+        const k = o.orbit[i];
+        if (!bySite.has(k)) bySite.set(k, []);
+        if (!bySite.get(k).includes(i)) bySite.get(k).push(i);
+      });
+      for (const members of bySite.values()) {
+        const moved = b.symmetricShift(s.lattice, fracs, labels, members[0], members, df);
+        members.forEach((j, k) => { s.atoms[j].frac = moved[k].slice(); });
+      }
+    } else {
+      sel.forEach(i => { s.atoms[i].frac = s.atoms[i].frac.map((x, k) => wrap01(x + df[k])); });
+    }
+    s.cifSG = null;
+    refreshAllUI(true);
+    showToast(`Moved ${sel.length} atom(s) by (${d.map(x => x.toFixed(2)).join(', ')}) Å${sel.length > picked.length ? ', equivalent atoms following by symmetry' : ''}`);
+  });
+
+  // Symmetry: Linked or P1 (bottom bar). Linked is the default, as in VESTA; the choice is remembered.
+  (function initSymLink() {
+    let on = true;
+    try { on = localStorage.getItem('dft:builder-symlink') !== '0'; } catch (e) { /* private window */ }
+    state.symLink = on;
+    const a = document.getElementById('btn-sym-linked');
+    const p = document.getElementById('btn-sym-p1');
+    if (a) { a.setAttribute('aria-pressed', String(on)); a.addEventListener('click', () => setSymLink(true, true)); }
+    if (p) { p.setAttribute('aria-pressed', String(!on)); p.addEventListener('click', () => setSymLink(false, true)); }
+  })();
 
   document.getElementById('btn-sort-species').addEventListener('click', () => {
     pushHistory();
@@ -3489,16 +4238,28 @@
     rebuildScene();
   });
 
-  // Delete / Backspace keyboard shortcut when atoms are selected (not typing in an input)
+  // Ctrl+Z (Cmd+Z) undo, Ctrl+Shift+Z or Ctrl+Y redo, Delete or Backspace removes the selected atoms, Escape
+  // clears the selection. Which key is which comes from the site (shortcuts.ts): the keys work while a checkbox,
+  // slider or menu has focus and on any keyboard layout; only text and number fields keep them for typing.
+  function shortcutOf(e) {
+    const t = e.target && e.target.nodeType === 1 ? e.target : document.activeElement;
+    if (window.SiteBridge && window.SiteBridge.shortcut) return window.SiteBridge.shortcut(e, t);
+    if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA'].includes(t.tagName))) return null;
+    const k = String(e.key || '').toLowerCase();
+    if (e.ctrlKey || e.metaKey) return k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : (k === 'y' ? 'redo' : null);
+    return k === 'delete' || k === 'backspace' ? 'delete' : (k === 'escape' ? 'escape' : null);
+  }
   window.addEventListener('keydown', e => {
-    if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redoStep(); else undoStep(); return; }
-    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redoStep(); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedAtomIndices.length > 0) {
+    if (e.defaultPrevented) return;
+    const action = shortcutOf(e);
+    // A dialog (library, paste, report) is open: its own keys apply, not the workspace's edits.
+    if (action !== 'escape' && document.querySelector('.studio-root [role="dialog"]:not(.hidden), .studio-root dialog[open]')) return;
+    if (action === 'undo') { e.preventDefault(); undoStep(); return; }
+    if (action === 'redo') { e.preventDefault(); redoStep(); return; }
+    if (action === 'delete' && state.selectedAtomIndices.length > 0) {
       e.preventDefault();
       document.getElementById('btn-delete-selected').click();
-    } else if (e.key === 'Escape') {
+    } else if (action === 'escape') {
       state.measureQueue = [];
       state.selectedAtomIndices = [];
       syncSelectionUI();
@@ -3839,6 +4600,101 @@
     },
     poscarToAtomIndex: (idxs) => { const o = poscarOrder(state.structure.atoms); return idxs.map(i => o[i]).filter(i => i !== undefined); },
     selectAtoms: (idxs) => { state.selectedAtomIndices = idxs.slice(); syncSelectionUI(); rebuildScene(); },
+    // Site modules draw into the scene on every rebuild: fn(group, THREE, lattice) (volume.ts, D-144).
+    addSceneOverlay: fn => { sceneOverlays.push(fn); },
+    // Structure parameters table (structureEditor.ts, D-145): one undo step that changes the structure in place,
+    // and the symmetry sites when Linked is on (orbit[i] = first atom of i's site; labels as the site code sees them).
+    edit: (fn, note) => {
+      if (!state.structure) return;
+      pushHistory();
+      fn(state.structure);
+      refreshAllUI(true);
+      if (note) logConsole(note, 'accent');
+    },
+    isLinked: () => linkedOn(),
+    // Asymmetric unit view (D-146): draw only the listed atoms, one copy each; null draws every atom again.
+    setAtomFilter: (idxs) => {
+      atomFilter = idxs && state.structure ? { idx: new Set(idxs), n: state.structure.atoms.length } : null;
+      rebuildScene();
+    },
+    getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
+    // How many atoms the view draws now (boundary copies, atoms added through bonds, cutoff planes; D-149).
+    drawnAtomCount: () => displayedAtoms.length,
+    // One frame of a trajectory (D-157): the cell and every atom's fractional coordinates in POSCAR order, drawn
+    // without an undo step; notify tells the other tools once playback stops.
+    setPositions: (lattice, fracs, notify) => {
+      const s = state.structure;
+      if (!s || fracs.length !== s.atoms.length) return false;
+      const o = poscarOrder(s.atoms);
+      fracs.forEach((f, p) => { const a = s.atoms[o[p]]; if (a) a.frac = [f[0], f[1], f[2]]; });
+      if (lattice) s.lattice = lattice.map((r) => [r[0], r[1], r[2]]);
+      rebuildScene();
+      if (notify) notifyStudio();
+      return true;
+    },
+    // Every solid triangle of the view, for an STL model (D-165): three vertices per triangle in Å, wound outward.
+    // Wire meshes (selection halos) and nearly clear ones are left out; lines and dots have no thickness and are
+    // only counted.
+    meshTriangles: () => {
+      rootGroup.updateMatrixWorld(true);
+      const toRoot = rootGroup.matrixWorld.clone().invert();
+      const m = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      const out = [];
+      let lines = 0;
+      rootGroup.traverse((o) => {
+        if (o === rootGroup || !o.visible) return;
+        if (o.isLine || o.isPoints) { lines++; return; }
+        if (!o.isMesh) return;
+        const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!mat || mat.wireframe || mat.visible === false || (mat.transparent && mat.opacity < 0.2)) return;
+        const pos = o.geometry.getAttribute('position');
+        if (!pos) return;
+        const idx = o.geometry.getIndex();
+        m.multiplyMatrices(toRoot, o.matrixWorld);
+        const flip = m.determinant() < 0;
+        const n = idx ? idx.count : pos.count;
+        for (let k = 0; k + 2 < n; k += 3) {
+          for (const t of (flip ? [k, k + 2, k + 1] : [k, k + 1, k + 2])) {
+            v.fromBufferAttribute(pos, idx ? idx.getX(t) : t).applyMatrix4(m);
+            out.push(v.x, v.y, v.z);
+          }
+        }
+      });
+      return { positions: new Float32Array(out), lines };
+    },
+    // Draw atoms as ellipsoids (D-169): fn(atom index) gives { axes: three unit vectors, radii: three semi-axes in Å }
+    // or null to keep the ball; null for fn draws balls again.
+    setAtomShapes: (fn) => { atomShape = typeof fn === 'function' ? fn : null; rebuildScene(); },
+    // A value per atom for the labels (D-167), such as a Bader charge, in POSCAR order; false if the count differs.
+    setAtomValues: (name, unit, values) => {
+      const s = state.structure;
+      if (!s || !values || values.length !== s.atoms.length) return false;
+      const o = poscarOrder(s.atoms);
+      const byAtom = new Array(s.atoms.length).fill(null);
+      values.forEach((v, p) => { byAtom[o[p]] = v; });
+      state.labels.values = { name, unit, byAtom, owner: s };
+      const opt = document.querySelector('#lbl-text option[value="value"]');
+      if (opt) { opt.disabled = false; opt.textContent = `Site label and ${name} (${unit})`; }
+      if (state.showLabels && state.labels.text === 'value') updateProjectedLabels();
+      return true;
+    },
+    // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
+    drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),
+    // The atom labels the view drew last (D-154): how many, how many were left out, and their text.
+    labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice(), mirrored: labelStats.mirrored || 0 }),
+    // The camera now (D-153): projection, field of view, zoom (orthographic half height and perspective distance),
+    // the view rotation as a quaternion, and how many dots the dot surfaces draw.
+    viewState: () => ({
+      ortho: state.isOrtho, fov: state.fov, orthoSize: camState.orthoSize, dist: camState.dist,
+      quat: [camState.quat.x, camState.quat.y, camState.quat.z, camState.quat.w],
+      dots: rootGroup.children.filter((o) => o.isPoints).reduce((n, o) => n + o.geometry.getAttribute('position').count, 0),
+    }),
+    siteGroups: () => {
+      const o = linkedOn() ? currentOrbits() : null;
+      return o ? { orbit: o.orbit.slice(), nOps: o.nOps, labels: orbitLabels(state.structure) } : null;
+    },
+    redraw: () => rebuildScene(),
     // Molecule mode: bond orders to draw, keyed "i-j" with i < j (atom indices). They live on the structure,
     // so undo and redo bring them back; a new load or a rewritten POSCAR starts with none.
     setBondOrders: (map, undoable) => { if (!state.structure) return; if (undoable) pushHistory(); state.structure.bondOrders = map && typeof map === 'object' ? { ...map } : {}; rebuildScene(); },
@@ -3895,7 +4751,10 @@
   // first structure are two short tasks instead of one long one.
   window.VESTA.start = function () {
     state.dark = siteIsDark();
-    loadSample('nio_afm');
+    // The molecule page swaps this sample for a molecule as soon as it starts (molecule.ts), and its symmetry
+    // panel is hidden there, so it skips the symmetry search of a crystal nobody sees.
+    const molecule = ws && ws.dataset.mode === 'molecule';
+    loadSample('nio_afm', !molecule);
     if (animId) cancelAnimationFrame(animId);
     animate();
   };

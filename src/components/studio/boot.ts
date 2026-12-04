@@ -5,6 +5,7 @@ import { MiniPlotly } from './miniPlot';
 import { MiniZip } from './zipShim';
 import { SiteBridge } from './bridge';
 import { initMolecule } from './molecule';
+import { kindFromName } from '../../lib/vasp/volumetricKind';
 
 const BASE = '/dft-studio/';
 // A hash of the Studio files (astro.config.mjs), so a new build never runs next to an old cached script.
@@ -73,6 +74,68 @@ async function boot() {
   }
   // Crystal | Molecule: the Molecule tab, and the switch between the two modes of this one workspace.
   initMolecule();
+  // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144). Its code loads on first
+  // use (the tab, its file box, or a volumetric file opened or dropped), so the page starts as fast as before.
+  let volume: Promise<{
+    open(f: File): Promise<void>;
+    show(file: import('../../lib/vasp/volumetricFile').VolumetricFile, name: string, about: string): void;
+  } | null> | null = null;
+  const loadVolume = () => (volume ??= import('./volume').then((m) => m.initVolume()));
+  w.SiteVolume = {
+    claims: (name: string) => kindFromName(name) !== null,
+    open: (f: File) => loadVolume().then((v) => v?.open(f)),
+    // a map computed from the structure (analysis.ts, D-152)
+    show: (file: import('../../lib/vasp/volumetricFile').VolumetricFile, name: string, about: string) =>
+      loadVolume().then((v) => v?.show(file, name, about)),
+  };
+  document
+    .querySelector('[data-right-tab="volume"]')
+    ?.addEventListener('click', () => void loadVolume(), { once: true });
+  document.getElementById('vol-file')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (f)
+      void loadVolume()
+        .then((v) => v?.open(f))
+        .finally(() => (input.value = ''));
+  });
+  // Second phase for interfaces (D-148): loaded when a file is chosen.
+  let phases: Promise<{ open(f: File): Promise<void> } | null> | null = null;
+  document.getElementById('ph-file')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (!f) return;
+    phases ??= import('./phases').then((m) => m.initPhases());
+    void phases.then((p) => p?.open(f)).finally(() => (input.value = ''));
+  });
+  // Asymmetric unit and other moyo tools (D-146): loaded on the first visit to the Symmetry tab.
+  document.querySelector('[data-right-tab="symmetry"]')?.addEventListener(
+    'click',
+    () => {
+      void import('./symmetryTools').then((m) => m.initSymmetryTools());
+      // Structure factors, maps and the Madelung energy (D-152)
+      void import('./analysis').then((m) => m.initAnalysis());
+      // Displacements from a reference structure (D-156)
+      void import('./compare').then((m) => m.initCompare());
+      // Polyhedron distortion and other structure statistics (D-161)
+      void import('./structureStats').then((m) => m.initStructureStats());
+      // Crystal shape from face indices (D-168)
+      void import('./crystalShape').then((m) => m.initCrystalShape());
+      // Thermal ellipsoids from a CIF's displacement parameters (D-169)
+      void import('./ellipsoids').then((m) => m.initEllipsoids());
+    },
+    { once: true },
+  );
+  // STL model of the view for 3D printing (D-165): the writer loads on first use.
+  document
+    .getElementById('btn-stl')
+    ?.addEventListener('click', () => void import('./stlExport').then((m) => m.saveStl()));
+  // Structure parameters table (D-145): loaded on the first visit to the Atoms tab.
+  document
+    .querySelector('[data-right-tab="atoms"]')
+    ?.addEventListener('click', () => void import('./structureEditor').then((m) => m.initStructureEditor()), {
+      once: true,
+    });
   window.removeEventListener('error', keepError);
   document.documentElement.dataset.studioReady = 'true';
 }

@@ -71,6 +71,14 @@ function families(hkls: Vec3[], hex: boolean): { hkl: Vec3; multiplicity: number
   return groups.map((g) => ({ hkl: g.reduce((m, h) => (gt(h, m) ? h : m)), multiplicity: g.length }));
 }
 
+/** X-ray atomic scattering factor f(s) in electrons, s = sin(theta) / lambda (1/A); f(0) = Z. */
+export function atomicScatteringFactor(el: string, s2: number): number {
+  const z = atomicNumber(el);
+  const c = PARAMS[el];
+  if (z === undefined || !c) throw new Error(`No X-ray scattering factors for ${el}.`);
+  return z - 41.78214 * s2 * c.reduce((a, [ai, bi]) => a + ai * Math.exp(-bi * s2), 0);
+}
+
 export function xrdPattern(s: Structure, wavelength: number, twoThetaMax = 90): XrdPeak[] {
   if (!(wavelength > 0)) throw new Error('The wavelength must be positive.');
   const missing = [...new Set(s.species)].filter((e) => !PARAMS[e] || atomicNumber(e) === undefined);
@@ -79,8 +87,7 @@ export function xrdPattern(s: Structure, wavelength: number, twoThetaMax = 90): 
   const R = transpose(inv3(s.lattice)); // rows: a*, b*, c* (crystallographic, no 2 pi)
   const lim = s.lattice.map((r) => Math.floor(maxR * Math.hypot(r[0], r[1], r[2]) + 1e-9));
   const groups = [...new Set(s.species)].map((el) => ({
-    z: atomicNumber(el)!,
-    c: PARAMS[el]!,
+    el,
     sites: s.frac.filter((_, i) => s.species[i] === el),
   }));
   const hex = isHexagonal(s);
@@ -98,7 +105,7 @@ export function xrdPattern(s: Structure, wavelength: number, twoThetaMax = 90): 
         let re = 0;
         let im = 0;
         for (const gr of groups) {
-          const f = gr.z - 41.78214 * s2 * gr.c.reduce((a, [ai, bi]) => a + ai * Math.exp(-bi * s2), 0);
+          const f = atomicScatteringFactor(gr.el, s2);
           for (const x of gr.sites) {
             const ph = 2 * Math.PI * (h * x[0] + k * x[1] + l * x[2]);
             re += f * Math.cos(ph);

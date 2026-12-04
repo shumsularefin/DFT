@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -70,6 +71,819 @@ test.describe('material builder: crystal mode', () => {
     await openCrystal(page);
     await page.locator('#sample-select').selectOption('site:perovskite');
     await expect.poll(() => atomCount(page)).toBe(5);
+  });
+
+  test('one atom deletes on its own, and Ctrl+Z, Ctrl+Y work while a checkbox has focus', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    // P1 (symmetry removed): edits act on the picked atom alone.
+    await page.locator('#btn-sym-p1').click();
+    await expect(page.locator('#btn-sym-p1')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#atoms-table-body > div').first().click();
+    await expect(page.locator('#sel-hud-info')).toContainText('#1');
+
+    // A display checkbox has focus (it used to swallow every workspace shortcut).
+    await page.locator('#chk-labels').focus();
+    await page.keyboard.press('Delete');
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await expect(page.locator('#toast')).toContainText('Deleted atom');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+    await page.keyboard.press('Control+y');
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(page.locator('#toast')).toContainText('Nothing to redo');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#toast')).toContainText('Nothing to undo');
+
+    // Typing in a text field keeps the browser's own undo and Backspace.
+    await page.locator('#atoms-table-body > div').first().click();
+    await page.locator('#edit-el-input').fill('Co');
+    await page.keyboard.press('Backspace');
+    await expect(page.locator('#edit-el-input')).toHaveValue('C');
+    expect(await atomCount(page)).toBe(8);
+  });
+
+  test('Linked deletes a whole symmetry site, the region tool selects by dragging, panel buttons show icons', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    // The Display and Workbench buttons carry an icon (they showed a blank gap before).
+    await expect(page.locator('#btn-toggle-left svg')).toHaveCount(1);
+    await expect(page.locator('#btn-toggle-right svg')).toHaveCount(1);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+
+    // Linked (the default, as in VESTA): one pick, and Delete takes every atom equivalent to it.
+    await page.locator('#btn-sym-linked').click();
+    await expect(page.locator('#btn-sym-linked')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#atoms-table-body > div').first().click();
+    await expect(page.locator('#selection-badge')).toHaveText('1 selected');
+    await expect(page.locator('#sel-hud-info')).toContainText('Linked');
+    await page.locator('#btn-delete-selected').click();
+    const left = await atomCount(page);
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(7);
+    await expect(page.locator('#toast')).toContainText('whole symmetry site');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+
+    // The region tool: a drag over the whole view selects the atoms inside the box.
+    await page.locator('[data-tool="box"]').click();
+    const r = (await page.locator('#three-container canvas').first().boundingBox())!;
+    await page.mouse.move(r.x + r.width * 0.15, r.y + r.height * 0.15);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 });
+    await page.mouse.move(r.x + r.width * 0.85, r.y + r.height * 0.85, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('#selection-badge')).not.toHaveText('0 selected');
+    expect(await atomCount(page)).toBe(8);
+  });
+
+  test('structure parameters table: sites with multiplicity, linked moves, occupancy, labels, cell (D-145)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    await page.locator('#btn-sym-linked').click();
+    const rows = page.locator('#ed-sites tbody tr[data-rep]');
+    await expect(rows.first()).toBeVisible();
+    await expect(page.locator('#ed-mode')).toContainText('Linked');
+    // Multiplicities add up to the atoms in the cell, with fewer rows than atoms.
+    const mults = await rows.locator('td:last-child').allInnerTexts();
+    expect(mults.reduce((a, b) => a + Number(b), 0)).toBe(8);
+    expect(mults.length).toBeLessThan(8);
+    const k = mults.findIndex((m) => Number(m) > 1);
+    expect(k).toBeGreaterThanOrEqual(0);
+    const row = rows.nth(k);
+    const mult = Number(mults[k]);
+    // The equivalent positions open under the row.
+    await row.locator('[data-eq]').click();
+    await expect(page.locator('#ed-sites tr.ed-eq')).toHaveCount(1);
+    await expect(page.locator('#ed-sites tr.ed-eq')).toContainText('#');
+
+    const fracs = () =>
+      page.evaluate(() =>
+        (
+          window as unknown as { VESTA: { getStructure(): { atoms: { frac: number[] }[] } } }
+        ).VESTA.getStructure().atoms.map((a) => a.frac.map((x) => x.toFixed(5)).join(',')),
+      );
+    const before = await fracs();
+    const x = row.locator('[data-f="x"]');
+    const x0 = Number(await x.inputValue());
+    await x.fill(String((x0 + 0.02).toFixed(5)));
+    await x.press('Enter');
+    await expect.poll(async () => (await fracs()).filter((f, i) => f !== before[i]).length).toBe(mult);
+    // Ctrl+Z inside a text box is the box's own undo (D-142), so leave the box before undoing the edit
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => (await fracs()).join(';')).toBe(before.join(';'));
+
+    // P1: one row per atom; an occupancy below 1 shows the POSCAR note and goes into the CIF with the label.
+    await page.locator('#btn-sym-p1').click();
+    await expect(page.locator('#ed-mode')).toContainText('P1: 8 atoms');
+    await expect(rows).toHaveCount(8);
+    const occ = rows.first().locator('[data-f="occ"]');
+    await occ.fill('0.5');
+    await occ.press('Enter');
+    await expect(page.locator('#ed-occ-note')).toBeVisible();
+    await expect(page.locator('#ed-occ-note')).toContainText('partly occupied');
+    const lab = rows.first().locator('[data-f="label"]');
+    await lab.fill('Ni_a');
+    await lab.press('Enter');
+    const cif = await page.evaluate(() =>
+      (window as unknown as { VESTA: { getCIF(): string } }).VESTA.getCIF(),
+    );
+    expect(cif).toContain('_atom_site_occupancy');
+    expect(cif).toMatch(/\nNi_a \w+ [\d.]+ [\d.]+ [\d.]+ 0\.5000\n/);
+    // A wrong element is refused and changes nothing.
+    const el = rows.nth(1).locator('[data-f="el"]');
+    await el.fill('Qq');
+    await el.press('Enter');
+    await expect(el).toHaveAttribute('aria-invalid', 'true');
+    expect(await atomCount(page)).toBe(8);
+
+    // The cell: a new a keeps the fractional positions.
+    const f1 = await fracs();
+    const a = page.locator('#ed-a');
+    const a0 = Number(await a.inputValue());
+    await a.fill(String((a0 * 1.02).toFixed(5)));
+    await page.locator('#ed-cell-apply').click();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.hypot(
+            ...(
+              window as unknown as { VESTA: { getStructure(): { lattice: number[][] } } }
+            ).VESTA.getStructure().lattice[0]!,
+          ),
+        ),
+      )
+      .toBeCloseTo(a0 * 1.02, 3);
+    expect(await fracs()).toEqual(f1);
+
+    // A CIF with a mixed site keeps both atoms, with their labels and occupancy.
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+        [
+          'data_mixed',
+          '_cell_length_a 4',
+          '_cell_length_b 4',
+          '_cell_length_c 4',
+          '_cell_angle_alpha 90',
+          '_cell_angle_beta 90',
+          '_cell_angle_gamma 90',
+          'loop_',
+          '_atom_site_label',
+          '_atom_site_type_symbol',
+          '_atom_site_fract_x',
+          '_atom_site_fract_y',
+          '_atom_site_fract_z',
+          '_atom_site_occupancy',
+          'FeA Fe 0 0 0 0.5',
+          'CoA Co 0 0 0 0.5',
+          'O1 O 0.5 0.5 0.5 1',
+        ].join('\n') + '\n',
+        'mixed.cif',
+      ),
+    );
+    await expect.poll(() => atomCount(page)).toBe(3);
+    await expect(page.locator('#ed-occ-note')).toContainText('2 sites are partly occupied (FeA, CoA)');
+
+    const axe = await new AxeBuilder({ page }).include('#ed-card').analyze();
+    expect(axe.violations).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('asymmetric unit: Wyckoff positions from moyo, the unique atoms alone in the view, CIF with symmetry (D-146)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#asu-run').click();
+    // NiO by its atoms alone is rock salt: Ni 4a and O 4b in Fm-3m (International Tables A).
+    await expect(page.locator('#asu-out')).toContainText('No. 225', { timeout: 30_000 });
+    const rows = page.locator('#asu-table tbody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('4a');
+    await expect(rows.nth(1)).toContainText('4b');
+    await expect(page.locator('#asu-out')).toContainText('Moments are not used');
+
+    const filter = () =>
+      page.evaluate(() =>
+        (window as unknown as { VESTA: { getAtomFilter(): number[] | null } }).VESTA.getAtomFilter(),
+      );
+    await page.locator('#asu-only').check();
+    await expect.poll(async () => (await filter())?.length).toBe(2);
+    await rows.nth(0).locator('[data-asu]').click();
+    await expect(page.locator('#selection-badge')).toHaveText('4 selected');
+
+    const dl = page.waitForEvent('download');
+    await page.locator('#asu-cif').click();
+    const file = await dl;
+    expect(file.suggestedFilename()).toMatch(/_symmetrized\.cif$/);
+
+    const axe = await new AxeBuilder({ page }).include('#asu-card').analyze();
+    expect(axe.violations).toEqual([]);
+
+    // An edit makes the result stale and shows every atom again.
+    await page.locator('#asu-only').uncheck();
+    await page.locator('#asu-only').check();
+    await page.evaluate(() => {
+      const V = (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA;
+      V.selectAtoms([0]);
+    });
+    await page.locator('#btn-sym-p1').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    await page.locator('#btn-delete-selected').click();
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await expect.poll(filter).toBeNull();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await expect(page.locator('#asu-out')).toContainText('The structure changed');
+  });
+
+  test('standardize: the primitive cell of rock salt NiO, undo, and the conventional cell already standard (D-147)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#asu-run').click();
+    await expect(page.locator('#asu-out')).toContainText('No. 225', { timeout: 30_000 });
+    await page.locator('#std-conv').click();
+    await expect(page.locator('#std-out')).toContainText('already the standard conventional cell');
+    expect(await atomCount(page)).toBe(8);
+    await page.locator('#std-prim').click();
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await expect(page.locator('#std-out')).toContainText('standard primitive cell');
+    await expect(page.locator('#std-out')).toContainText('moments were cleared');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+  });
+
+  test('phases: a second structure shown on top, its strain, and stacked into one cell (D-148)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="supercell"]').click();
+    const poscar = [
+      'MgO layer',
+      '1.0',
+      '4.2 0 0',
+      '0 4.2 0',
+      '0 0 12',
+      'Mg O',
+      '1 1',
+      'Direct',
+      '0 0 0.5',
+      '0.5 0.5 0.5',
+      '',
+    ].join('\n');
+    await page.locator('#ph-file').setInputFiles({
+      name: 'POSCAR_MgO',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(poscar),
+    });
+    await expect(page.locator('#ph-info')).toContainText('Strain it takes in-plane: a -0.55%');
+    await expect(page.locator('#ph-info')).toContainText('10 atoms');
+    await expect(page.locator('#ph-info .heur-badge')).toHaveCount(0);
+    await page.locator('#ph-periodic').check();
+    await page.locator('#ph-stack').click();
+    await expect.poll(() => atomCount(page)).toBe(10);
+    await expect(page.locator('#ph-info')).toContainText('Stacked: 10 atoms');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+    const axe = await new AxeBuilder({ page }).include('#ph-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('boundary: bonded atoms beyond the box, whole-molecule search stops on a framework, cutoff planes (D-149)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    const drawn = () =>
+      page.evaluate(() =>
+        (window as unknown as { VESTA: { drawnAtomCount(): number } }).VESTA.drawnAtomCount(),
+      );
+    // rock salt NiO, 8 atoms: the box from -0.05 to 1.05 draws 27 (corners, edges and faces repeat)
+    await expect.poll(drawn).toBe(27);
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#sel-bond-search').selectOption('once');
+    await expect.poll(drawn).toBeGreaterThan(27);
+    await expect(page.locator('#bnd-search-note')).toContainText('added through bonds');
+    await page.locator('#sel-bond-search').selectOption('molecule');
+    await expect(page.locator('#bnd-search-note')).toContainText('network without an end');
+    await page.locator('#sel-bond-search').selectOption('boundary');
+    await expect.poll(drawn).toBe(27);
+    // (001) at 2.1 A hides the top layer z = 1 (9 copies)
+    await page.locator('#cut-h').fill('0');
+    await page.locator('#cut-k').fill('0');
+    await page.locator('#cut-l').fill('1');
+    await page.locator('#cut-dist').fill('2.1');
+    await page.locator('#btn-cut-add').click();
+    await expect.poll(drawn).toBe(18);
+    await expect(page.locator('#cut-planes')).toContainText('(0 0 1) at 2.10');
+    await page.getByRole('button', { name: 'Remove the (0 0 1) cutoff plane' }).click();
+    await expect.poll(drawn).toBe(27);
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('per-atom style: colour and radius of one atom, hide, undo, reset (D-150)', async ({ page }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    type V = {
+      drawnAtomCount(): number;
+      selectAtoms(i: number[]): void;
+      getStructure(): { atoms: { style?: { color?: string; r?: number; hidden?: boolean } }[] };
+    };
+    const drawn = () => page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.drawnAtomCount());
+    const style0 = () =>
+      page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.getStructure().atoms[0]!.style ?? null);
+    await expect.poll(drawn).toBe(27);
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#btn-sym-p1').click();
+    await page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.selectAtoms([0]));
+    await expect(page.locator('#ast-info')).toContainText('1 atom will change');
+    await page.locator('#ast-color-on').check();
+    await page.locator('#ast-color').fill('#ff00ff');
+    await page.locator('#ast-r').fill('0.6');
+    await page.locator('#ast-apply').click();
+    await expect.poll(style0).toEqual({ color: '#ff00ff', r: 0.6 });
+    // the corner Ni is drawn 8 times in the box; hiding it removes all 8
+    await page.locator('#ast-hide').click();
+    await expect.poll(drawn).toBe(19);
+    await page.keyboard.press('Control+z');
+    await expect.poll(drawn).toBe(27);
+    await expect.poll(style0).toEqual({ color: '#ff00ff', r: 0.6 });
+    await page.locator('#ast-reset-all').click();
+    await expect.poll(style0).toBeNull();
+    const axe = await new AxeBuilder({ page }).include('#ast-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('lattice planes in colours, the best plane through selected atoms, vectors on atoms (D-151)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#plane-color').fill('#22c55e');
+    await page.locator('#btn-plane-show').click();
+    await page.locator('#plane-l').fill('0');
+    await page.locator('#btn-plane-show').click();
+    await expect(page.locator('#plane-list > div')).toHaveCount(2);
+    // three Ni of rock salt NiO, (0 0 0), (0 1/2 1/2), (1/2 0 1/2), lie on a (1 1 -1) plane
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA.selectAtoms([0, 1, 2]),
+    );
+    await page.locator('#btn-plane-fit').click();
+    await expect(page.locator('#plane-info')).toContainText('Best plane through 3 atoms');
+    await expect(page.locator('#plane-info')).toContainText('RMS distance of the atoms 0.000');
+    await expect(page.locator('#plane-info')).toContainText('Nearest lattice plane (1 1 -1), 0.00°');
+    await expect(page.locator('#plane-list > div')).toHaveCount(3);
+    await page.locator('#btn-sym-p1').click();
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA.selectAtoms([0]),
+    );
+    await page.locator('#btn-vec-add').click();
+    await expect(page.locator('#vec-list')).toContainText('[0 0 1] on 1 atom');
+    await page.locator('#btn-plane-hide').click();
+    await expect(page.locator('#plane-list > div')).toHaveCount(0);
+    const axe = await new AxeBuilder({ page }).include('#vec-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('analysis: structure factors, Madelung constant of rock salt NiO, Fourier map and peak search (D-152)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#an-sf-go').click();
+    // 4 Ni (28 electrons) and 4 O (8)
+    await expect(page.locator('#an-sf-out')).toContainText('F(000) = 144.0 electrons');
+    await expect(page.locator('#an-sf-out tbody tr').first()).toContainText('0 0 0');
+    // first guess of the charges: Ni +2, O -2; the rock salt Madelung constant is 1.747565 (Kittel)
+    await expect(page.locator('#an-q-list [data-q-el="Ni"]')).toHaveValue('2');
+    await expect(page.locator('#an-q-list [data-q-el="O"]')).toHaveValue('-2');
+    await page.locator('#an-ew-go').click();
+    await expect(page.locator('#an-ew-out')).toContainText('Madelung constant 1.7475');
+    let axe = await new AxeBuilder({ page }).include('#an-card').include('#an-ew-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#an-fourier').click();
+    await expect(page.locator('#vol-info')).toContainText('Fourier map of the electron density from');
+    await page.locator('#vol-peaks-n').fill('4');
+    await page.locator('#vol-peaks-go').click();
+    // the highest density sits on the Ni atoms
+    await expect(page.locator('#vol-peaks-out')).toContainText('1. (');
+    await expect(page.locator('#vol-peaks-out')).toContainText('0.00 Å from Ni');
+    axe = await new AxeBuilder({ page }).include('#right-tab-volume').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('displacements from a reference structure: summary, table, arrows on and off (D-156)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    const poscar = await page.evaluate(() =>
+      (window as unknown as { VESTA: { getPOSCAR(): string } }).VESTA.getPOSCAR(),
+    );
+    // the reference has the first atom 0.02 along a further on, so here it moved back by 0.02 a
+    const lines = poscar.split('\n');
+    const a = Math.hypot(...lines[2]!.trim().split(/\s+/).map(Number)) * Number(lines[1]);
+    const first = lines.findIndex((l, i) => i >= 7 && /^\s*[dD]/.test(l)) + 1;
+    const x0 = lines[first]!.trim().split(/\s+/)[0]!;
+    lines[first] = lines[first]!.replace(x0, String(Number(x0) + 0.02));
+    await page.locator('#cmp-file').setInputFiles({
+      name: 'POSCAR_ref',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(lines.join('\n')),
+    });
+    await expect(page.locator('#cmp-out')).toContainText(`largest ${(0.02 * a).toFixed(4)} Å`);
+    await expect(page.locator('#cmp-out')).toContainText('over 8 atoms');
+    await expect(page.locator('#cmp-table tbody tr').first()).toContainText((0.02 * a).toFixed(4));
+    await page.locator('#cmp-arrows').uncheck();
+    await page.locator('#cmp-scale').fill('10');
+    await page.locator('#cmp-arrows').check();
+    // Wigner-Seitz (D-164): no defects; then the first Ni removed here is one vacancy
+    await page.locator('#cmp-ws-go').click();
+    await expect(page.locator('#cmp-ws-out')).toContainText('0 vacancies; 0 interstitials; 0 antisites');
+    const fewer = poscar.split('\n');
+    const counts = fewer[6]!.trim().split(/\s+/).map(Number);
+    counts[0]! -= 1;
+    fewer[6] = counts.join(' ');
+    fewer.splice(first, 1);
+    await page.evaluate(
+      (t) =>
+        (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+          t,
+          'POSCAR_7',
+        ),
+      fewer.join('\n'),
+    );
+    await expect.poll(() => atomCount(page)).toBe(7);
+    await page.locator('#cmp-ws-go').click();
+    await expect(page.locator('#cmp-ws-out')).toContainText(
+      `1 vacancy (${fewer[5]!.trim().split(/\s+/)[0]} site 1, orange spheres)`,
+    );
+    const axe = await new AxeBuilder({ page }).include('#cmp-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#cmp-clear').click();
+    await expect(page.locator('#cmp-out')).toHaveText('');
+  });
+
+  test('trajectory: an XDATCAR opens as frame 1, steps and plays, displacements from frame 1 (D-157)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    const frame = (k: number, x: number) => [`Direct configuration=     ${k}`, `  ${x} 0 0`, '  0.5 0.5 0.5'];
+    const xdatcar = [
+      'NaCl run',
+      '           1',
+      '     5.0 0 0',
+      '     0 5.0 0',
+      '     0 0 5.0',
+      '   Na   Cl',
+      '    1    1',
+      ...frame(1, 0),
+      ...frame(2, 0.01),
+      ...frame(3, 0.02),
+      '',
+    ].join('\n');
+    await page.locator('#traj-file').setInputFiles({
+      name: 'XDATCAR',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(xdatcar),
+    });
+    await expect(page.locator('#traj-out')).toContainText('3 frames of 2 atoms');
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await expect(page.locator('#traj-pos')).toHaveText('1 / 3');
+    await page.locator('#traj-frame').fill('3');
+    await expect(page.locator('#traj-pos')).toHaveText('3 / 3');
+    await page.locator('#traj-ref').click();
+    // frame 3 has Na 0.02 of a 5 Å cell from frame 1: 0.1 Å
+    await expect(page.locator('#cmp-out')).toContainText('largest 0.1000 Å');
+    await page.locator('#traj-play').click();
+    await expect(page.locator('#traj-play')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#traj-play').click();
+    await expect(page.locator('#traj-play')).toHaveAttribute('aria-pressed', 'false');
+    const axe = await new AxeBuilder({ page }).include('#traj-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('polyhedron distortion: NiO6 octahedra of rock salt are regular (D-161)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#pd-centre').selectOption('Ni');
+    await page.locator('#pd-ligand').selectOption('O');
+    await page.locator('#pd-go').click();
+    await expect(page.locator('#pd-out tbody tr')).toHaveCount(4);
+    // a regular octahedron: 6 ligands, D = 0, lambda = 1, sigma^2 = 0
+    await expect(page.locator('#pd-out tbody tr').first()).toContainText('Ni1');
+    await expect(page.locator('#pd-out tbody tr').first()).toContainText('0.00000');
+    await expect(page.locator('#pd-out tbody tr').first()).toContainText('1.00000');
+    await expect(page.locator('#pd-out tbody tr').first().locator('td').nth(1)).toHaveText('6');
+    const axe = await new AxeBuilder({ page }).include('#pd-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('distributions: g(r), bond lengths and bond angles of rock salt NiO (D-162)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#ds-a').selectOption('Ni');
+    await page.locator('#ds-b').selectOption('O');
+    await page.locator('#ds-go').click();
+    await expect(page.locator('#ds-out')).toContainText('g(r) of Ni-O up to 8 Å; the highest peak is at');
+    await expect(page.locator('#ds-plot svg')).toHaveCount(1);
+    // each of 4 Ni has 6 O at a/2: 24 pairs, and 15 angles between them at each Ni
+    await page.locator('#ds-kind').selectOption('len');
+    await page.locator('#ds-rmax').fill('2.5');
+    await page.locator('#ds-go').click();
+    await expect(page.locator('#ds-out')).toContainText('24 Ni-O pairs up to 2.5 Å');
+    await page.locator('#ds-kind').selectOption('ang');
+    await page.locator('#ds-rmax').fill('2.5');
+    await page.locator('#ds-go').click();
+    await expect(page.locator('#ds-out')).toContainText('60 angles at Ni');
+    const axe = await new AxeBuilder({ page }).include('#ds-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('local structure: fcc copper by common neighbours, selecting by type (D-163)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+        'Cu\n1.0\n3.61 0 0\n0 3.61 0\n0 0 3.61\nCu\n4\nDirect\n0 0 0\n0.5 0.5 0\n0.5 0 0.5\n0 0.5 0.5\n',
+        'POSCAR_Cu',
+      ),
+    );
+    await expect.poll(() => atomCount(page)).toBe(4);
+    await page.locator('#cna-go').click();
+    await expect(page.locator('#cna-out')).toContainText('FCC 4 of 4 atoms');
+    await page.locator('[data-cna-select="FCC"]').click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { VESTA: { getSelection(): number[] } }).VESTA.getSelection().length,
+        ),
+      )
+      .toBe(4);
+    const axe = await new AxeBuilder({ page }).include('#cna-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('crystal shape: {100} and {111} of rock salt make a cube with cut corners (D-168)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#shape-go').click();
+    await expect(page.locator('#shape-out')).toContainText('14 faces; 24 corners');
+    await expect(page.locator('#shape-out tbody tr')).toHaveCount(2);
+    await page.locator('#shape-faces').fill('1 0 0');
+    await page.locator('#shape-go').click();
+    await expect(page.locator('#shape-out')).toContainText('Line 1: write three whole-number indices');
+    await page.locator('#shape-faces').fill('1 0 0 1');
+    await page.locator('#shape-sym').uncheck();
+    await page.locator('#shape-go').click();
+    await expect(page.locator('#shape-out')).toContainText('do not close a shape');
+    const axe = await new AxeBuilder({ page }).include('#shape-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#shape-clear').click();
+    await expect(page.locator('#shape-out')).toHaveText('');
+  });
+
+  test('thermal ellipsoids: a CIF with U_ij draws its atoms as 50% and 99% ellipsoids (D-169)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.evaluate(
+      (t) =>
+        (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+          t,
+          'adp.cif',
+        ),
+      "data_test\n_cell_length_a 4\n_cell_length_b 5\n_cell_length_c 6\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_symmetry_equiv_pos_as_xyz\n'x, y, z'\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_U_iso_or_equiv\nNa1 Na 0.1 0.2 0.3 0.0467\nCl1 Cl 0.6 0.7 0.8 0.02\nloop_\n_atom_site_aniso_label\n_atom_site_aniso_U_11\n_atom_site_aniso_U_22\n_atom_site_aniso_U_33\n_atom_site_aniso_U_12\n_atom_site_aniso_U_13\n_atom_site_aniso_U_23\nNa1 0.01 0.04 0.09 0 0 0\n",
+    );
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await page.locator('#ell-show').check();
+    // the largest U is 0.09 Å² along c: 1.5382 x 0.3 Å at 50%, 3.3682 x 0.3 Å at 99% (ORTEP)
+    await expect(page.locator('#ell-out')).toContainText(
+      '2 of 2 atoms drawn as ellipsoids (1 anisotropic); the largest semi-axis at 50% is 0.461 Å.',
+    );
+    await page.locator('#ell-prob').selectOption('0.99');
+    await expect(page.locator('#ell-out')).toContainText('at 99% is 1.010 Å');
+    const axe = await new AxeBuilder({ page }).include('#ell-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#ell-show').uncheck();
+    await expect(page.locator('#ell-out')).toHaveText('');
+  });
+
+  test('STL export: the view saves as a binary STL model, 1 angstrom to 10 mm (D-165)', async ({ page }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-stl').click()]);
+    expect(dl.suggestedFilename()).toMatch(/\.stl$/);
+    const buf = readFileSync(await dl.path());
+    const n = buf.readUInt32LE(80);
+    // at least the 8 atoms, each a sphere of many triangles; 84 + 50 bytes per triangle
+    expect(n).toBeGreaterThan(8 * 500);
+    expect(buf.length).toBe(84 + 50 * n);
+    expect(buf.subarray(0, 5).toString('latin1')).not.toBe('solid');
+    const nx = buf.readFloatLE(84);
+    const ny = buf.readFloatLE(88);
+    const nz = buf.readFloatLE(92);
+    expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 3);
+    await expect(page.locator('#toast')).toContainText('triangles');
+  });
+
+  test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    type View = {
+      ortho: boolean;
+      fov: number;
+      orthoSize: number;
+      dist: number;
+      quat: number[];
+      dots: number;
+    };
+    const view = () =>
+      page.evaluate(() => (window as unknown as { VESTA: { viewState(): View } }).VESTA.viewState());
+    const before = await view();
+    // zoom in by 10%: the orthographic half height and the perspective distance shrink by 1 / 1.1
+    await page.locator('#btn-zoom-in').click();
+    let v = await view();
+    expect(v.orthoSize / before.orthoSize).toBeCloseTo(1 / 1.1, 6);
+    expect(v.dist / before.dist).toBeCloseTo(1 / 1.1, 6);
+    await page.locator('#zoom-step').fill('50');
+    await page.locator('#zoom-step').dispatchEvent('change');
+    await page.locator('#btn-zoom-out').click();
+    expect((await view()).orthoSize / v.orthoSize).toBeCloseTo(1.5, 6);
+    // a 5 degree step: two presses about the vertical axis turn the view by 10 degrees in all (q.w = cos 5 degrees)
+    await page.locator('[data-left-tab="style"]').click();
+    const q0 = (await view()).quat;
+    await page.locator('#step-angle').fill('5');
+    await page.locator('#three-container canvas').first().focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    const q1 = (await view()).quat;
+    // relative rotation q0^-1 q1 has w = q0 . q1 for unit quaternions
+    const w = Math.abs(q0.reduce((s, x, i) => s + x * q1[i]!, 0));
+    expect(w).toBeCloseTo(Math.cos((5 * Math.PI) / 180), 6);
+    // the field of view is used only with the perspective camera
+    await expect(page.locator('#persp-fov')).toBeDisabled();
+    await page.locator('#chk-ortho').uncheck();
+    await page.locator('#persp-fov').fill('60');
+    await page.locator('#persp-fov').dispatchEvent('change');
+    v = await view();
+    expect(v.ortho).toBe(false);
+    expect(v.fov).toBe(60);
+    // dot surfaces: 120 dots around each of the 27 drawn atoms
+    await page.locator('#chk-dots').check();
+    await expect.poll(async () => (await view()).dots).toBe(27 * 120);
+    await page.locator('#chk-dots').uncheck();
+    await expect.poll(async () => (await view()).dots).toBe(0);
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').include('#center-main').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test('atom labels: numbered per element as VESTA, one per atom or every copy, by element, kept apart (D-154)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    type Info = { drawn: number; hidden: number; texts: string[] };
+    const info = () =>
+      page.evaluate(() => (window as unknown as { VESTA: { labelInfo(): Info } }).VESTA.labelInfo());
+    await page.locator('[data-left-tab="style"]').click();
+    await page.locator('#chk-labels').check();
+    await expect(page.locator('#lbl-opts')).toBeVisible();
+    // NiO: Ni1 to Ni4 and O1 to O4, never O5 to O8 (the old labels counted through the whole file)
+    let i = await info();
+    expect(i.drawn + i.hidden).toBe(27);
+    expect(new Set(i.texts)).toEqual(new Set(i.texts.filter((t) => /^(Ni[1-4]|O[1-4])$/.test(t))));
+    await page.locator('#lbl-copies').selectOption('one');
+    await page.locator('#chk-lbl-spread').uncheck();
+    i = await info();
+    expect(i.hidden).toBe(0);
+    expect([...i.texts].sort()).toEqual(['Ni1', 'Ni2', 'Ni3', 'Ni4', 'O1', 'O2', 'O3', 'O4']);
+    await page.locator('#lbl-which').selectOption('O');
+    await page.locator('#lbl-text').selectOption('number');
+    i = await info();
+    expect([...i.texts].sort()).toEqual(['O #5', 'O #6', 'O #7', 'O #8']);
+    await page.locator('#lbl-size').fill('16');
+    await page.locator('#lbl-size').dispatchEvent('change');
+    await expect(page.locator('#labels-overlay .atom-label').first()).toHaveCSS('font-size', '16px');
+    await expect(page.locator('#lbl-note')).toContainText('4 labels shown');
+    // mirror-image copies (D-166): none in NiO (every site has an inversion centre); in Pm, the mirror image of Ga1
+    await page.locator('#lbl-which').selectOption('all');
+    await page.locator('#lbl-text').selectOption('site');
+    await page.locator('#chk-lbl-mirror').check();
+    await expect(page.locator('#lbl-note')).toContainText('No atom is a mirror-image copy');
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+        'Pm test\n1.0\n3 0 0\n0 4 0\n0 0 5\nGa O\n2 2\nDirect\n0.1 0.2 0.3\n0.1 0.8 0.3\n0.4 0 0.6\n0.7 0.5 0.1\n',
+        'POSCAR_Pm',
+      ),
+    );
+    await expect.poll(() => atomCount(page)).toBe(4);
+    await expect.poll(async () => (await info()).texts.filter((t) => t.endsWith('*'))).toEqual(['Ga2*']);
+    await expect(page.locator('#lbl-note')).toContainText('1 atom is a mirror-image copy (marked *)');
+    // a property after the label, and labels moved by hand (D-167)
+    await page.locator('#lbl-text').selectOption('moment');
+    await expect.poll(async () => (await info()).texts).toContain('Ga1 0.00');
+    await page.locator('#chk-lbl-mirror').uncheck();
+    await page.locator('#lbl-text').selectOption('site');
+    await page.locator('#chk-lbl-move').check();
+    const label = page.locator('#labels-overlay .atom-label').first();
+    const left = async () =>
+      Number((await label.evaluate((e) => (e as HTMLElement).style.left)).replace('px', ''));
+    const top = async () =>
+      Number((await label.evaluate((e) => (e as HTMLElement).style.top)).replace('px', ''));
+    const x0 = await left();
+    const y0 = await top();
+    await label.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    expect(await left()).toBeCloseTo(x0 + 4, 1);
+    expect(await top()).toBeCloseTo(y0 + 16, 1);
+    const box = (await label.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 - 10, { steps: 4 });
+    await page.mouse.up();
+    expect(await left()).toBeCloseTo(x0 + 34, 0);
+    expect(await top()).toBeCloseTo(y0 + 6, 0);
+    await page.locator('#lbl-move-reset').click();
+    await expect.poll(left).toBeCloseTo(x0, 1);
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
+    expect(axe.violations).toEqual([]);
   });
 
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
@@ -235,5 +1049,109 @@ test.describe('material builder: molecule mode', () => {
     await page.goBack();
     await expect.poll(() => atomCount(page)).toBe(9);
     await expect(modes.getByRole('link', { name: 'Molecule' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+test.describe('material builder: Volume tab (D-144)', () => {
+  test('opens a CHGCAR: surfaces, slice, planar average, sphere sums; LOCPOT through Open; axe clean', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="volume"]').click();
+    await expect(page.locator('#right-tab-volume')).toBeVisible();
+    await page.locator('#vol-file').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-info')).toContainText('grid 6 × 5 × 16');
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await expect(page.locator('#vol-field option')).toHaveCount(2);
+    await expect(page.locator('#vol-total')).toContainText('Electrons in the cell');
+    await expect(page.locator('#vol-total')).toContainText('Net moment in the cell');
+    await expect(page.locator('#vol-iso-note')).toContainText('triangles');
+
+    // The spin density shows two lobes (above +level and below -level).
+    await page.locator('#vol-field').selectOption('1');
+    await expect(page.locator('#vol-iso-note')).toContainText('blue');
+    // The spin surfaces coloured by the charge density of a second file (D-159).
+    await page.locator('#vol-tint-file').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-tint-out')).toContainText(
+      'Coloured by the charge density of CHGCAR_spin',
+    );
+    await page.locator('#vol-tint-clear').click();
+    await expect(page.locator('#vol-tint-out')).toHaveText('');
+
+    // A slice: the map is drawn.
+    await page.locator('#vol-slice-on').check();
+    const painted = await page.evaluate(() => {
+      const c = document.getElementById('vol-slice-canvas') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
+      return n;
+    });
+    expect(painted).toBeGreaterThan(1000);
+
+    // The planar average along c and a profile between the two atoms.
+    await page.locator('#vol-avg-go').click();
+    await expect(page.locator('#vol-plot svg')).toHaveCount(1);
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { selectAtoms(i: number[]): void } }).VESTA.selectAtoms([0, 1]),
+    );
+    await page.locator('#vol-line-atoms').click();
+    await expect(page.locator('#vol-plot svg')).toHaveAttribute('aria-label', /Distance along the line/);
+    await page.locator('#vol-int-go').click();
+    await expect(page.locator('#vol-int-out')).toContainText('grid points within 1 Å');
+    expect((await new AxeBuilder({ page }).include('#right-tab-volume').analyze()).violations).toEqual([]);
+
+    // Charge per atom (D-158): the Bader and Voronoi parts add up to the electrons in the cell.
+    await page.locator('#vol-field').selectOption('0');
+    const cellTotal = /Electrons in the cell:?\s*([-0-9.]+)/.exec(
+      (await page.locator('#vol-total').textContent())!,
+    )![1]!;
+    await page.locator('#vol-part-go').click();
+    await expect(page.locator('#vol-part-out')).toContainText(`Sum ${cellTotal} e over 2 atoms (Bader)`);
+    await expect(page.locator('#vol-part-out tbody tr')).toHaveCount(2);
+    await expect(page.locator('#vol-part-out tbody tr').first()).toContainText('Ti1');
+    await page.locator('#vol-part-method').selectOption('voronoi');
+    await page.locator('#vol-part-go').click();
+    await expect(page.locator('#vol-part-out')).toContainText(`Sum ${cellTotal} e over 2 atoms (Voronoi)`);
+    // the per-atom values are offered to the atom labels (D-167)
+    await expect(page.locator('#vol-part-out')).toContainText(
+      'The atom labels (Style tab, Label text) can show these.',
+    );
+    await expect(page.locator('#lbl-text option[value="value"]')).toBeEnabled();
+    expect((await new AxeBuilder({ page }).include('#vol-part-card').analyze()).violations).toEqual([]);
+
+    // Subtracting the same file leaves nothing: 0 electrons in the difference (D-155). Field 0 is the charge.
+    await page.locator('#vol-field').selectOption('0');
+    await page.locator('#vol-file2').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-op-out')).toContainText(
+      'Done: Charge density of CHGCAR_spin minus CHGCAR_spin',
+    );
+    await expect(page.locator('#vol-total')).toContainText('over the cell: 0.0000 electrons');
+    // the difference saved as a VASP file and as a cube file (D-160)
+    let dl = page.waitForEvent('download');
+    await page.locator('#vol-save-go').click();
+    let file = await dl;
+    expect(file.suggestedFilename()).toBe('CHGCAR_spin_combined.vasp');
+    expect(readFileSync((await file.path())!, 'utf8')).toContain('\n 6 5 16\n');
+    await page.locator('#vol-save-fmt').selectOption('cube');
+    dl = page.waitForEvent('download');
+    await page.locator('#vol-save-go').click();
+    file = await dl;
+    expect(file.suggestedFilename()).toBe('CHGCAR_spin_combined.cube');
+    await expect(page.locator('#vol-save-out')).toContainText('Saved CHGCAR_spin_combined.cube');
+    // adding a file instead of subtracting it
+    await page.locator('#vol-op').selectOption('1');
+    await page.locator('#vol-file2').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-op-out')).toContainText('plus CHGCAR_spin');
+
+    // A LOCPOT through the toolbar's Open goes to the Volume tab too.
+    await page.locator('#file-input').setInputFiles('tests/reference/volumetric/LOCPOT_slab');
+    await expect(page.locator('#vol-info')).toContainText('local potential');
+    await expect(page.locator('#vol-total')).toContainText('eV');
+    await expect(page.locator('#vol-int-go')).toBeDisabled();
+    expect(await overflow(page)).toBe(0);
   });
 });

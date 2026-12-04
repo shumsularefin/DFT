@@ -3,7 +3,7 @@
 import { writeCif, writeCifWithSymmetry } from './cif';
 import { fracToCart } from './lattice';
 import { writePoscar } from './poscar';
-import { analyzeWith, type MoyoApi } from './symmetry';
+import { analyzeWith, type MoyoApi, type SymmetryResult } from './symmetry';
 import type { Structure } from './types';
 
 export interface ExportResult {
@@ -40,7 +40,14 @@ export function exportCifP1(s: Structure, symmetry?: { number: number; hmSymbol:
  */
 export function exportCifSymmetrized(api: MoyoApi, s: Structure, symprec = 1e-4): ExportResult {
   const conv = analyzeWith(api, s, { symprec }).stdCell;
-  const r = analyzeWith(api, conv, { symprec });
+  return cifFromStandardCell(conv, analyzeWith(api, conv, { symprec }));
+}
+
+/**
+ * The same CIF from two analyses already done (for example by the symmetry worker): `conv` is the standardized
+ * conventional cell of the structure and `r` the analysis of `conv` itself.
+ */
+export function cifFromStandardCell(conv: Structure, r: SymmetryResult): ExportResult {
   const reps = [...new Set(r.orbits)];
   const text = writeCifWithSymmetry(conv, r.operations, reps, { number: r.number, hmSymbol: r.hmSymbol });
   return {

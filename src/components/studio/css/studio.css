@@ -1467,3 +1467,96 @@ html[data-level='intermediate'] .studio-root [data-level-max='beginner'],
 html[data-level='pro'] .studio-root [data-level-max='beginner'] {
   display: none !important;
 }
+
+/* Symmetry: Linked or P1 (D-143); the pressed one reads as on. */
+.studio-root .sym-link [aria-pressed='true'] {
+  color: var(--st-accent);
+  border-color: var(--st-accent);
+  background: var(--st-bg-active, var(--st-bg-hover));
+  gap: 3px;
+}
+.studio-root .sym-link .orient-btn {
+  gap: 3px;
+}
+/* Region selection box (D-143). */
+.studio-root .box-select {
+  position: absolute;
+  border: 1px dashed var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 12%, transparent);
+  pointer-events: none;
+  z-index: 20;
+}
+.studio-root .box-select[hidden] {
+  display: none;
+}
+.studio-root .vol-plot {
+  height: 180px;
+}
+.studio-root .vol-plot:empty {
+  height: 0;
+}
+.studio-root .vol-scale-bar {
+  height: 8px;
+  border-radius: 3px;
+}
+.studio-root .vol-scale-lab {
+  white-space: pre;
+  text-align: center;
+  margin-top: 2px;
+}
+/* Structure parameters table (D-145) */
+.studio-root .ed-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 10px;
+  color: var(--st-text-muted);
+}
+.studio-root .ed-sites {
+  max-height: 18rem;
+  overflow: auto;
+  border: 1px solid var(--st-border-subtle);
+  border-radius: 4px;
+}
+.studio-root .ed-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.studio-root .ed-table th {
+  position: sticky;
+  top: 0;
+  background: var(--st-bg-card);
+  color: var(--st-text-muted);
+  font-weight: 600;
+  text-align: left;
+  padding: 2px 3px;
+  z-index: 1;
+}
+.studio-root .ed-table td {
+  padding: 1px 2px;
+  border-top: 1px solid var(--st-border-subtle);
+}
+.studio-root .ed-table .v-input {
+  min-height: 22px;
+  padding: 1px 3px;
+  font-size: 10.5px;
+  width: 100%;
+  min-width: 0;
+}
+.studio-root .ed-table tr.ed-picked td {
+  background: color-mix(in srgb, var(--st-accent) 12%, transparent);
+}
+.studio-root .ed-eq td {
+  color: var(--st-text-secondary);
+  white-space: pre;
+}
+.studio-root .ed-mult {
+  color: var(--st-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  font: inherit;
+}
