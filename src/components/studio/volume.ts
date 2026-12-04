@@ -8,11 +8,13 @@
 import { findPeaks } from '../../lib/crystal/fourier';
 import { fracToCart } from '../../lib/crystal/lattice';
 import type { Mat3, Vec3 } from '../../lib/crystal/types';
+import { baderPartition, voronoiPartition } from '../../lib/physics/partition';
 import { planarAverage } from '../../lib/physics/volumetric';
 import {
   cellIntegral,
   cellIsosurface,
   combineGrids,
+  valuesAtPoints,
   latticeSlice,
   lineProfile,
   resample,
@@ -27,6 +29,7 @@ import {
   kindFromName,
   poscarHeader,
   readVolumetric,
+  type VolumetricField,
   type VolumetricFile,
   type VolumetricKind,
 } from '../../lib/vasp/volumetricFile';
@@ -85,7 +88,9 @@ interface View {
   iso: boolean;
   level: number;
   opacity: number;
-  meshes: { mesh: CellMesh; color: number }[];
+  meshes: { mesh: CellMesh; color: number; tint?: Float32Array }[];
+  /** A second file whose values colour the surfaces (D-159). */
+  tint: { field: VolumetricField; grid: Grid3; name: string; range: [number, number] | null } | null;
   slice: Slice | null;
   sliceAxis: 0 | 1 | 2;
   slicePos: number;
@@ -96,6 +101,8 @@ interface View {
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const fmt = (x: number) =>
   Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(3) : x.toFixed(4);
 /** A field's name inside a sentence: without its note in brackets, lower case except ELF. */
@@ -173,6 +180,7 @@ export function initVolume(): {
     sliceOn: false,
     line: null,
     peaks: [],
+    tint: null,
   };
   const controls = [
     'vol-field',
@@ -193,6 +201,9 @@ export function initVolume(): {
     'vol-peaks-n',
     'vol-file2',
     'vol-op',
+    'vol-part-method',
+    'vol-part-go',
+    'vol-tint-file',
   ];
   const field = () => view.loaded!.file.fields[view.loaded!.field]!;
   const fits = () => {
@@ -205,14 +216,16 @@ export function initVolume(): {
   V.addSceneOverlay((group, T) => {
     if (!view.loaded || !fits()) return;
     if (view.iso)
-      for (const { mesh, color } of view.meshes) {
+      for (const { mesh, color, tint } of view.meshes) {
         if (!mesh.triangles) continue;
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(mesh.positions, 3));
+        if (tint) g.setAttribute('color', new T.Float32BufferAttribute(tint, 3));
         g.setIndex(new T.Uint32BufferAttribute(mesh.indices, 1));
         g.computeVertexNormals();
         const m = new T.MeshPhongMaterial({
-          color,
+          color: tint ? 0xffffff : color,
+          vertexColors: !!tint,
           transparent: view.opacity < 1,
           opacity: view.opacity,
           side: T.DoubleSide,
@@ -295,6 +308,7 @@ export function initVolume(): {
     if (f.signed)
       view.meshes.push({ mesh: cellIsosurface(values, grid, l.lattice, -Math.abs(lv), false), color: NEG });
     const tris = view.meshes.reduce((n, m) => n + m.mesh.triangles, 0);
+    paint();
     const reduced = grid.some((n, k) => n !== l.file.grid[k]);
     const note = $('vol-iso-note');
     if (note)
@@ -308,6 +322,82 @@ export function initVolume(): {
           : '.') +
         (performance.now() - t0 > 1500 ? ' A lower opacity or a higher level draws faster.' : '');
   }
+
+  // ---- colouring the surfaces by a second file (D-159)
+  function paint() {
+    const t = view.tint;
+    const l = view.loaded;
+    const out = $('vol-tint-out');
+    if (!t || !l) {
+      if (out) out.textContent = '';
+      return;
+    }
+    const vals = view.meshes.map((m) => valuesAtPoints(t.field.values, t.grid, l.lattice, m.mesh.positions));
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const a of vals)
+      for (const x of a) {
+        lo = Math.min(lo, x);
+        hi = Math.max(hi, x);
+      }
+    if (!(hi >= lo)) {
+      t.range = null;
+      if (out) out.textContent = `No surface to colour by ${t.name}.`;
+      return;
+    }
+    t.range = [lo, hi];
+    view.meshes.forEach((m, i) => {
+      const a = vals[i]!;
+      const c = new Float32Array(a.length * 3);
+      a.forEach((x, k) => {
+        const rgb = colour(hi > lo ? (x - lo) / (hi - lo) : 0.5, true);
+        c[3 * k] = rgb[0] / 255;
+        c[3 * k + 1] = rgb[1] / 255;
+        c[3 * k + 2] = rgb[2] / 255;
+      });
+      m.tint = c;
+    });
+    const u = t.field.unit ? ` ${t.field.unit}` : '';
+    if (out)
+      out.textContent = `Coloured by the ${inText(t.field.label)} of ${t.name}: blue ${fmt(lo)}${u}, white halfway, red ${fmt(hi)}${u} (the range on the surface).`;
+  }
+  async function openTint(file: File) {
+    const l = view.loaded;
+    const out = $('vol-tint-out');
+    if (!l || !out) return;
+    out.textContent = `Reading ${file.name}…`;
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      if (file.size > 600e6) throw new RangeError('it is larger than this browser tab can read (600 MB)');
+      const second = readVolumetric(await file.text(), kindFromName(file.name) ?? 'potential');
+      const L2 = second.structure.lattice;
+      if (
+        l.lattice.some((r, i) => r.some((x, j) => Math.abs(x - L2[i]![j]!) > 1e-4 * Math.max(1, Math.abs(x))))
+      )
+        throw new RangeError('its cell is not the cell of the open file, so its points sit elsewhere');
+      view.tint = { field: second.fields[0]!, grid: second.grid, name: file.name, range: null };
+    } catch (e) {
+      out.textContent = `Could not colour by ${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+      return;
+    }
+    buildSurfaces();
+    V.redraw();
+    const clear = $<HTMLButtonElement>('vol-tint-clear');
+    if (clear) clear.disabled = false;
+  }
+  $<HTMLInputElement>('vol-tint-file')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) void openTint(file).finally(() => (input.value = ''));
+  });
+  $('vol-tint-clear')?.addEventListener('click', () => {
+    view.tint = null;
+    view.meshes.forEach((m) => delete m.tint);
+    paint();
+    V.redraw();
+    const clear = $<HTMLButtonElement>('vol-tint-clear');
+    if (clear) clear.disabled = true;
+  });
 
   // ---- the slice: a map in the panel, in the plane's true shape
   function buildSlice() {
@@ -782,6 +872,43 @@ export function initVolume(): {
           .join('\n')
       : 'No local maximum above 5% of the highest value.';
     V.redraw();
+  });
+  // ---- charge per atom (D-158)
+  $('vol-part-go')?.addEventListener('click', () => {
+    const l = view.loaded;
+    const out = $('vol-part-out');
+    if (!l || !out) return;
+    const f = field();
+    const bader = $<HTMLSelectElement>('vol-part-method')?.value !== 'voronoi';
+    const st = l.file.structure;
+    out.textContent = 'Working…';
+    // Let the note show before the work, which takes a moment on a large grid.
+    setTimeout(() => {
+      try {
+        const p = (bader ? baderPartition : voronoiPartition)(f.values, l.file.grid, l.lattice, st.frac);
+        const seen = new Map<string, number>();
+        const names = st.species.map((el) => {
+          const n = (seen.get(el) ?? 0) + 1;
+          seen.set(el, n);
+          return `${el}${n}`;
+        });
+        const u = f.density ? (f.key === 'spin' ? 'μB' : 'e') : `${f.unit ? `${f.unit} ` : ''}Å³`;
+        const sum = p.charge.reduce((a, b) => a + b, 0);
+        const note = bader
+          ? `<p class="text-[10px] text-mut m-0">${p.maxima} maxima on the grid; the farthest is ${p.maxDist!.toFixed(2)} Å from its atom.</p>`
+          : '';
+        out.innerHTML = `<div class="ed-sites" role="region" aria-label="Charge per atom" tabindex="0"><table class="ed-table"><thead><tr><th scope="col">Atom</th><th scope="col">${esc(f.label)} (${esc(u)})</th><th scope="col">Volume (Å³)</th></tr></thead><tbody>${names
+          .map(
+            (n, i) =>
+              `<tr><td>${esc(n)}</td><td>${p.charge[i]!.toFixed(4)}</td><td>${p.volume[i]!.toFixed(3)}</td></tr>`,
+          )
+          .join(
+            '',
+          )}</tbody></table></div><p class="text-[10px] text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).</p>${note}`;
+      } catch (e) {
+        out.textContent = e instanceof Error ? e.message : String(e);
+      }
+    }, 20);
   });
   V.onChange(() => {
     if (!view.loaded) return;

@@ -4499,6 +4499,18 @@
     getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
     // How many atoms the view draws now (boundary copies, atoms added through bonds, cutoff planes; D-149).
     drawnAtomCount: () => displayedAtoms.length,
+    // One frame of a trajectory (D-157): the cell and every atom's fractional coordinates in POSCAR order, drawn
+    // without an undo step; notify tells the other tools once playback stops.
+    setPositions: (lattice, fracs, notify) => {
+      const s = state.structure;
+      if (!s || fracs.length !== s.atoms.length) return false;
+      const o = poscarOrder(s.atoms);
+      fracs.forEach((f, p) => { const a = s.atoms[o[p]]; if (a) a.frac = [f[0], f[1], f[2]]; });
+      if (lattice) s.lattice = lattice.map((r) => [r[0], r[1], r[2]]);
+      rebuildScene();
+      if (notify) notifyStudio();
+      return true;
+    },
     // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
     drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),
     // The atom labels the view drew last (D-154): how many, how many were left out, and their text.

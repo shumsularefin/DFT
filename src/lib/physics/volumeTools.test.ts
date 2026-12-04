@@ -16,6 +16,7 @@ import {
   sphereIntegral,
   stats,
   valueAt,
+  valuesAtPoints,
   type Grid3,
 } from './volumeTools';
 
@@ -204,5 +205,21 @@ describe('combining two grids (D-155)', () => {
   });
   it('refuses grids of different sizes', () => {
     expect(() => combineGrids([1, 2, 3, 4], g, [1, 2], [2, 1, 1], -1)).toThrow(/NGXF/);
+  });
+});
+
+describe('valuesAtPoints (D-159)', () => {
+  it('gives the grid value at Cartesian grid points and the trilinear value between them', () => {
+    // grid point (2, 1, 3) and (3, 1, 3) of the test CHGCAR, in Å, and the point halfway between them
+    const p = (i: number, j: number, k: number) =>
+      [0, 1, 2].map((c) => (i / g[0]) * L[0][c]! + (j / g[1]) * L[1][c]! + (k / g[2]) * L[2][c]!);
+    const a = p(2, 1, 3);
+    const b = p(3, 1, 3);
+    const mid = a.map((x, c) => (x + b[c]!) / 2);
+    const out = valuesAtPoints(v, g, L, [...a, ...b, ...mid]);
+    const at = (i: number, j: number, k: number) => v[i + g[0] * (j + g[1] * k)]!;
+    close(out[0]!, at(2, 1, 3));
+    close(out[1]!, at(3, 1, 3));
+    close(out[2]!, (at(2, 1, 3) + at(3, 1, 3)) / 2);
   });
 });

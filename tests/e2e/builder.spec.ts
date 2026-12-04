@@ -550,6 +550,49 @@ test.describe('material builder: crystal mode', () => {
     await expect(page.locator('#cmp-out')).toHaveText('');
   });
 
+  test('trajectory: an XDATCAR opens as frame 1, steps and plays, displacements from frame 1 (D-157)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    const frame = (k: number, x: number) => [`Direct configuration=     ${k}`, `  ${x} 0 0`, '  0.5 0.5 0.5'];
+    const xdatcar = [
+      'NaCl run',
+      '           1',
+      '     5.0 0 0',
+      '     0 5.0 0',
+      '     0 0 5.0',
+      '   Na   Cl',
+      '    1    1',
+      ...frame(1, 0),
+      ...frame(2, 0.01),
+      ...frame(3, 0.02),
+      '',
+    ].join('\n');
+    await page.locator('#traj-file').setInputFiles({
+      name: 'XDATCAR',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(xdatcar),
+    });
+    await expect(page.locator('#traj-out')).toContainText('3 frames of 2 atoms');
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await expect(page.locator('#traj-pos')).toHaveText('1 / 3');
+    await page.locator('#traj-frame').fill('3');
+    await expect(page.locator('#traj-pos')).toHaveText('3 / 3');
+    await page.locator('#traj-ref').click();
+    // frame 3 has Na 0.02 of a 5 Å cell from frame 1: 0.1 Å
+    await expect(page.locator('#cmp-out')).toContainText('largest 0.1000 Å');
+    await page.locator('#traj-play').click();
+    await expect(page.locator('#traj-play')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#traj-play').click();
+    await expect(page.locator('#traj-play')).toHaveAttribute('aria-pressed', 'false');
+    const axe = await new AxeBuilder({ page }).include('#traj-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
     page,
   }) => {
@@ -822,6 +865,13 @@ test.describe('material builder: Volume tab (D-144)', () => {
     // The spin density shows two lobes (above +level and below -level).
     await page.locator('#vol-field').selectOption('1');
     await expect(page.locator('#vol-iso-note')).toContainText('blue');
+    // The spin surfaces coloured by the charge density of a second file (D-159).
+    await page.locator('#vol-tint-file').setInputFiles('tests/reference/volumetric/CHGCAR_spin');
+    await expect(page.locator('#vol-tint-out')).toContainText(
+      'Coloured by the charge density of CHGCAR_spin',
+    );
+    await page.locator('#vol-tint-clear').click();
+    await expect(page.locator('#vol-tint-out')).toHaveText('');
 
     // A slice: the map is drawn.
     await page.locator('#vol-slice-on').check();
@@ -845,6 +895,20 @@ test.describe('material builder: Volume tab (D-144)', () => {
     await page.locator('#vol-int-go').click();
     await expect(page.locator('#vol-int-out')).toContainText('grid points within 1 Å');
     expect((await new AxeBuilder({ page }).include('#right-tab-volume').analyze()).violations).toEqual([]);
+
+    // Charge per atom (D-158): the Bader and Voronoi parts add up to the electrons in the cell.
+    await page.locator('#vol-field').selectOption('0');
+    const cellTotal = /Electrons in the cell:?\s*([-0-9.]+)/.exec(
+      (await page.locator('#vol-total').textContent())!,
+    )![1]!;
+    await page.locator('#vol-part-go').click();
+    await expect(page.locator('#vol-part-out')).toContainText(`Sum ${cellTotal} e over 2 atoms (Bader)`);
+    await expect(page.locator('#vol-part-out tbody tr')).toHaveCount(2);
+    await expect(page.locator('#vol-part-out tbody tr').first()).toContainText('Ti1');
+    await page.locator('#vol-part-method').selectOption('voronoi');
+    await page.locator('#vol-part-go').click();
+    await expect(page.locator('#vol-part-out')).toContainText(`Sum ${cellTotal} e over 2 atoms (Voronoi)`);
+    expect((await new AxeBuilder({ page }).include('#vol-part-card').analyze()).violations).toEqual([]);
 
     // Subtracting the same file leaves nothing: 0 electrons in the difference (D-155). Field 0 is the charge.
     await page.locator('#vol-field').selectOption('0');

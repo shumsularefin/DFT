@@ -1,11 +1,13 @@
 // "Compare with a reference structure" card of the Material Builder's Symmetry tab (D-156): open the structure
 // before a change (the POSCAR of a relaxation) and see each atom's displacement as an arrow in the view and in a
-// table. Loaded on the first visit to the Symmetry tab.
-// @source S-186 (OVITO manual: displacement vectors)
+// table, and step through the frames of an XDATCAR trajectory in the view (D-157). Loaded on the first visit to
+// the Symmetry tab.
+// @source S-186 (OVITO manual: displacement vectors), S-019 (VASP wiki: XDATCAR)
 import { displacements, type DisplacementResult } from '../../lib/crystal/compare';
 import { readStructure } from '../../lib/crystal/io';
-import { parsePoscar } from '../../lib/crystal/poscar';
-import type { Structure } from '../../lib/crystal/types';
+import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
+import type { Mat3, Structure, Vec3 } from '../../lib/crystal/types';
+import { parseXdatcar, type XdatcarFrame } from '../../lib/vasp/xdatcar';
 
 interface Vesta {
   getPOSCAR(): string;
@@ -16,6 +18,8 @@ interface Vesta {
   redraw(): void;
   toast(msg: string): void;
   log(msg: string, kind?: string): void;
+  loadText(text: string, name: string, displayName?: string): void;
+  setPositions(lattice: Mat3 | null, fracs: readonly Vec3[], notify?: boolean): boolean;
 }
 interface Obj {
   position: { set(x: number, y: number, z: number): void };
@@ -174,6 +178,113 @@ export function initCompare(): { refresh(): void } | null {
     $(id)?.addEventListener('change', () => {
       if (ref) V.redraw();
     });
+  // Trajectory (D-157)
+  let frames: readonly XdatcarFrame[] = [];
+  let trajName = '';
+  let at = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const slider = $<HTMLInputElement>('traj-frame');
+  const play = $<HTMLButtonElement>('traj-play');
+  const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  function stop(): void {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (play) {
+      play.textContent = 'Play';
+      play.setAttribute('aria-pressed', 'false');
+    }
+  }
+  function goTo(k: number, notify: boolean): boolean {
+    const f = frames[k];
+    if (!f) return false;
+    const variable = frames.some((x) => x.structure.lattice !== frames[0]!.structure.lattice);
+    if (!V.setPositions(variable ? f.structure.lattice : null, f.structure.frac, notify)) {
+      stop();
+      $('traj-out')!.textContent =
+        `The structure in the view no longer has the ${f.structure.species.length} atoms of ${trajName}; open the file again.`;
+      return false;
+    }
+    at = k;
+    if (slider) slider.value = String(k + 1);
+    const pos = $('traj-pos');
+    if (pos) pos.textContent = `${k + 1} / ${frames.length}`;
+    return true;
+  }
+  function tick(): void {
+    const loop = $<HTMLInputElement>('traj-loop')?.checked;
+    let next = at + 1;
+    if (next >= frames.length) {
+      if (!loop) {
+        stop();
+        V.redraw();
+        goTo(at, true);
+        return;
+      }
+      next = 0;
+    }
+    if (!goTo(next, false)) return;
+    const fps = Math.min(30, Math.max(1, Number($<HTMLInputElement>('traj-fps')?.value) || 8));
+    // With reduced motion the frames change at most twice a second.
+    timer = setTimeout(tick, 1000 / (reduced() ? Math.min(fps, 2) : fps));
+  }
+
+  $<HTMLInputElement>('traj-file')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    stop();
+    void file.text().then((text) => {
+      input.value = '';
+      try {
+        const t = parseXdatcar(text);
+        if (!t.frames.length) throw new Error('it has no frames ("Direct configuration=" lines).');
+        frames = t.frames;
+        trajName = file.name;
+        const first = writePoscar(frames[0]!.structure, { comment: `${file.name}, frame 1` }).text;
+        V.loadText(first, file.name, `${file.name} (trajectory)`);
+        if (slider) {
+          slider.max = String(frames.length);
+          slider.disabled = false;
+        }
+        if (play) play.disabled = frames.length < 2;
+        const ref = $<HTMLButtonElement>('traj-ref');
+        if (ref) ref.disabled = false;
+        goTo(0, true);
+        const cell = frames.some((x) => x.structure.lattice !== frames[0]!.structure.lattice)
+          ? ' The cell changes between frames.'
+          : '';
+        $('traj-out')!.textContent =
+          `${file.name}: ${frames.length} frames of ${frames[0]!.structure.species.length} atoms.${cell}`;
+      } catch (err) {
+        V.toast(`${file.name} could not be read: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    });
+  });
+  play?.addEventListener('click', () => {
+    if (timer) {
+      stop();
+      goTo(at, true);
+      return;
+    }
+    play.textContent = 'Pause';
+    play.setAttribute('aria-pressed', 'true');
+    tick();
+  });
+  slider?.addEventListener('input', () => {
+    stop();
+    goTo(Number(slider.value) - 1, false);
+  });
+  slider?.addEventListener('change', () => goTo(Number(slider.value) - 1, true));
+  $('traj-ref')?.addEventListener('click', () => {
+    const f = frames[0];
+    if (!f) return;
+    ref = { s: f.structure, name: `${trajName}, frame 1` };
+    cache = null;
+    show();
+    V.redraw();
+  });
+
   V.onChange(show);
   return { refresh: show };
 }

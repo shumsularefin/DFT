@@ -2110,6 +2110,63 @@
         <div id="cmp-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
         <div id="cmp-table"></div>
       </section>
+      <section
+        id="traj-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="traj-title"
+        data-mode-only="crystal"
+      >
+        <span id="traj-title" class="text-[11px] font-bold text-main block">Trajectory (XDATCAR)</span>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Open the XDATCAR of a relaxation or a molecular dynamics run to step through its frames in the view.
+          The first frame opens as the structure (one undo step); the others move its atoms without new undo
+          steps. Atoms are drawn inside the cell as the file stores them, so an atom that leaves through one
+          face comes back through the opposite one.
+        </p>
+        <input id="traj-file" type="file" class="text-[10.5px] text-sub w-full" aria-label="XDATCAR file" />
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+          <button
+            id="traj-play"
+            type="button"
+            class="v-btn text-[11px] py-0.5 px-2"
+            aria-pressed="false"
+            disabled
+          >
+            Play
+          </button>
+          <input
+            id="traj-frame"
+            type="range"
+            min="1"
+            max="1"
+            step="1"
+            value="1"
+            aria-label="Frame"
+            disabled
+          />
+          <span id="traj-pos" class="font-mono-code text-sub">0 / 0</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+          <label class="flex items-center gap-1 text-sub"
+            >Frames per second
+            <input
+              id="traj-fps"
+              type="number"
+              min="1"
+              max="30"
+              step="1"
+              value="8"
+              class="v-input w-12 font-mono-code text-center"
+          /></label>
+          <label class="flex items-center gap-1 text-sub"
+            ><input id="traj-loop" type="checkbox" checked /> Loop</label
+          >
+          <button id="traj-ref" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>
+            Displacements from frame 1
+          </button>
+        </div>
+        <div id="traj-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -2913,6 +2970,23 @@
           />
         </div>
         <p id="vol-iso-note" class="text-[10.5px] text-mut leading-snug m-0"></p>
+        <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+          <input
+            id="vol-tint-file"
+            type="file"
+            class="text-[10.5px] text-sub w-full"
+            aria-label="Colour the surface by a second file (LOCPOT, CHGCAR or ELFCAR)"
+            disabled
+          />
+          <button id="vol-tint-clear" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>
+            Plain colour
+          </button>
+        </div>
+        <p id="vol-tint-out" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Colour the surface by a second file of the same cell, such as the LOCPOT on a density surface (an
+          electrostatic potential map). The colours span the values on the surface.
+        </p>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
@@ -3059,6 +3133,27 @@
           Local maxima of the shown field on its grid (each above its 26 neighbours and above 5% of the
           highest), placed between grid points by a parabola, with the nearest atom. Useful on a Fourier or
           Patterson map, or to find where electrons or a spin density gather.
+        </p>
+      </div>
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-part-card">
+        <span class="text-[11px] font-bold text-main block">Charge per atom</span>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <select id="vol-part-method" class="v-input py-0.5 text-[11px]" aria-label="Partition" disabled>
+            <option value="bader" selected>Bader (zero-flux basins)</option>
+            <option value="voronoi">Voronoi (nearest atom)</option>
+          </select>
+          <button id="vol-part-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Calculate
+          </button>
+        </div>
+        <div id="vol-part-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Shares the shown field among the file's atoms and integrates each part. Bader climbs from each grid
+          point to the neighbour of steepest rise until it reaches a maximum, and each maximum goes to its
+          nearest atom; Voronoi gives each point to its nearest atom. On a CHGCAR the result has no core
+          electrons, and a pseudopotential density may have no maximum on an atom; the bader program instead
+          draws the basins on AECCAR0 plus AECCAR2 (add them with the card above) and integrates the CHGCAR.
+          Here the basins and the sums both come from the shown field.
         </p>
       </div>
     </div>

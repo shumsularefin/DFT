@@ -6,7 +6,7 @@
 // conventions; planar averages are checked against it), S-030 (isosurfaces, marchingCubes.ts)
 // Between grid points the value is trilinear in the fractional coordinates, which pymatgen's
 // VolumetricData.value_at also uses; checking these profiles against it is Q-081.
-import { cellVolume, fracToCart, reciprocalLattice } from '../crystal/lattice';
+import { cartToFrac, cellVolume, fracToCart, reciprocalLattice } from '../crystal/lattice';
 import type { Mat3, Vec3 } from '../crystal/types';
 import { extractIsosurface } from './marchingCubes';
 
@@ -207,5 +207,24 @@ export function combineGrids(a: Values, ga: Grid3, b: Values, gb: Grid3, factor:
   if (a.length !== b.length) throw new RangeError('The two files hold a different number of values.');
   const out = new Float64Array(a.length);
   for (let i = 0; i < a.length; i++) out[i] = a[i]! + factor * b[i]!;
+  return out;
+}
+
+/**
+ * The field at each point of a mesh (Cartesian positions in Å, flat x, y, z), trilinear between grid points: the
+ * colours of an isosurface painted by a second file, such as the electrostatic potential on a density surface
+ * (D-159). The second grid may differ from the first; the cell must be the same.
+ */
+export function valuesAtPoints(
+  v: Values,
+  g: Grid3,
+  lattice: Mat3,
+  positions: ArrayLike<number>,
+): Float64Array {
+  const out = new Float64Array(positions.length / 3);
+  for (let i = 0; i < out.length; i++) {
+    const f = cartToFrac([positions[3 * i]!, positions[3 * i + 1]!, positions[3 * i + 2]!], lattice);
+    out[i] = valueAt(v, g, f);
+  }
   return out;
 }
