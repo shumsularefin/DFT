@@ -880,6 +880,14 @@
     "notes": "Not read in this session (the page was not fetched). The method is simple enough to test on closed forms: a shift of known size, an atom across the cell edge, a uniform strain that gives no displacement."
   },
   {
+    "id": "S-187",
+    "citation": "Gaussian, Inc., cubegen utility documentation (cube file format), https://gaussian.com/cubegen/ ; P. Bourke, \"Gaussian Cube File Format Specification\", https://paulbourke.net/dataformats/cube/",
+    "usedFor": "Writing a volumetric field as a cube file (`src/lib/vasp/volumetricWrite.ts`, D-160): two comment lines; atom count and origin; for each axis the point count and voxel vector (a positive count means Bohr); one line per atom (Z, charge, x, y, z); values with z fastest, then y, then x, six to a line with a new line after each z column",
+    "access": "open web",
+    "status": "cited-from-memory",
+    "notes": "Not read in this session. The layout is tested in a unit test written from this description; checking a written file in VESTA or ASE (`ase.io.read(..., format='cube')`) would confirm it (Q-084)."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

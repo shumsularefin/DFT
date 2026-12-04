@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -917,6 +918,18 @@ test.describe('material builder: Volume tab (D-144)', () => {
       'Done: Charge density of CHGCAR_spin minus CHGCAR_spin',
     );
     await expect(page.locator('#vol-total')).toContainText('over the cell: 0.0000 electrons');
+    // the difference saved as a VASP file and as a cube file (D-160)
+    let dl = page.waitForEvent('download');
+    await page.locator('#vol-save-go').click();
+    let file = await dl;
+    expect(file.suggestedFilename()).toBe('CHGCAR_spin_combined.vasp');
+    expect(readFileSync((await file.path())!, 'utf8')).toContain('\n 6 5 16\n');
+    await page.locator('#vol-save-fmt').selectOption('cube');
+    dl = page.waitForEvent('download');
+    await page.locator('#vol-save-go').click();
+    file = await dl;
+    expect(file.suggestedFilename()).toBe('CHGCAR_spin_combined.cube');
+    await expect(page.locator('#vol-save-out')).toContainText('Saved CHGCAR_spin_combined.cube');
     // adding a file instead of subtracting it
     await page.locator('#vol-op').selectOption('1');
     await page.locator('#vol-file2').setInputFiles('tests/reference/volumetric/CHGCAR_spin');

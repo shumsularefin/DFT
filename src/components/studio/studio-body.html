@@ -2929,6 +2929,24 @@
         </div>
         <div id="vol-op-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
       </div>
+      <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-save-card">
+        <span class="text-[11px] font-bold text-main block">Save the shown field</span>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <select id="vol-save-fmt" class="v-input py-0.5 text-[11px]" aria-label="File format" disabled>
+            <option value="vasp" selected>VASP (CHGCAR layout)</option>
+            <option value="cube">Gaussian cube</option>
+          </select>
+          <button id="vol-save-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+            Save
+          </button>
+        </div>
+        <p id="vol-save-out" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Writes the field shown now, such as a charge density difference, on the full grid. The VASP layout
+          stores a density times the cell volume, as CHGCAR does; the cube file is in atomic units
+          (e/Bohr&sup3;, Hartree). VESTA and most viewers open both.
+        </p>
+      </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-iso-card">
         <label class="flex items-center gap-2 text-[11px] font-bold text-main"
           ><input id="vol-iso-on" type="checkbox" checked disabled /> Isosurface</label

@@ -33,6 +33,7 @@ import {
   type VolumetricFile,
   type VolumetricKind,
 } from '../../lib/vasp/volumetricFile';
+import { writeCube, writeVaspVolumetric } from '../../lib/vasp/volumetricWrite';
 import { MiniPlotly } from './miniPlot';
 
 interface Vesta {
@@ -204,6 +205,8 @@ export function initVolume(): {
     'vol-part-method',
     'vol-part-go',
     'vol-tint-file',
+    'vol-save-fmt',
+    'vol-save-go',
   ];
   const field = () => view.loaded!.file.fields[view.loaded!.field]!;
   const fits = () => {
@@ -873,6 +876,25 @@ export function initVolume(): {
       : 'No local maximum above 5% of the highest value.';
     V.redraw();
   });
+  // ---- saving the shown field (D-160)
+  $('vol-save-go')?.addEventListener('click', () => {
+    const l = view.loaded;
+    const out = $('vol-save-out');
+    if (!l) return;
+    const f = field();
+    const cube = $<HTMLSelectElement>('vol-save-fmt')?.value === 'cube';
+    const comment = `${f.label} from ${l.name}`;
+    const text = (cube ? writeCube : writeVaspVolumetric)(l.file.structure, l.file.grid, f, comment);
+    const base = l.name.replace(/\.[A-Za-z]+$/, '').replace(/[^\w.-]+/g, '_');
+    const name = `${base}_${f.key}${cube ? '.cube' : '.vasp'}`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (out) out.textContent = `Saved ${name} (${(text.length / 1e6).toFixed(2)} MB).`;
+  });
+
   // ---- charge per atom (D-158)
   $('vol-part-go')?.addEventListener('click', () => {
     const l = view.loaded;

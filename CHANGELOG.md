@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Volume tab saves the shown field, such as a charge density difference, as a VASP (CHGCAR layout) or Gaussian cube file (D-160).
 - The Material Builder's Volume tab colours an isosurface by a second file of the same cell, such as the electrostatic potential (LOCPOT) on a density surface, with the range of values on the surface (D-159).
 - The Material Builder's Volume tab gives the charge per atom by Bader (zero-flux basins on the grid) or Voronoi (nearest atom) partitions, with each atom's volume (D-158).
 - The Material Builder plays an XDATCAR trajectory in the 3D view: frame 1 opens as the structure, a slider steps through the frames, Play runs them at a chosen rate, and the displacement arrows can follow the run from frame 1 (D-157).
