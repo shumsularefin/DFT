@@ -515,6 +515,41 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('displacements from a reference structure: summary, table, arrows on and off (D-156)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    const poscar = await page.evaluate(() =>
+      (window as unknown as { VESTA: { getPOSCAR(): string } }).VESTA.getPOSCAR(),
+    );
+    // the reference has the first atom 0.02 along a further on, so here it moved back by 0.02 a
+    const lines = poscar.split('\n');
+    const a = Math.hypot(...lines[2]!.trim().split(/\s+/).map(Number)) * Number(lines[1]);
+    const first = lines.findIndex((l, i) => i >= 7 && /^\s*[dD]/.test(l)) + 1;
+    const x0 = lines[first]!.trim().split(/\s+/)[0]!;
+    lines[first] = lines[first]!.replace(x0, String(Number(x0) + 0.02));
+    await page.locator('#cmp-file').setInputFiles({
+      name: 'POSCAR_ref',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(lines.join('\n')),
+    });
+    await expect(page.locator('#cmp-out')).toContainText(`largest ${(0.02 * a).toFixed(4)} Å`);
+    await expect(page.locator('#cmp-out')).toContainText('over 8 atoms');
+    await expect(page.locator('#cmp-table tbody tr').first()).toContainText((0.02 * a).toFixed(4));
+    await page.locator('#cmp-arrows').uncheck();
+    await page.locator('#cmp-scale').fill('10');
+    await page.locator('#cmp-arrows').check();
+    const axe = await new AxeBuilder({ page }).include('#cmp-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#cmp-clear').click();
+    await expect(page.locator('#cmp-out')).toHaveText('');
+  });
+
   test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
     page,
   }) => {

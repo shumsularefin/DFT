@@ -872,6 +872,14 @@
     "notes": "Read 2026-12-04 (through a page fetch) for the two label types, the per-site L column and the label offset. The page does not say how labels are made for a file without labels; the per-element numbering of a POSCAR (Nd1 to Nd16, Cu1 to Cu16) and the repeated labels on boundary copies are from the author's VESTA screenshot of the same structure."
   },
   {
+    "id": "S-186",
+    "citation": "A. Stukowski, OVITO user manual, modifiers \"Displacement vectors\" and \"Wigner-Seitz defect analysis\", https://www.ovito.org/docs/current/reference/pipelines/modifiers/",
+    "usedFor": "Displacements of each atom from a reference structure, with the nearest periodic image and the reference cell mapped onto the current one (`src/lib/crystal/compare.ts`, D-156)",
+    "access": "open web",
+    "status": "cited-from-memory",
+    "notes": "Not read in this session (the page was not fetched). The method is simple enough to test on closed forms: a shift of known size, an atom across the cell edge, a uniform strain that gives no displacement."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

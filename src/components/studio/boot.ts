@@ -115,6 +115,8 @@ async function boot() {
       void import('./symmetryTools').then((m) => m.initSymmetryTools());
       // Structure factors, maps and the Madelung energy (D-152)
       void import('./analysis').then((m) => m.initAnalysis());
+      // Displacements from a reference structure (D-156)
+      void import('./compare').then((m) => m.initCompare());
     },
     { once: true },
   );

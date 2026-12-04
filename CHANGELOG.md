@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Symmetry tab compares the structure with a reference (the POSCAR of a relaxation whose CONTCAR is open): each atom's displacement is drawn as an arrow at a chosen scale and listed, with the largest, mean and root mean square shift (D-156).
 - The Material Builder's Volume tab subtracts or adds a second file of the same kind point by point, for a charge density difference made one part at a time, with the electrons in the difference (D-155).
 - The Material Builder's atom labels are numbered per element as VESTA numbers them (Nd1 to Nd16, then Cu1 to Cu16), and can show one label per symmetry site, the atom's number in the file or the element; they can label every drawn copy or one copy per atom, all atoms, the selected ones or one element, at a chosen size, and are moved apart so they do not cover each other or the moment arrows (D-154).
 - The Material Builder's view takes any rotation step (typed in degrees), zooms in and out by a chosen percentage, rotates and zooms from the keyboard when the view is focused, sets the perspective camera's field of view, and can draw dot surfaces around the atoms (D-153).

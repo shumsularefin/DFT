@@ -4499,6 +4499,8 @@
     getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
     // How many atoms the view draws now (boundary copies, atoms added through bonds, cutoff planes; D-149).
     drawnAtomCount: () => displayedAtoms.length,
+    // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
+    drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),
     // The atom labels the view drew last (D-154): how many, how many were left out, and their text.
     labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice() }),
     // The camera now (D-153): projection, field of view, zoom (orthographic half height and perspective distance),
