@@ -381,6 +381,7 @@
     boundary: { xmin:-0.05, xmax:1.05, ymin:-0.05, ymax:1.05, zmin:-0.05, zmax:1.05 },
     speciesConfig: {},       // { El: { color, visible, polyCenter } }
     selectedAtomIndices: [], // indices into structure.atoms
+    symLink: true,           // crystal mode: delete, element and move act on whole symmetry sites, as VESTA (D-143)
     measureQueue: [],        // displayed atom objects clicked during measurement
     measurements: [],        // { type, pts, label }
     symmetryResult: null,
@@ -409,6 +410,84 @@
         sel: [...(a.sel || [true,true,true])]
       }))
     };
+  }
+
+  // ---- Symmetry-linked editing (D-143). The cell is kept as every atom (P1, what VASP reads); Linked asks the site
+  // code which atoms are equivalent by symmetry (atoms with different moments never are), and the structural edits
+  // (delete, change element, move) act on each picked atom's whole site, as VESTA does. The selection itself stays
+  // the atoms clicked, so distances, adsorption sites, moments and T/F flags still go by single atoms.
+  const SB = () => window.SiteBridge || null;
+  let orbitCache = { key: '', orbit: null, nOps: 1 };
+  function isCrystalMode() {
+    const r = document.getElementById('studio-root');
+    return !r || r.dataset.mode !== 'molecule';
+  }
+  function linkedOn() { return !!state.symLink && isCrystalMode(); }
+  function orbitLabels(s) {
+    return s.atoms.map(a => {
+      const m = a.mag || [0, 0, 0];
+      return Math.hypot(m[0], m[1], m[2]) > 1e-3 ? `${a.el}|${m.map(x => x.toFixed(2)).join(',')}` : a.el;
+    });
+  }
+  function currentOrbits() {
+    const s = state.structure;
+    const b = SB();
+    if (!s || !s.atoms.length || !b || !b.orbits || s.atoms.length > 2000) return null;
+    const key = JSON.stringify([s.lattice, s.atoms.map(a => [a.el, a.frac, a.mag])]);
+    if (orbitCache.key !== key) {
+      try {
+        const r = b.orbits(s.lattice, s.atoms.map(a => a.frac), orbitLabels(s));
+        orbitCache = { key, orbit: r.orbit, nOps: r.nOps };
+      } catch (e) {
+        console.error(e);
+        orbitCache = { key, orbit: null, nOps: 1 };
+      }
+    }
+    return orbitCache.orbit ? orbitCache : null;
+  }
+  /** The atoms an edit acts on: with Linked, every atom equivalent to a picked one. */
+  function expandPick(idxs) {
+    if (!linkedOn()) return idxs.slice();
+    const o = currentOrbits();
+    if (!o) return idxs.slice();
+    const want = new Set(idxs.map(i => o.orbit[i]));
+    const out = [];
+    o.orbit.forEach((v, i) => { if (want.has(v)) out.push(i); });
+    // the picked atom first, so single-atom readouts name the one that was clicked
+    return [...idxs.filter(i => out.includes(i)), ...out.filter(i => !idxs.includes(i))];
+  }
+  /** Apply a pick to the selection: Shift adds (a click toggles), Ctrl or Cmd removes, nothing replaces. */
+  function applyPick(e, idxs, click) {
+    const picked = idxs.slice();
+    const b = SB();
+    if (b && b.combineSelection) {
+      state.selectedAtomIndices = b.combineSelection(state.selectedAtomIndices, picked, b.pickMode(e || {}, click));
+    } else if (e && e.shiftKey) {
+      const cur = new Set(state.selectedAtomIndices);
+      const allIn = picked.every(i => cur.has(i));
+      state.selectedAtomIndices = allIn ? state.selectedAtomIndices.filter(i => !picked.includes(i)) : [...state.selectedAtomIndices, ...picked.filter(i => !cur.has(i))];
+    } else {
+      state.selectedAtomIndices = picked;
+    }
+  }
+  /** Atoms a structural edit of the selection changes (the selection, grown to whole sites when Linked). */
+  function editTargets() { return expandPick(state.selectedAtomIndices); }
+  function setSymLink(on, announce) {
+    state.symLink = !!on;
+    try { localStorage.setItem('dft:builder-symlink', on ? '1' : '0'); } catch (e) { /* private window */ }
+    const a = document.getElementById('btn-sym-linked');
+    const p = document.getElementById('btn-sym-p1');
+    if (a) a.setAttribute('aria-pressed', String(!!on));
+    if (p) p.setAttribute('aria-pressed', String(!on));
+    if (!state.structure) return;
+    syncSelectionUI();
+    rebuildScene();
+    if (announce) {
+      const o = on ? currentOrbits() : null;
+      showToast(on
+        ? `Linked by symmetry${o ? ` (${o.nOps} operations in this cell)` : ''}: delete, element and move act on whole sites`
+        : 'Symmetry removed (P1): delete, element and move act on the picked atoms only');
+    }
   }
 
   function pushHistory() {
@@ -1514,6 +1593,8 @@
     const isStick = state.styleMode === 'stick';
     const isSpace = state.styleMode === 'spacefill';
 
+    // With Linked, atoms equivalent to a selected one get a fainter halo: an edit changes them too.
+    const linkedSet = (linkedOn() && state.selectedAtomIndices.length) ? new Set(editTargets()) : null;
     displayedAtoms.forEach((da, dIdx) => {
       const info = getElInfo(da.el);
       const rad = isSpace ? info.r * 1.15 : (isStick ? state.bondRadius * 1.05 : (isWire ? 0.08 : info.r * state.atomScale));
@@ -1532,6 +1613,12 @@
         const halo = new THREE.Mesh(sphereGeo, haloMat);
         halo.position.copy(mesh.position);
         halo.scale.setScalar(rad * 1.28);
+        rootGroup.add(halo);
+      } else if (linkedSet && linkedSet.has(da.origIdx)) {
+        const haloMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true, transparent: true, opacity: 0.3 });
+        const halo = new THREE.Mesh(sphereGeo, haloMat);
+        halo.position.copy(mesh.position);
+        halo.scale.setScalar(rad * 1.2);
         rootGroup.add(halo);
       }
     });
@@ -1912,9 +1999,50 @@
   let isDragging = false, dragMoved = false, prevX = 0, prevY = 0, activeButton = 0;
 
   renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  // Region tool (D-143): a box dragged over the view selects every atom drawn inside it.
+  const boxEl = document.getElementById('box-select');
+  let boxStart = null;
+  function boxRectLocal(e) {
+    const r = container.getBoundingClientRect();
+    return { x0: boxStart.x - r.left, y0: boxStart.y - r.top, x1: e.clientX - r.left, y1: e.clientY - r.top };
+  }
+  function drawBox(e) {
+    if (!boxEl || !boxStart) return;
+    const b = boxRectLocal(e);
+    boxEl.style.left = `${Math.min(b.x0, b.x1)}px`;
+    boxEl.style.top = `${Math.min(b.y0, b.y1)}px`;
+    boxEl.style.width = `${Math.abs(b.x1 - b.x0)}px`;
+    boxEl.style.height = `${Math.abs(b.y1 - b.y0)}px`;
+    boxEl.hidden = false;
+  }
+  function finishBox(e) {
+    if (boxEl) boxEl.hidden = true;
+    if (!boxStart) return;
+    const rect = boxRectLocal(e);
+    boxStart = null;
+    const cr = container.getBoundingClientRect();
+    rootGroup.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    const pts = displayedAtoms.filter(da => da.mesh).map(da => {
+      da.mesh.getWorldPosition(v);
+      v.project(activeCam);
+      return { x: (v.x + 1) / 2 * cr.width, y: (1 - v.y) / 2 * cr.height, idx: da.origIdx };
+    });
+    const b = SB();
+    const hits = b && b.inRect ? b.inRect(pts, rect) : pts.filter(p =>
+      p.x >= Math.min(rect.x0, rect.x1) && p.x <= Math.max(rect.x0, rect.x1) &&
+      p.y >= Math.min(rect.y0, rect.y1) && p.y <= Math.max(rect.y0, rect.y1)).map(p => p.idx);
+    applyPick(e, [...new Set(hits)], false);
+    logConsole(`Region: ${hits.length} atom(s) inside the box; ${state.selectedAtomIndices.length} selected`);
+    syncSelectionUI();
+    renderAtomsTable();
+    rebuildScene();
+  }
+
   renderer.domElement.addEventListener('pointerdown', e => {
     isDragging = true;
     dragMoved = false;
+    boxStart = state.tool === 'box' && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
     prevX = e.clientX;
     prevY = e.clientY;
     activeButton = e.button;
@@ -1930,6 +2058,7 @@
     prevY = e.clientY;
 
     const mode = activeButton === 2 ? 'pan' : (activeButton === 1 ? 'zoom' : state.tool);
+    if (mode === 'box') { if (dragMoved) drawBox(e); return; }
     if (mode === 'rotate' || (mode === 'select' && dragMoved) || (['distance','angle','dihedral'].includes(mode) && dragMoved)) {
       const speed = 0.0075;
       const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), -dx * speed);
@@ -1953,6 +2082,9 @@
   renderer.domElement.addEventListener('pointerup', e => {
     if (!isDragging) return;
     isDragging = false;
+    if (state.tool === 'box' && activeButton === 0 && dragMoved) { finishBox(e); return; }
+    boxStart = null;
+    if (boxEl) boxEl.hidden = true;
     if (!dragMoved && activeButton === 0) {
       handleViewportClick(e);
     }
@@ -1975,7 +2107,7 @@
     raycaster.setFromCamera(mouse, activeCam);
     const hits = raycaster.intersectObjects(atomMeshes, false);
     if (hits.length === 0) {
-      if (state.tool === 'select' && !e.shiftKey) {
+      if ((state.tool === 'select' || state.tool === 'box') && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         state.selectedAtomIndices = [];
         syncSelectionUI();
         rebuildScene();
@@ -2031,14 +2163,8 @@
       return;
     }
 
-    // Select atom
-    if (e.shiftKey) {
-      const pos = state.selectedAtomIndices.indexOf(origIdx);
-      if (pos >= 0) state.selectedAtomIndices.splice(pos, 1);
-      else state.selectedAtomIndices.push(origIdx);
-    } else {
-      state.selectedAtomIndices = [origIdx];
-    }
+    // Select the atom (with Linked, the whole symmetry-equivalent site)
+    applyPick(e, [origIdx], true);
     logConsole(
       `Atom #${origIdx+1} [${atom.el}] frac=(${atom.frac.map(x=>x.toFixed(4)).join(', ')}) ` +
       `mag=(${atom.mag.map(x=>x.toFixed(2)).join(', ')}) μB sel=(${atom.sel.map(b=>b?'T':'F').join(' ')})`
@@ -2137,24 +2263,30 @@
     hud.classList.remove('hidden');
     hud.classList.add('flex');
 
+    // With Linked, say how many atoms an edit will change, so a whole-site delete is never a surprise.
+    const targets = linkedOn() ? expandPick(sel) : sel;
+    const linkNote = targets.length > sel.length
+      ? ` · Linked: edits change all ${targets.length} equivalent atoms (P1 below for one)`
+      : '';
     if (sel.length === 1) {
       const a = state.structure.atoms[sel[0]];
       // An atom on a cell face, edge or corner is drawn once per touching cell (VESTA's boundary); every copy
       // lights up, but they are one atom, and Delete removes that one atom.
+      // To remove only one of those balls, the copies must become different atoms: a supercell does that.
       const copies = displayedAtoms.filter(d => d.origIdx === sel[0]).length;
       infoEl.textContent = `#${sel[0]+1} ${a.el} (${a.frac.map(x=>x.toFixed(3)).join(', ')}) [${a.sel.map(b=>b?'T':'F').join('')}]` +
-        (copies > 1 ? ` · one atom, drawn ${copies}× at the cell edges` : '');
+        (copies > 1 ? ` · one atom, drawn ${copies}× by the cell's repeat (a supercell splits them)` : '') + linkNote;
       distEl.classList.add('hidden');
       if (siteBadge) siteBadge.textContent = `Top: ${a.el}${sel[0]+1}`;
     } else if (sel.length === 2) {
       const a1 = state.structure.atoms[sel[0]], a2 = state.structure.atoms[sel[1]];
       const dPbc = pbcDist(a1.frac, a2.frac, state.structure.lattice);
-      infoEl.textContent = `${a1.el}${sel[0]+1} & ${a2.el}${sel[1]+1}`;
+      infoEl.textContent = `${a1.el}${sel[0]+1} & ${a2.el}${sel[1]+1}` + linkNote;
       distEl.textContent = `d = ${dPbc.toFixed(4)} Å`;
       distEl.classList.remove('hidden');
       if (siteBadge) siteBadge.textContent = `Bridge: ${a1.el}${sel[0]+1}–${a2.el}${sel[1]+1}`;
     } else {
-      infoEl.textContent = `${sel.length} atoms selected`;
+      infoEl.textContent = `${sel.length} atoms selected` + linkNote;
       distEl.classList.add('hidden');
       if (siteBadge) siteBadge.textContent = sel.length === 3 ? 'Hollow (3 atoms)' : `${sel.length} sites`;
     }
@@ -2438,13 +2570,7 @@
         <span class="text-[9.5px] px-1 rounded ${a.sel.every(Boolean) ? 'text-green-600' : 'text-amber-500'}">${a.sel.map(b=>b?'T':'F').join('')}</span>
       `;
       row.addEventListener('click', (e) => {
-        if (e.shiftKey) {
-          const pos = state.selectedAtomIndices.indexOf(i);
-          if (pos >= 0) state.selectedAtomIndices.splice(pos, 1);
-          else state.selectedAtomIndices.push(i);
-        } else {
-          state.selectedAtomIndices = [i];
-        }
+        applyPick(e, [i], true);
         syncSelectionUI();
         renderAtomsTable();
         rebuildScene();
@@ -2783,7 +2909,8 @@
   // Tool Strip
   const TOOL_HINTS = {
     rotate: 'Drag to rotate · Right-drag to pan · Scroll to zoom · Drop files or a folder to open',
-    select: 'Click an atom to inspect/select · Shift+Click for multiple',
+    select: 'Click an atom to select it · Shift+click adds or removes · Ctrl+click removes · drag rotates',
+    box: 'Drag a box over atoms to select them · Shift adds · Ctrl removes · a click picks one atom',
     pan: 'Drag to pan/translate the view',
     zoom: 'Drag up/down or scroll to zoom',
     distance: 'Click 2 atoms to measure bond distance (Å)',
@@ -3402,26 +3529,39 @@
     const raw = (document.getElementById('edit-el-input').value || '').trim();
     if (!raw || state.selectedAtomIndices.length === 0) { showToast('Select atom(s) and enter element symbol'); return; }
     const el = raw[0].toUpperCase() + raw.slice(1).toLowerCase();
+    const targets = editTargets();
     pushHistory();
-    state.selectedAtomIndices.forEach(i => { state.structure.atoms[i].el = el; });
+    targets.forEach(i => { state.structure.atoms[i].el = el; });
     state.structure.cifSG = null;
     refreshAllUI(true);
-    showToast(`Substituted ${state.selectedAtomIndices.length} atom(s) → ${el}`);
+    showToast(`Substituted ${targets.length} atom(s) → ${el}` +
+      (targets.length > state.selectedAtomIndices.length ? ' (whole symmetry site; P1 below changes one atom)' : ''));
   });
 
   document.getElementById('btn-delete-selected').addEventListener('click', () => {
     if (state.selectedAtomIndices.length === 0) { showToast('Select atom(s) to delete'); return; }
-    if (state.structure.atoms.length - state.selectedAtomIndices.length < 1) { showToast('Cannot delete all atoms'); return; }
+    const targets = editTargets();
+    if (state.structure.atoms.length - targets.length < 1) {
+      showToast(targets.length > state.selectedAtomIndices.length
+        ? 'That would delete every atom (one symmetry site). Switch to P1 below to delete single atoms.'
+        : 'Cannot delete all atoms');
+      return;
+    }
     pushHistory();
-    const delSet = new Set(state.selectedAtomIndices);
+    const delSet = new Set(targets);
+    const wasLinked = targets.length > state.selectedAtomIndices.length;
     const gone = [...delSet].sort((x, y) => x - y).map(i => `${state.structure.atoms[i].el}${i + 1}`);
     state.structure.atoms = state.structure.atoms.filter((_, i) => !delSet.has(i));
     state.selectedAtomIndices = [];
-    // No symmetry is enforced: the Builder keeps every atom of the cell (P1), so any single atom can go without
-    // a "remove symmetry" step (unlike VESTA with a CIF), and the space group is found again from what is left.
+    // The cell is stored as every atom (P1). With Linked the whole symmetry site goes, as in VESTA; with P1 only the
+    // picked atoms go. Either way the space group is found again from what is left.
     state.structure.cifSG = null;
     refreshAllUI(true);
-    showToast(`Deleted ${delSet.size === 1 ? 'atom ' + gone[0] : delSet.size + ' atoms'} (only ${delSet.size === 1 ? 'that one' : 'those'}; Ctrl+Z brings ${delSet.size === 1 ? 'it' : 'them'} back)`);
+    showToast(delSet.size === 1
+      ? `Deleted atom ${gone[0]} (only that one; Ctrl+Z brings it back)`
+      : (wasLinked
+        ? `Deleted ${delSet.size} atoms: the whole symmetry site. For one atom, switch to P1 (bottom bar) first. Ctrl+Z undoes.`
+        : `Deleted ${delSet.size} atoms (only those; Ctrl+Z brings them back)`));
     logConsole(`Deleted ${gone.join(', ')}; the other atoms are unchanged and the symmetry is found again from them.`, 'accent');
   });
 
@@ -3438,6 +3578,53 @@
     refreshAllUI(true);
     showToast(`Added ${el} at (${fx.toFixed(2)}, ${fy.toFixed(2)}, ${fz.toFixed(2)})`);
   });
+
+  // Move the selected atoms by a Cartesian shift (D-143). With Linked, each site moves as a whole: its first selected
+  // atom takes the shift and every equivalent atom follows by symmetry (site code, siteOrbits.ts).
+  const moveBtn = document.getElementById('btn-move-selected');
+  if (moveBtn) moveBtn.addEventListener('click', () => {
+    const picked = state.selectedAtomIndices.slice();
+    if (!picked.length) { showToast('Select atoms to move first'); return; }
+    const sel = editTargets();
+    const d = ['move-dx', 'move-dy', 'move-dz'].map(id => parseFloat(document.getElementById(id).value) || 0);
+    if (!d.some(x => x !== 0)) { showToast('Give a shift in x, y or z first (Å)'); return; }
+    const s = state.structure;
+    const df = cartToFrac(d, s.lattice);
+    const o = linkedOn() ? currentOrbits() : null;
+    const b = SB();
+    pushHistory();
+    const fracs = s.atoms.map(a => a.frac.slice());
+    if (o && b && b.symmetricShift) {
+      const labels = orbitLabels(s);
+      // One representative per site: the atom the user picked (picked atoms come first), the others follow it.
+      const bySite = new Map();
+      [...picked, ...sel].forEach(i => {
+        const k = o.orbit[i];
+        if (!bySite.has(k)) bySite.set(k, []);
+        if (!bySite.get(k).includes(i)) bySite.get(k).push(i);
+      });
+      for (const members of bySite.values()) {
+        const moved = b.symmetricShift(s.lattice, fracs, labels, members[0], members, df);
+        members.forEach((j, k) => { s.atoms[j].frac = moved[k].slice(); });
+      }
+    } else {
+      sel.forEach(i => { s.atoms[i].frac = s.atoms[i].frac.map((x, k) => wrap01(x + df[k])); });
+    }
+    s.cifSG = null;
+    refreshAllUI(true);
+    showToast(`Moved ${sel.length} atom(s) by (${d.map(x => x.toFixed(2)).join(', ')}) Å${sel.length > picked.length ? ', equivalent atoms following by symmetry' : ''}`);
+  });
+
+  // Symmetry: Linked or P1 (bottom bar). Linked is the default, as in VESTA; the choice is remembered.
+  (function initSymLink() {
+    let on = true;
+    try { on = localStorage.getItem('dft:builder-symlink') !== '0'; } catch (e) { /* private window */ }
+    state.symLink = on;
+    const a = document.getElementById('btn-sym-linked');
+    const p = document.getElementById('btn-sym-p1');
+    if (a) { a.setAttribute('aria-pressed', String(on)); a.addEventListener('click', () => setSymLink(true, true)); }
+    if (p) { p.setAttribute('aria-pressed', String(!on)); p.addEventListener('click', () => setSymLink(false, true)); }
+  })();
 
   document.getElementById('btn-sort-species').addEventListener('click', () => {
     pushHistory();

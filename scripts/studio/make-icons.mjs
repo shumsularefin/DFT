@@ -45,6 +45,10 @@ const NAMES = [
   'send',
   'grid-3x3',
   'house',
+  'panel-right',
+  'sliders-horizontal',
+  'square-dashed-mouse-pointer',
+  'link-2',
 ];
 const out = {};
 for (const n of NAMES) {

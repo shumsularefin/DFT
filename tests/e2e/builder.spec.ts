@@ -82,6 +82,9 @@ test.describe('material builder: crystal mode', () => {
       await page.locator('#btn-toggle-right').click();
     if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
     await page.locator('[data-right-tab="atoms"]').click();
+    // P1 (symmetry removed): edits act on the picked atom alone.
+    await page.locator('#btn-sym-p1').click();
+    await expect(page.locator('#btn-sym-p1')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#atoms-table-body > div').first().click();
     await expect(page.locator('#sel-hud-info')).toContainText('#1');
 
@@ -106,6 +109,45 @@ test.describe('material builder: crystal mode', () => {
     await page.locator('#edit-el-input').fill('Co');
     await page.keyboard.press('Backspace');
     await expect(page.locator('#edit-el-input')).toHaveValue('C');
+    expect(await atomCount(page)).toBe(8);
+  });
+
+  test('Linked deletes a whole symmetry site, the region tool selects by dragging, panel buttons show icons', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    // The Display and Workbench buttons carry an icon (they showed a blank gap before).
+    await expect(page.locator('#btn-toggle-left svg')).toHaveCount(1);
+    await expect(page.locator('#btn-toggle-right svg')).toHaveCount(1);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+
+    // Linked (the default, as in VESTA): one pick, and Delete takes every atom equivalent to it.
+    await page.locator('#btn-sym-linked').click();
+    await expect(page.locator('#btn-sym-linked')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#atoms-table-body > div').first().click();
+    await expect(page.locator('#selection-badge')).toHaveText('1 selected');
+    await expect(page.locator('#sel-hud-info')).toContainText('Linked');
+    await page.locator('#btn-delete-selected').click();
+    const left = await atomCount(page);
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(7);
+    await expect(page.locator('#toast')).toContainText('whole symmetry site');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+
+    // The region tool: a drag over the whole view selects the atoms inside the box.
+    await page.locator('[data-tool="box"]').click();
+    const r = (await page.locator('#three-container canvas').first().boundingBox())!;
+    await page.mouse.move(r.x + r.width * 0.15, r.y + r.height * 0.15);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 });
+    await page.mouse.move(r.x + r.width * 0.85, r.y + r.height * 0.85, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('#selection-badge')).not.toHaveText('0 selected');
     expect(await atomCount(page)).toBe(8);
   });
 
