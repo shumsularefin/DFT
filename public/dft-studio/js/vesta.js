@@ -366,6 +366,9 @@
     showLabels: false,
     showPolyEdges: true,
     isOrtho: true,
+    fov: 38,               // perspective field of view, degrees (D-153)
+    zoomStep: 10,          // percent per zoom step (D-153)
+    dots: { on: false, factor: 1.6, perAtom: 120 }, // dot surfaces around atoms (D-153)
     atomScale: 0.42,
     bondRadius: 0.10,
     bondCutoff: 1.18,
@@ -1455,6 +1458,7 @@
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camState.quat);
 
     perspCam.aspect = aspect;
+    perspCam.fov = state.fov;
     perspCam.position.copy(camState.target).add(offset);
     perspCam.up.copy(up);
     perspCam.lookAt(camState.target);
@@ -1700,6 +1704,31 @@
         rootGroup.add(halo);
       }
     });
+
+    // 2b. Dot surfaces (D-153): points spread evenly on a sphere around each drawn atom (a Fibonacci lattice).
+    if (state.dots.on && displayedAtoms.length) {
+      const n = state.dots.perAtom;
+      const unitPts = [];
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let k = 0; k < n; k++) {
+        const y = 1 - (2 * (k + 0.5)) / n;
+        const rr = Math.sqrt(1 - y * y);
+        unitPts.push([Math.cos(golden * k) * rr, y, Math.sin(golden * k) * rr]);
+      }
+      const byColor = new Map();
+      displayedAtoms.slice(0, 4000).forEach((da) => {
+        const st = atomStyle(da.origIdx);
+        const r = (st && st.r > 0 ? st.r : getElInfo(da.el).r) * state.dots.factor;
+        const arr = byColor.get(da.cfg.color) || [];
+        unitPts.forEach((u) => arr.push(da.cart[0] + u[0] * r, da.cart[1] + u[1] * r, da.cart[2] + u[2] * r));
+        byColor.set(da.cfg.color, arr);
+      });
+      byColor.forEach((arr, color) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        rootGroup.add(new THREE.Points(g, new THREE.PointsMaterial({ color, size: 2, sizeAttenuation: false })));
+      });
+    }
 
     // 3. Compute & Render Bonds (and Neighbor list for Polyhedra)
     const neighbors = displayedAtoms.map(() => []);
@@ -2189,6 +2218,45 @@
     if (!dragMoved && activeButton === 0) {
       handleViewportClick(e);
     }
+  });
+
+  // Zoom by a step, in or out (D-153): the buttons, + and - on the view, and the wheel share it.
+  function zoomStep(dir) {
+    const f = dir > 0 ? 1 / (1 + state.zoomStep / 100) : 1 + state.zoomStep / 100;
+    camState.orthoSize = Math.max(1.2, Math.min(80, camState.orthoSize * f));
+    camState.dist = Math.max(3, Math.min(180, camState.dist * f));
+    updateCameraTransform();
+  }
+  // Rotate by the step angle about a screen axis (D-153): the arrow buttons and, with the view focused, the keys.
+  function rotateStep(dir) {
+    const deg = Math.min(180, Math.max(0.1, parseFloat(document.getElementById('step-angle').value) || 90));
+    const rad = deg * Math.PI / 180;
+    const axes = { left: [0, 1, 0, 1], right: [0, 1, 0, -1], up: [1, 0, 0, 1], down: [1, 0, 0, -1], ccw: [0, 0, 1, 1], cw: [0, 0, 1, -1] };
+    const a = axes[dir];
+    if (!a) return;
+    camState.quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(a[0], a[1], a[2]), a[3] * rad)).normalize();
+    updateCameraTransform();
+  }
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', 'Structure view. With the view focused, the arrow keys rotate by the step angle, Shift with left and right rolls, plus and minus zoom.');
+  renderer.domElement.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    const map = { ArrowLeft: e.shiftKey ? 'ccw' : 'left', ArrowRight: e.shiftKey ? 'cw' : 'right', ArrowUp: 'up', ArrowDown: 'down' };
+    if (map[k]) { e.preventDefault(); rotateStep(map[k]); return; }
+    if (k === '+' || k === '=') { e.preventDefault(); zoomStep(1); }
+    else if (k === '-' || k === '_') { e.preventDefault(); zoomStep(-1); }
+  });
+  document.getElementById('btn-zoom-in')?.addEventListener('click', () => zoomStep(1));
+  document.getElementById('btn-zoom-out')?.addEventListener('click', () => zoomStep(-1));
+  document.getElementById('zoom-step')?.addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    if (v >= 1 && v <= 100) state.zoomStep = v; else e.target.value = String(state.zoomStep);
+  });
+  document.getElementById('persp-fov')?.addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    if (v >= 10 && v <= 90) { state.fov = v; updateCameraTransform(); } else e.target.value = String(state.fov);
   });
 
   renderer.domElement.addEventListener('wheel', e => {
@@ -3209,7 +3277,18 @@
   }
   document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; updateProjectedLabels(); });
   document.getElementById('chk-poly-edges').addEventListener('change', e => { state.showPolyEdges = e.target.checked; rebuildScene(); });
-  document.getElementById('chk-ortho').addEventListener('change', e => { state.isOrtho = e.target.checked; updateCameraTransform(); });
+  document.getElementById('chk-ortho').addEventListener('change', e => {
+    state.isOrtho = e.target.checked;
+    const fov = document.getElementById('persp-fov');
+    if (fov) fov.disabled = state.isOrtho;
+    updateCameraTransform();
+  });
+  // Dot surfaces (D-153, VESTA's dotted surface): dots on a sphere of the element radius times a factor
+  document.getElementById('chk-dots')?.addEventListener('change', (e) => { state.dots.on = e.target.checked; rebuildScene(); });
+  document.getElementById('dots-factor')?.addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    if (v >= 0.5 && v <= 4) { state.dots.factor = v; if (state.dots.on) rebuildScene(); } else e.target.value = String(state.dots.factor);
+  });
 
   const bindRange = (id, valId, key) => {
     document.getElementById(id).addEventListener('input', e => {
@@ -3391,21 +3470,7 @@
   renderBondRules();
 
   document.querySelectorAll('.orient-btn[data-rot]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const deg = parseFloat(document.getElementById('step-angle').value) || 90;
-      const rad = deg * Math.PI / 180;
-      const r = btn.dataset.rot;
-      let axis = new THREE.Vector3(0,1,0), ang = rad;
-      if (r === 'left') { axis.set(0,1,0); ang = rad; }
-      else if (r === 'right') { axis.set(0,1,0); ang = -rad; }
-      else if (r === 'up') { axis.set(1,0,0); ang = rad; }
-      else if (r === 'down') { axis.set(1,0,0); ang = -rad; }
-      else if (r === 'ccw') { axis.set(0,0,1); ang = rad; }
-      else if (r === 'cw') { axis.set(0,0,1); ang = -rad; }
-      const q = new THREE.Quaternion().setFromAxisAngle(axis, ang);
-      camState.quat.multiply(q).normalize();
-      updateCameraTransform();
-    });
+    btn.addEventListener('click', () => rotateStep(btn.dataset.rot));
   });
 
   // Supercell & Matrix Controls
@@ -4314,6 +4379,13 @@
     getAtomFilter: () => (atomFilter ? [...atomFilter.idx] : null),
     // How many atoms the view draws now (boundary copies, atoms added through bonds, cutoff planes; D-149).
     drawnAtomCount: () => displayedAtoms.length,
+    // The camera now (D-153): projection, field of view, zoom (orthographic half height and perspective distance),
+    // the view rotation as a quaternion, and how many dots the dot surfaces draw.
+    viewState: () => ({
+      ortho: state.isOrtho, fov: state.fov, orthoSize: camState.orthoSize, dist: camState.dist,
+      quat: [camState.quat.x, camState.quat.y, camState.quat.z, camState.quat.w],
+      dots: rootGroup.children.filter((o) => o.isPoints).reduce((n, o) => n + o.geometry.getAttribute('position').count, 0),
+    }),
     siteGroups: () => {
       const o = linkedOn() ? currentOrbits() : null;
       return o ? { orbit: o.orbit.slice(), nOps: o.nOps, labels: orbitLabels(state.structure) } : null;

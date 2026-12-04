@@ -18,6 +18,8 @@ export {
   MeshPhongMaterial,
   OrthographicCamera,
   PerspectiveCamera,
+  Points,
+  PointsMaterial,
   Quaternion,
   Raycaster,
   Scene,

@@ -320,6 +320,35 @@
           <span class="text-sub">Orthographic Camera</span>
           <input id="chk-ortho" type="checkbox" checked class="accent-blue-600" />
         </label>
+        <label class="flex items-center justify-between" for="persp-fov">
+          <span class="text-sub">Perspective field of view (&deg;)</span>
+          <input
+            id="persp-fov"
+            type="number"
+            min="10"
+            max="90"
+            step="1"
+            value="38"
+            disabled
+            class="v-input py-0.5 w-14 text-center"
+          />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer">
+          <span class="text-sub">Dot surfaces</span>
+          <input id="chk-dots" type="checkbox" class="accent-blue-600" />
+        </label>
+        <label class="flex items-center justify-between" for="dots-factor">
+          <span class="text-sub">Dot sphere: element radius &times;</span>
+          <input
+            id="dots-factor"
+            type="number"
+            min="0.5"
+            max="4"
+            step="0.1"
+            value="1.6"
+            class="v-input py-0.5 w-14 text-center"
+          />
+        </label>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
@@ -1004,22 +1033,62 @@
         </button>
         <button class="orient-btn" data-axis="iso" title="Standard Isometric View">Std</button>
         <div class="h-4 w-px bg-[var(--st-border)] mx-1"></div>
-        <select
+        <input
           id="step-angle"
-          class="v-input py-0.5 px-1 text-[10.5px] font-mono-code"
-          title="Rotation step angle"
-          aria-label="Rotation step angle"
-        >
-          <option value="15">15°</option>
-          <option value="45">45°</option>
-          <option value="90" selected>90°</option>
-        </select>
+          type="number"
+          min="0.1"
+          max="180"
+          step="any"
+          value="90"
+          list="step-angle-list"
+          class="v-input py-0.5 px-1 w-14 text-[10.5px] font-mono-code"
+          title="Rotation step angle in degrees: the arrows here, and the arrow keys with the view focused"
+          aria-label="Rotation step angle in degrees"
+        />
+        <datalist id="step-angle-list">
+          <option value="1"></option>
+          <option value="5"></option>
+          <option value="15"></option>
+          <option value="30"></option>
+          <option value="45"></option>
+          <option value="90"></option>
+        </datalist>
         <button class="orient-btn" data-rot="left" title="Rotate Left">←</button>
         <button class="orient-btn" data-rot="right" title="Rotate Right">→</button>
         <button class="orient-btn" data-rot="up" title="Rotate Up">↑</button>
         <button class="orient-btn" data-rot="down" title="Rotate Down">↓</button>
         <button class="orient-btn" data-rot="ccw" title="Roll CCW">↺</button>
         <button class="orient-btn" data-rot="cw" title="Roll CW">↻</button>
+        <div class="h-4 w-px bg-[var(--st-border)] mx-1"></div>
+        <button
+          id="btn-zoom-out"
+          type="button"
+          class="orient-btn"
+          title="Zoom out by the step"
+          aria-label="Zoom out"
+        >
+          &minus;
+        </button>
+        <input
+          id="zoom-step"
+          type="number"
+          min="1"
+          max="100"
+          step="1"
+          value="10"
+          class="v-input py-0.5 px-1 w-12 text-[10.5px] font-mono-code"
+          title="Zoom step in percent"
+          aria-label="Zoom step in percent"
+        />
+        <button
+          id="btn-zoom-in"
+          type="button"
+          class="orient-btn"
+          title="Zoom in by the step"
+          aria-label="Zoom in"
+        >
+          +
+        </button>
       </div>
 
       <div class="flex items-center gap-1.5">

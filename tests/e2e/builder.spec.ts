@@ -513,6 +513,59 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    type View = {
+      ortho: boolean;
+      fov: number;
+      orthoSize: number;
+      dist: number;
+      quat: number[];
+      dots: number;
+    };
+    const view = () =>
+      page.evaluate(() => (window as unknown as { VESTA: { viewState(): View } }).VESTA.viewState());
+    const before = await view();
+    // zoom in by 10%: the orthographic half height and the perspective distance shrink by 1 / 1.1
+    await page.locator('#btn-zoom-in').click();
+    let v = await view();
+    expect(v.orthoSize / before.orthoSize).toBeCloseTo(1 / 1.1, 6);
+    expect(v.dist / before.dist).toBeCloseTo(1 / 1.1, 6);
+    await page.locator('#zoom-step').fill('50');
+    await page.locator('#zoom-step').dispatchEvent('change');
+    await page.locator('#btn-zoom-out').click();
+    expect((await view()).orthoSize / v.orthoSize).toBeCloseTo(1.5, 6);
+    // a 5 degree step: two presses about the vertical axis turn the view by 10 degrees in all (q.w = cos 5 degrees)
+    await page.locator('[data-left-tab="style"]').click();
+    const q0 = (await view()).quat;
+    await page.locator('#step-angle').fill('5');
+    await page.locator('#three-container canvas').first().focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    const q1 = (await view()).quat;
+    // relative rotation q0^-1 q1 has w = q0 . q1 for unit quaternions
+    const w = Math.abs(q0.reduce((s, x, i) => s + x * q1[i]!, 0));
+    expect(w).toBeCloseTo(Math.cos((5 * Math.PI) / 180), 6);
+    // the field of view is used only with the perspective camera
+    await expect(page.locator('#persp-fov')).toBeDisabled();
+    await page.locator('#chk-ortho').uncheck();
+    await page.locator('#persp-fov').fill('60');
+    await page.locator('#persp-fov').dispatchEvent('change');
+    v = await view();
+    expect(v.ortho).toBe(false);
+    expect(v.fov).toBe(60);
+    // dot surfaces: 120 dots around each of the 27 drawn atoms
+    await page.locator('#chk-dots').check();
+    await expect.poll(async () => (await view()).dots).toBe(27 * 120);
+    await page.locator('#chk-dots').uncheck();
+    await expect.poll(async () => (await view()).dots).toBe(0);
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').include('#center-main').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });
