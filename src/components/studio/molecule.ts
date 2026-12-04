@@ -608,6 +608,9 @@ export function initMolecule(): void {
     }
     V!.openRightTab(next === 'molecule' ? 'molecule' : 'supercell');
     document.title = document.title.replace(/^(Material Builder|Molecule Builder)/, TITLE[next]);
+    // The page's only h1 (screen readers) names the mode too, as the title does.
+    const h1 = root!.querySelector('h1');
+    if (h1) h1.textContent = TITLE[next];
     if (opts.push && location.pathname !== PATH[next]) history.pushState({ mode: next }, '', PATH[next]);
     if (next === 'molecule') info();
     V!.resize();

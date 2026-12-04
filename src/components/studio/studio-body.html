@@ -70,6 +70,7 @@
     <!-- Import / Paste -->
     <input
       id="file-input"
+      aria-label="Open a structure file"
       type="file"
       accept=".vasp,.poscar,.contcar,.cif,.xyz,.vesta,.txt,*"
       class="hidden"
@@ -1640,7 +1641,7 @@
             </select>
           </div>
           <div>
-            <label class="text-[10px] text-mut block mb-0.5">Add Vac (Å)</label>
+            <label for="vac-amount" class="text-[10px] text-mut block mb-0.5">Add Vac (Å)</label>
             <input
               id="vac-amount"
               type="number"
@@ -1666,6 +1667,7 @@
             <span class="text-[10.5px] text-mut shrink-0">Fix z ≤</span>
             <input
               id="seldyn-zcut"
+              aria-label="Fix atoms with fractional z at or below"
               type="number"
               step="0.05"
               min="0"
@@ -1750,7 +1752,7 @@
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <div>
-            <label class="text-[9.5px] text-mut block">Facet (hkl)</label>
+            <label for="cat-facet" class="text-[9.5px] text-mut block">Facet (hkl)</label>
             <select id="cat-facet" class="v-input w-full font-mono-code text-[10.5px]">
               <option value="001" selected>(001)</option>
               <option value="010">(010)</option>
@@ -1760,7 +1762,7 @@
             </select>
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Layers (c)</label>
+            <label for="cat-layers" class="text-[9.5px] text-mut block">Layers (c)</label>
             <input
               id="cat-layers"
               type="number"
@@ -1771,7 +1773,7 @@
             />
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Vacuum (Å)</label>
+            <label for="cat-vac" class="text-[9.5px] text-mut block">Vacuum (Å)</label>
             <input
               id="cat-vac"
               type="number"
@@ -1802,7 +1804,7 @@
         </p>
         <div class="grid grid-cols-2 gap-1.5">
           <div>
-            <label class="text-[9.5px] text-mut block">Height h (Å)</label>
+            <label for="cat-ads-h" class="text-[9.5px] text-mut block">Height h (Å)</label>
             <input
               id="cat-ads-h"
               type="number"
@@ -1814,7 +1816,7 @@
             />
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Azimuth (°)</label>
+            <label for="cat-ads-az" class="text-[9.5px] text-mut block">Azimuth (°)</label>
             <input
               id="cat-ads-az"
               type="number"
@@ -1891,7 +1893,7 @@
           ></span>
         </div>
         <div>
-          <label class="text-[9.5px] text-mut block mb-0.5"
+          <label for="het-top-layer" class="text-[9.5px] text-mut block mb-0.5"
             >Top Overlayer (stacked onto current cell along c)</label
           >
           <select id="het-top-layer" class="v-input w-full text-[10.5px]">
@@ -1904,13 +1906,14 @@
         </div>
         <textarea
           id="het-custom-poscar"
+          aria-label="Custom overlayer POSCAR"
           rows="4"
           placeholder="Paste 2nd POSCAR here for custom heterostructure..."
           class="code-area w-full hidden"
         ></textarea>
         <div class="grid grid-cols-2 gap-1.5">
           <div>
-            <label class="text-[9.5px] text-mut block">Interlayer d (Å)</label>
+            <label for="het-dint" class="text-[9.5px] text-mut block">Interlayer d (Å)</label>
             <input
               id="het-dint"
               type="number"
@@ -1922,7 +1925,7 @@
             />
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Top Vacuum (Å)</label>
+            <label for="het-vac" class="text-[9.5px] text-mut block">Top Vacuum (Å)</label>
             <input
               id="het-vac"
               type="number"
@@ -2651,21 +2654,21 @@
         <div class="border-t border-subtle pt-2 space-y-1.5">
           <div class="text-[10px] font-semibold uppercase text-mut">Assign Vector (μB)</div>
           <div class="flex gap-1.5">
-            <select id="mag-target" class="v-input flex-1 text-[11px]">
+            <select id="mag-target" aria-label="Assign the moment to" class="v-input flex-1 text-[11px]">
               <option value="selected">Selected Atoms</option>
             </select>
           </div>
           <div class="grid grid-cols-3 gap-1.5 font-mono-code">
             <div>
-              <label class="text-[9.5px] text-mut block">mx</label>
+              <label for="mag-mx" class="text-[9.5px] text-mut block">mx</label>
               <input id="mag-mx" type="number" step="0.5" value="0" class="v-input w-full text-center" />
             </div>
             <div>
-              <label class="text-[9.5px] text-mut block">my</label>
+              <label for="mag-my" class="text-[9.5px] text-mut block">my</label>
               <input id="mag-my" type="number" step="0.5" value="0" class="v-input w-full text-center" />
             </div>
             <div>
-              <label class="text-[9.5px] text-mut block">mz</label>
+              <label for="mag-mz" class="text-[9.5px] text-mut block">mz</label>
               <input id="mag-mz" type="number" step="0.5" value="3.0" class="v-input w-full text-center" />
             </div>
           </div>
@@ -2864,6 +2867,7 @@
         <div class="flex gap-1.5">
           <input
             id="edit-el-input"
+            aria-label="New element for the selected atoms"
             type="text"
             placeholder="Element (e.g. Co)"
             class="v-input flex-1 font-mono-code"
@@ -3074,6 +3078,7 @@
           <span class="text-[10.5px] font-semibold uppercase text-mut">Atom Table</span>
           <input
             id="atom-filter"
+            aria-label="Filter the atom table"
             type="text"
             placeholder="Filter (e.g. Ni)"
             class="v-input w-24 py-0.5 text-[10.5px]"
@@ -3558,6 +3563,7 @@
     <div class="p-4 space-y-3">
       <textarea
         id="paste-textarea"
+        aria-label="Structure file text"
         rows="13"
         placeholder="Paste your POSCAR, CONTCAR, CIF, or XYZ file text here..."
         class="code-area w-full"

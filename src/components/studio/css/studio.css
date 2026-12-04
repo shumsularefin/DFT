@@ -35,10 +35,15 @@
   padding: 3px 8px;
   font-size: 12.5px;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--dur-fast);
 }
 .studio-root .v-input:focus {
   border-color: var(--st-accent);
+}
+/* `outline: none` above also removed the site focus ring; keyboard users get the Builder's own ring back. */
+.studio-root .v-input:focus-visible {
+  outline: 2px solid var(--st-accent);
+  outline-offset: -1px;
 }
 .studio-root .v-btn {
   background: var(--st-bg-card);
@@ -86,7 +91,10 @@
   color: var(--st-text-secondary);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.12s;
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast),
+    border-color var(--dur-fast);
 }
 .studio-root .tool-btn:hover {
   background: var(--st-bg-hover);
