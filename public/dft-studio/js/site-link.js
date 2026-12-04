@@ -604,7 +604,8 @@
     ['[data-left-tab]', '[data-right-tab]'].forEach((sel) => {
       const tabs = [...document.querySelectorAll(sel)];
       const active = tabs.find((b) => b.classList.contains('active'));
-      if (active && active.offsetParent === null) {
+      // only tabs hidden by the reading level; tabs hidden by crystal or molecule mode are handled by the mode code
+      if (active && active.hasAttribute('data-level-min') && active.offsetParent === null) {
         const first = tabs.find((b) => b.offsetParent !== null);
         if (first) first.click();
       }
