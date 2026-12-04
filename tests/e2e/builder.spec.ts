@@ -415,6 +415,40 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('per-atom style: colour and radius of one atom, hide, undo, reset (D-150)', async ({ page }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    type V = {
+      drawnAtomCount(): number;
+      selectAtoms(i: number[]): void;
+      getStructure(): { atoms: { style?: { color?: string; r?: number; hidden?: boolean } }[] };
+    };
+    const drawn = () => page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.drawnAtomCount());
+    const style0 = () =>
+      page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.getStructure().atoms[0]!.style ?? null);
+    await expect.poll(drawn).toBe(27);
+    if (!(await page.locator('#left-sidebar').isVisible())) await page.locator('#btn-toggle-left').click();
+    await page.locator('[data-left-tab="objects"]').click();
+    await page.locator('#btn-sym-p1').click();
+    await page.evaluate(() => (window as unknown as { VESTA: V }).VESTA.selectAtoms([0]));
+    await expect(page.locator('#ast-info')).toContainText('1 atom will change');
+    await page.locator('#ast-color-on').check();
+    await page.locator('#ast-color').fill('#ff00ff');
+    await page.locator('#ast-r').fill('0.6');
+    await page.locator('#ast-apply').click();
+    await expect.poll(style0).toEqual({ color: '#ff00ff', r: 0.6 });
+    // the corner Ni is drawn 8 times in the box; hiding it removes all 8
+    await page.locator('#ast-hide').click();
+    await expect.poll(drawn).toBe(19);
+    await page.keyboard.press('Control+z');
+    await expect.poll(drawn).toBe(27);
+    await expect.poll(style0).toEqual({ color: '#ff00ff', r: 0.6 });
+    await page.locator('#ast-reset-all').click();
+    await expect.poll(style0).toBeNull();
+    const axe = await new AxeBuilder({ page }).include('#ast-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

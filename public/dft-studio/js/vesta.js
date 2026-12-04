@@ -410,6 +410,7 @@
         // site label and occupancy from a CIF or the structure parameters table (D-145)
         if (a.label) c.label = a.label;
         if (typeof a.occ === 'number' && a.occ < 1) c.occ = a.occ;
+        if (a.style) c.style = { ...a.style }; // per-atom drawing style (D-150)
         return c;
       })
     };
@@ -1584,6 +1585,15 @@
   // Asymmetric unit view (symmetryTools.ts, D-146): draw only these atoms, one copy each in the cell. It holds while
   // the atom count is the one it was set for; any edit that changes the count drops it.
   let atomFilter = null;
+  // Per-atom style (D-150, VESTA's style of one site): an atom may carry style { color, r, polyOp, hidden } that
+  // overrides its element's colour, its ball radius (Angstrom), the opacity of the polyhedron around it, or hides it.
+  // Kept on the structure (so undo covers it) but never written to a file: it changes only the drawing.
+  function atomCfg(a) {
+    const base = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
+    return a.style && a.style.color ? { ...base, color: a.style.color } : base;
+  }
+  const atomStyle = (i) => (state.structure && state.structure.atoms[i] && state.structure.atoms[i].style) || null;
+
   // Cutoff planes and the bond search beyond the boundary box (D-149, VESTA's Boundary dialog). The planes hide
   // atoms of the box beyond a distance along (hkl); the search then adds atoms bonded to those drawn, one step or
   // until each molecule is whole, from neighbouring cells. Skipped while only chosen atoms are drawn.
@@ -1595,15 +1605,16 @@
     if (state.cutPlanes.length) displayedAtoms = displayedAtoms.filter((da) => B.insideCutoff(L, state.cutPlanes, da.frac));
     if (state.bondSearch === 'boundary' || state.styleMode === 'spacefill' || !displayedAtoms.length) return;
     const visible = (el) => { const c = state.speciesConfig[el]; return !c || c.visible !== false; };
+    const shown = (i) => visible(s.atoms[i].el) && !(s.atoms[i].style && s.atoms[i].style.hidden);
     const els = [...new Set(s.atoms.map((a) => a.el))].filter(visible);
     let reach = 0;
     els.forEach((x) => els.forEach((y) => { reach = Math.max(reach, bondRange(x, y)[1]); }));
     const start = displayedAtoms.map((da) => ({ i: da.origIdx, n: [Math.round(da.frac[0] - s.atoms[da.origIdx].frac[0]), Math.round(da.frac[1] - s.atoms[da.origIdx].frac[1]), Math.round(da.frac[2] - s.atoms[da.origIdx].frac[2])] }));
-    const r = B.bondSearch(L, s.atoms.map((a) => a.frac), start, (i, j, d) => visible(s.atoms[i].el) && visible(s.atoms[j].el) && bonded(s.atoms[i].el, s.atoms[j].el, d), reach, state.bondSearch, 3000);
+    const r = B.bondSearch(L, s.atoms.map((a) => a.frac), start, (i, j, d) => shown(i) && shown(j) && bonded(s.atoms[i].el, s.atoms[j].el, d), reach, state.bondSearch, 3000);
     r.added.forEach(({ i, n }) => {
       const a = s.atoms[i];
       const frac = [a.frac[0] + n[0], a.frac[1] + n[1], a.frac[2] + n[2]];
-      const cfg = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
+      const cfg = atomCfg(a);
       displayedAtoms.push({ origIdx: i, el: a.el, frac, cart: fracToCart(frac, L), mag: a.mag, sel: a.sel, cfg, beyond: true });
     });
     if (note) note.textContent = r.capped
@@ -1628,8 +1639,8 @@
 
     if (atomFilter && atomFilter.n !== s.atoms.length) atomFilter = null;
     s.atoms.forEach((a, origIdx) => {
-      const cfg = state.speciesConfig[a.el] || { color: getElInfo(a.el).color, visible: true, polyCenter: false };
-      if (!cfg.visible) return;
+      const cfg = atomCfg(a);
+      if (!cfg.visible || (a.style && a.style.hidden)) return;
       if (atomFilter && !atomFilter.idx.has(origIdx)) return;
       for (let ix=ixMin; ix<=ixMax; ix++) {
         if (atomFilter && ix !== 0) continue;
@@ -1660,7 +1671,9 @@
     const linkedSet = (linkedOn() && state.selectedAtomIndices.length) ? new Set(editTargets()) : null;
     displayedAtoms.forEach((da, dIdx) => {
       const info = getElInfo(da.el);
-      const rad = isSpace ? info.r * 1.15 : (isStick ? state.bondRadius * 1.05 : (isWire ? 0.08 : info.r * state.atomScale));
+      const st = atomStyle(da.origIdx);
+      const ri = st && st.r > 0 ? st.r : info.r;
+      const rad = isSpace ? ri * 1.15 : (isStick ? state.bondRadius * 1.05 : (isWire ? 0.08 : ri * (st && st.r > 0 ? 1 : state.atomScale)));
       const mat = glossy(da.cfg.color);
       const mesh = new THREE.Mesh(sphereGeo, mat);
       mesh.position.set(da.cart[0], da.cart[1], da.cart[2]);
@@ -1755,9 +1768,10 @@
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
         geo.computeVertexNormals();
+        const pst = atomStyle(da.origIdx);
         const mat = glossy(da.cfg.color, {
           transparent: true,
-          opacity: state.polyOpacity,
+          opacity: pst && typeof pst.polyOp === 'number' ? pst.polyOp : state.polyOpacity,
           shininess: 30,
           side: THREE.DoubleSide,
           depthWrite: false
@@ -3157,6 +3171,55 @@
   });
   document.getElementById('btn-cut-clear')?.addEventListener('click', () => { state.cutPlanes = []; renderCutPlanes(); rebuildScene(); });
   renderCutPlanes();
+
+  // Style of the selected atoms (D-150): colour, ball radius, polyhedron opacity, hide; one undo step each.
+  function renderAtomStyleInfo() {
+    const info = document.getElementById('ast-info');
+    if (!info || !state.structure) return;
+    const t = editTargets();
+    const styled = state.structure.atoms.filter((a) => a.style).length;
+    const hidden = state.structure.atoms.filter((a) => a.style && a.style.hidden).length;
+    info.textContent = (t.length
+      ? `${t.length} atom${t.length === 1 ? '' : 's'} will change${t.length > state.selectedAtomIndices.length ? ' (Linked: the whole site)' : ''}.`
+      : 'Select atoms in the view to style them.') + (styled ? ` ${styled} styled${hidden ? `, ${hidden} hidden` : ''}.` : '');
+  }
+  selectListeners.push(renderAtomStyleInfo);
+  function styleSelection(change, note) {
+    const t = editTargets();
+    if (!state.structure || !t.length) { showToast('Select atoms first.'); return; }
+    pushHistory();
+    t.forEach((i) => {
+      const a = state.structure.atoms[i];
+      const st = change({ ...(a.style || {}) });
+      Object.keys(st).forEach((k) => { if (st[k] === undefined || st[k] === false) delete st[k]; });
+      if (Object.keys(st).length) a.style = st; else delete a.style;
+    });
+    state.selectedAtomIndices = state.selectedAtomIndices.filter((i) => !(state.structure.atoms[i].style && state.structure.atoms[i].style.hidden));
+    rebuildScene();
+    syncSelectionUI();
+    logConsole(`${note} (${t.length} atom${t.length === 1 ? '' : 's'})`, 'accent');
+  }
+  document.getElementById('ast-apply')?.addEventListener('click', () => {
+    const colorOn = document.getElementById('ast-color-on').checked;
+    const color = document.getElementById('ast-color').value;
+    const rTxt = document.getElementById('ast-r').value.trim();
+    const pTxt = document.getElementById('ast-poly').value.trim();
+    const r = rTxt === '' ? undefined : Number(rTxt);
+    const p = pTxt === '' ? undefined : Number(pTxt);
+    if (r !== undefined && !(r >= 0.05 && r <= 5)) { showToast('The radius is in Å, from 0.05 to 5 (empty keeps the element radius).'); return; }
+    if (p !== undefined && !(p >= 0 && p <= 1)) { showToast('The polyhedron opacity is from 0 to 1 (empty keeps the global value).'); return; }
+    styleSelection((st) => ({ ...st, color: colorOn ? color : undefined, r, polyOp: p }), 'Styled the selected atoms');
+  });
+  document.getElementById('ast-hide')?.addEventListener('click', () => styleSelection((st) => ({ ...st, hidden: true }), 'Hid the selected atoms'));
+  document.getElementById('ast-reset')?.addEventListener('click', () => styleSelection(() => ({}), 'Reset the style of the selected atoms'));
+  document.getElementById('ast-reset-all')?.addEventListener('click', () => {
+    if (!state.structure || !state.structure.atoms.some((a) => a.style)) { showToast('No atom has a style of its own.'); return; }
+    pushHistory();
+    state.structure.atoms.forEach((a) => { delete a.style; });
+    rebuildScene();
+    syncSelectionUI();
+    logConsole('Every atom drawn with its element style again, hidden atoms shown', 'accent');
+  });
   document.getElementById('btn-reset-boundary').addEventListener('click', () => {
     ['xmin','ymin','zmin'].forEach(k => document.getElementById('bnd-'+k).value = '-0.05');
     ['xmax','ymax','zmax'].forEach(k => document.getElementById('bnd-'+k).value = '1.05');

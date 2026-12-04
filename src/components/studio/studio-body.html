@@ -662,6 +662,65 @@
         </div>
         <div id="species-list" class="space-y-1.5"></div>
       </div>
+      <div
+        id="ast-card"
+        class="card-bg border border-subtle rounded-md p-2 space-y-1.5"
+        role="group"
+        aria-labelledby="ast-title"
+      >
+        <div id="ast-title" class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">
+          Selected atoms' style
+        </div>
+        <p id="ast-info" class="text-[10px] text-mut leading-snug" aria-live="polite">
+          Select atoms in the view to style them.
+        </p>
+        <div class="grid grid-cols-2 gap-1.5 text-[10.5px] text-sub items-center">
+          <label class="flex items-center gap-1" for="ast-color-on">
+            <input id="ast-color-on" type="checkbox" class="accent-blue-600" /> Colour
+          </label>
+          <input
+            id="ast-color"
+            type="color"
+            value="#f97316"
+            class="w-8 h-5 border-0 bg-transparent cursor-pointer"
+            aria-label="Colour of the selected atoms"
+          />
+          <label for="ast-r">Radius (&Aring;)</label>
+          <input
+            id="ast-r"
+            type="number"
+            step="0.05"
+            min="0.05"
+            max="5"
+            placeholder="element"
+            class="v-input py-0.5 text-center"
+          />
+          <label for="ast-poly">Polyhedron opacity</label>
+          <input
+            id="ast-poly"
+            type="number"
+            step="0.05"
+            min="0"
+            max="1"
+            placeholder="global"
+            class="v-input py-0.5 text-center"
+          />
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <button id="ast-apply" type="button" class="v-btn v-btn-primary py-0.5 px-2 text-[10.5px]">
+            Apply
+          </button>
+          <button id="ast-hide" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Hide</button>
+          <button id="ast-reset" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Reset</button>
+          <button id="ast-reset-all" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">
+            Reset all, show hidden
+          </button>
+        </div>
+        <p class="text-[10px] text-mut leading-snug">
+          Changes only the drawing, not the cell or the files. Ctrl+Z undoes it. With Linked, the whole
+          symmetry site changes.
+        </p>
+      </div>
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5">
         <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Lattice Planes (hkl)</div>
         <div class="grid grid-cols-3 gap-1 font-mono-code">
