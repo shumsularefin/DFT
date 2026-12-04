@@ -35,3 +35,9 @@ Ranked by use to someone building VASP inputs and reading VASP outputs, most use
 15. **Thermal ellipsoids** (VESTA): need displacement parameters, which VASP does not write, so mainly for CIFs.
 
 Not checked: whether OVITO reads POSCAR or XDATCAR (its modifier page does not say).
+
+## Built (2026-12-04)
+
+All fifteen are built, in this order: 1 D-155, 2 D-156, 3 D-157, 4 D-158, 5 D-159, 6 D-160, 7 D-161, 8 D-162,
+9 D-163 (common neighbour analysis only; polyhedral template matching is not built), 10 D-164, 11 D-165 (STL only;
+VRML and COLLADA are not built), 12 D-166 (the symbol is the site's own, Q-086), 13 D-167, 14 D-168, 15 D-169.
