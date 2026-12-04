@@ -6,7 +6,8 @@
 // positions), S-034 (CIF with symmetry as written by pymatgen's CifWriter; export.ts)
 import { asymmetricUnit, type AsuRow } from '../../lib/crystal/asymmetricUnit';
 import { cifFromStandardCell } from '../../lib/crystal/export';
-import { parsePoscar } from '../../lib/crystal/poscar';
+import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
+import { describeConventional, describeStandardization } from '../../lib/crystal/standardize';
 import { SymmetryClient } from '../../lib/crystal/symmetry-client';
 import type { SymmetryResult } from '../../lib/crystal/symmetry';
 import type { Structure } from '../../lib/crystal/types';
@@ -16,6 +17,9 @@ interface Vesta {
   getStructure(): { name?: string } | null;
   onChange(fn: () => void): void;
   poscarToAtomIndex(idx: number[]): number[];
+  applyPOSCAR(text: string, note?: string): void;
+  setMomentsByIndex(vals: number[]): boolean;
+  fit(): void;
   selectAtoms(idx: number[]): void;
   setAtomFilter(idx: number[] | null): void;
   hasMagnetism(): boolean;
@@ -97,6 +101,8 @@ export function initSymmetryTools(): { analyze(): Promise<void> } | null {
     const btn = $<HTMLButtonElement>('asu-run');
     if (btn) btn.disabled = true;
     out.textContent = 'Finding the space group...';
+    const box = $('std-out');
+    if (box) box.textContent = '';
     try {
       const result = await client.analyze(structure, { symprec });
       done = { poscar, structure, result, rows: asymmetricUnit(structure, result), symprec };
@@ -143,6 +149,46 @@ export function initSymmetryTools(): { analyze(): Promise<void> } | null {
       V.toast(`Could not write the CIF: ${e instanceof Error ? e.message : String(e)}`);
     }
   });
+  // Standardize (D-147): replace the cell by moyo's standard conventional or primitive cell. One undo step.
+  function standardize(kind: 'conventional' | 'primitive') {
+    if (!done) return;
+    const r = done.result;
+    const cell = kind === 'conventional' ? r.stdCell : r.primStdCell;
+    const rep =
+      kind === 'conventional'
+        ? describeConventional(done.structure, r)
+        : describeStandardization(done.structure, r);
+    const box = $('std-out');
+    const say = (lines: string[]) => {
+      if (box) box.innerHTML = lines.map((l) => `<p class="m-0">${esc(l)}</p>`).join('');
+    };
+    if (!rep.changed) {
+      say([rep.headline]);
+      V.toast(rep.headline);
+      return;
+    }
+    const magnetic = V.hasMagnetism();
+    V.applyPOSCAR(
+      writePoscar({ ...cell, comment: done.structure.comment ?? 'standardized' }).text,
+      rep.headline,
+    );
+    // The atoms are re-ordered and may be more or fewer, so the old moments cannot be carried over by position.
+    if (magnetic) V.setMomentsByIndex(new Array<number>(cell.species.length).fill(0));
+    V.fit();
+    say([
+      rep.headline,
+      ...rep.details,
+      ...(magnetic
+        ? [
+            'The magnetic moments were cleared, because the atoms were re-ordered. Set them again in the Magnetic tab.',
+          ]
+        : []),
+      'Ctrl+Z brings your cell back.',
+    ]);
+  }
+  $('std-conv')?.addEventListener('click', () => standardize('conventional'));
+  $('std-prim')?.addEventListener('click', () => standardize('primitive'));
+
   // An edit makes the result stale: say so and show every atom again.
   V.onChange(() => {
     if (!done || V.getPOSCAR() === done.poscar) return;

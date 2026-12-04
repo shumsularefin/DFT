@@ -1600,7 +1600,27 @@
           <button id="asu-cif" type="button" class="v-btn w-full text-[10.5px] py-1">
             Download CIF with symmetry (standard cell, unique atoms only)
           </button>
+          <span class="text-[10.5px] font-semibold text-main block pt-1">Standardize the cell (D-147)</span>
+          <div class="grid grid-cols-2 gap-1">
+            <button
+              id="std-conv"
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              title="The cell the space-group symbol and Wyckoff positions refer to"
+            >
+              Standard conventional
+            </button>
+            <button
+              id="std-prim"
+              type="button"
+              class="v-btn text-[10.5px] py-1"
+              title="The smallest cell, in the setting k-paths use"
+            >
+              Standard primitive
+            </button>
+          </div>
         </div>
+        <div id="std-out" class="text-[10.5px] text-sub leading-snug space-y-1" aria-live="polite"></div>
       </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">

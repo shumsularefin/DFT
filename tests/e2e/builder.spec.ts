@@ -319,6 +319,28 @@ test.describe('material builder: crystal mode', () => {
     await expect(page.locator('#asu-out')).toContainText('The structure changed');
   });
 
+  test('standardize: the primitive cell of rock salt NiO, undo, and the conventional cell already standard (D-147)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#asu-run').click();
+    await expect(page.locator('#asu-out')).toContainText('No. 225', { timeout: 30_000 });
+    await page.locator('#std-conv').click();
+    await expect(page.locator('#std-out')).toContainText('already the standard conventional cell');
+    expect(await atomCount(page)).toBe(8);
+    await page.locator('#std-prim').click();
+    await expect.poll(() => atomCount(page)).toBe(2);
+    await expect(page.locator('#std-out')).toContainText('standard primitive cell');
+    await expect(page.locator('#std-out')).toContainText('moments were cleared');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });
