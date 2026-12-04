@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder's Cell tab opens a second structure as a second phase: it is drawn above the current one where an interface would put it, with the in-plane strain it takes, and can be stacked into one cell with a chosen gap and vacuum (or periodic), as one undo step (D-148).
 - The Material Builder can standardize the cell from the Symmetry tab: the standard conventional cell (the one the space-group symbol describes) or the standard primitive cell (the one k-paths use), with a plain report of what changed and one undo step (D-147).
 - The Material Builder's Symmetry tab finds the asymmetric unit with the moyo library in your browser: each symmetry-unique atom with its Wyckoff position (such as 4a) and site symmetry, a view of only those atoms, and a CIF download that keeps the symmetry (D-146).
 - The Material Builder's Atoms tab has a structure parameters table as in VESTA's Edit Data: type the cell (a, b, c, angles) and each site's label, element, x, y, z (decimals or fractions like 1/3) and occupancy; with Linked on a row is a whole symmetry site with its multiplicity and equivalent positions, and moving it moves every equivalent atom. CIF files keep labels and occupancy in and out, and partly occupied sites are flagged because a POSCAR cannot hold them (D-145).

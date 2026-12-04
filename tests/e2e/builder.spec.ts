@@ -341,6 +341,46 @@ test.describe('material builder: crystal mode', () => {
     await expect.poll(() => atomCount(page)).toBe(8);
   });
 
+  test('phases: a second structure shown on top, its strain, and stacked into one cell (D-148)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="supercell"]').click();
+    const poscar = [
+      'MgO layer',
+      '1.0',
+      '4.2 0 0',
+      '0 4.2 0',
+      '0 0 12',
+      'Mg O',
+      '1 1',
+      'Direct',
+      '0 0 0.5',
+      '0.5 0.5 0.5',
+      '',
+    ].join('\n');
+    await page.locator('#ph-file').setInputFiles({
+      name: 'POSCAR_MgO',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(poscar),
+    });
+    await expect(page.locator('#ph-info')).toContainText('Strain it takes in-plane: a -0.55%');
+    await expect(page.locator('#ph-info')).toContainText('10 atoms');
+    await expect(page.locator('#ph-info .heur-badge')).toHaveCount(0);
+    await page.locator('#ph-periodic').check();
+    await page.locator('#ph-stack').click();
+    await expect.poll(() => atomCount(page)).toBe(10);
+    await expect(page.locator('#ph-info')).toContainText('Stacked: 10 atoms');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+    const axe = await new AxeBuilder({ page }).include('#ph-card').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

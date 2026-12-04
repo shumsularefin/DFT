@@ -93,6 +93,15 @@ async function boot() {
         .then((v) => v?.open(f))
         .finally(() => (input.value = ''));
   });
+  // Second phase for interfaces (D-148): loaded when a file is chosen.
+  let phases: Promise<{ open(f: File): Promise<void> } | null> | null = null;
+  document.getElementById('ph-file')?.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (!f) return;
+    phases ??= import('./phases').then((m) => m.initPhases());
+    void phases.then((p) => p?.open(f)).finally(() => (input.value = ''));
+  });
   // Asymmetric unit and other moyo tools (D-146): loaded on the first visit to the Symmetry tab.
   document
     .querySelector('[data-right-tab="symmetry"]')

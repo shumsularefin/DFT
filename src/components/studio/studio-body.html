@@ -1329,6 +1329,67 @@
           </div>
         </div>
       </div>
+
+      <!-- Phases (D-148): a second structure shown with the first and stacked on it for an interface; phases.ts,
+           loaded when a file is chosen -->
+      <section
+        id="ph-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="ph-title"
+        data-mode-only="crystal"
+      >
+        <span id="ph-title" class="text-[11px] font-bold text-main block"
+          >Phases: a second structure on top</span
+        >
+        <p class="text-[10.5px] text-sub leading-snug m-0">
+          Open a second structure (POSCAR, CIF, VESTA). It is shown above this one, strained in-plane to this
+          cell's a and b, and can be stacked into one cell for an interface. Read in this browser, never
+          uploaded.
+        </p>
+        <input
+          id="ph-file"
+          type="file"
+          class="text-[10.5px] text-sub w-full"
+          aria-label="Second phase file (POSCAR, CIF or VESTA)"
+        />
+        <p id="ph-info" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
+        <div id="ph-controls" class="space-y-1.5" hidden>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="ed-cell"
+              >Gap between the phases (Å)<input
+                id="ph-gap"
+                type="number"
+                step="0.1"
+                min="0"
+                value="2.5"
+                class="v-input w-full font-mono-code"
+            /></label>
+            <label class="ed-cell"
+              >Vacuum above (Å)<input
+                id="ph-vac"
+                type="number"
+                step="1"
+                min="0"
+                value="15"
+                class="v-input w-full font-mono-code"
+            /></label>
+          </div>
+          <label class="flex items-center gap-1.5 text-[10.5px] text-sub">
+            <input id="ph-periodic" type="checkbox" class="accent-blue-600" />
+            Periodic: no vacuum, the same gap repeats at the top
+          </label>
+          <label class="flex items-center gap-1.5 text-[10.5px] text-sub">
+            <input id="ph-show" type="checkbox" class="accent-blue-600" checked />
+            Show the second phase in the view
+          </label>
+          <div class="grid grid-cols-2 gap-1">
+            <button id="ph-stack" type="button" class="v-btn v-btn-primary text-[10.5px] py-1">
+              Stack into one cell
+            </button>
+            <button id="ph-clear" type="button" class="v-btn text-[10.5px] py-1">Remove second phase</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- RIGHT TAB 1B: CATALYSIS, SLAB, OER/HER ADSORBATES & HETEROSTRUCTURES -->
