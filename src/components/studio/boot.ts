@@ -122,6 +122,10 @@ async function boot() {
     },
     { once: true },
   );
+  // STL model of the view for 3D printing (D-165): the writer loads on first use.
+  document
+    .getElementById('btn-stl')
+    ?.addEventListener('click', () => void import('./stlExport').then((m) => m.saveStl()));
   // Structure parameters table (D-145): loaded on the first visit to the Atoms tab.
   document
     .querySelector('[data-right-tab="atoms"]')

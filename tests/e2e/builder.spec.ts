@@ -687,6 +687,24 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('STL export: the view saves as a binary STL model, 1 angstrom to 10 mm (D-165)', async ({ page }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-stl').click()]);
+    expect(dl.suggestedFilename()).toMatch(/\.stl$/);
+    const buf = readFileSync(await dl.path());
+    const n = buf.readUInt32LE(80);
+    // at least the 8 atoms, each a sphere of many triangles; 84 + 50 bytes per triangle
+    expect(n).toBeGreaterThan(8 * 500);
+    expect(buf.length).toBe(84 + 50 * n);
+    expect(buf.subarray(0, 5).toString('latin1')).not.toBe('solid');
+    const nx = buf.readFloatLE(84);
+    const ny = buf.readFloatLE(88);
+    const nz = buf.readFloatLE(92);
+    expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 3);
+    await expect(page.locator('#toast')).toContainText('triangles');
+  });
+
   test('view controls: any rotation step, zoom steps, keys on the view, field of view, dot surfaces (D-153)', async ({
     page,
   }) => {

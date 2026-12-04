@@ -4511,6 +4511,37 @@
       if (notify) notifyStudio();
       return true;
     },
+    // Every solid triangle of the view, for an STL model (D-165): three vertices per triangle in Å, wound outward.
+    // Wire meshes (selection halos) and nearly clear ones are left out; lines and dots have no thickness and are
+    // only counted.
+    meshTriangles: () => {
+      rootGroup.updateMatrixWorld(true);
+      const toRoot = rootGroup.matrixWorld.clone().invert();
+      const m = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      const out = [];
+      let lines = 0;
+      rootGroup.traverse((o) => {
+        if (o === rootGroup || !o.visible) return;
+        if (o.isLine || o.isPoints) { lines++; return; }
+        if (!o.isMesh) return;
+        const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!mat || mat.wireframe || mat.visible === false || (mat.transparent && mat.opacity < 0.2)) return;
+        const pos = o.geometry.getAttribute('position');
+        if (!pos) return;
+        const idx = o.geometry.getIndex();
+        m.multiplyMatrices(toRoot, o.matrixWorld);
+        const flip = m.determinant() < 0;
+        const n = idx ? idx.count : pos.count;
+        for (let k = 0; k + 2 < n; k += 3) {
+          for (const t of (flip ? [k, k + 2, k + 1] : [k, k + 1, k + 2])) {
+            v.fromBufferAttribute(pos, idx ? idx.getX(t) : t).applyMatrix4(m);
+            out.push(v.x, v.y, v.z);
+          }
+        }
+      });
+      return { positions: new Float32Array(out), lines };
+    },
     // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
     drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),
     // The atom labels the view drew last (D-154): how many, how many were left out, and their text.

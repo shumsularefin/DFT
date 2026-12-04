@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder saves the view as an STL model for 3D printing, 1 Å to 1 cm (D-165).
 - The Material Builder finds vacancies, interstitials and antisites against a perfect reference by Wigner-Seitz analysis, marks the empty sites in the view and selects the interstitial atoms (D-164).
 - The Material Builder's Symmetry tab classifies each atom as FCC, HCP, BCC, icosahedral or other by adaptive common neighbour analysis, and selects the atoms of a type (D-163).
 - The Material Builder's Symmetry tab plots the radial distribution function g(r), the bond lengths and the bond angles of a structure, for any pair of elements (D-162).
