@@ -936,6 +936,14 @@
     "notes": "The layout is checked by a written file read back and by the enclosed volume of a unit cube; no document was opened in this session"
   },
   {
+    "id": "S-194",
+    "citation": "G. Wulff, \"Zur Frage der Geschwindigkeit des Wachsthums und der Auflösung der Krystallflächen\", Z. Kristallogr. 34, 449-530 (1901)",
+    "usedFor": "The Wulff construction: the equilibrium crystal shape is the region inside the planes normal to each face direction at central distances proportional to the surface energies; used by the Builder's crystal shape card (D-168)",
+    "access": "journal article",
+    "status": "cited-from-memory",
+    "notes": "The geometry is checked by closed forms (cube, regular octahedron, cube with cut corners, hexagonal prism); the paper was not read"
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

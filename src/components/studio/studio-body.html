@@ -2328,6 +2328,40 @@
           come out as Other.
         </p>
       </section>
+      <section
+        id="shape-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="shape-title"
+        data-mode-only="crystal"
+      >
+        <span id="shape-title" class="text-[11px] font-bold text-main block">Crystal shape (from faces)</span>
+        <label class="block text-[11px] text-sub" for="shape-faces"
+          >Faces: h k l and the central distance, one per line</label
+        >
+        <textarea
+          id="shape-faces"
+          rows="3"
+          class="v-input w-full font-mono-code text-[11px]"
+          spellcheck="false"
+        >
+1 0 0 1
+1 1 1 1.1</textarea>
+        <label class="flex items-center gap-2 text-[11px] text-sub cursor-pointer">
+          <input id="shape-sym" type="checkbox" checked class="accent-blue-600" />
+          Add the faces that the structure's symmetry makes equivalent
+        </label>
+        <div class="flex flex-wrap gap-1.5">
+          <button id="shape-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Draw the shape</button>
+          <button id="shape-clear" type="button" class="v-btn text-[11px] py-0.5 px-2">Clear</button>
+        </div>
+        <div id="shape-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-[10px] text-mut leading-snug m-0">
+          Each face (hkl) is the plane normal to the reciprocal lattice vector of (hkl) at the given distance
+          from the centre, and the shape is what lies inside every plane, as VESTA draws crystal shapes. With
+          the distances in proportion to surface energies from slab calculations (eV/Å² or J/m²), it is the
+          Wulff shape, the equilibrium shape of a crystal.
+        </p>
+      </section>
       <!-- Space Group & Symmetry Card -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">

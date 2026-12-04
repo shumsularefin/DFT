@@ -687,6 +687,31 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('crystal shape: {100} and {111} of rock salt make a cube with cut corners (D-168)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await page.locator('#shape-go').click();
+    await expect(page.locator('#shape-out')).toContainText('14 faces; 24 corners');
+    await expect(page.locator('#shape-out tbody tr')).toHaveCount(2);
+    await page.locator('#shape-faces').fill('1 0 0');
+    await page.locator('#shape-go').click();
+    await expect(page.locator('#shape-out')).toContainText('Line 1: write three whole-number indices');
+    await page.locator('#shape-faces').fill('1 0 0 1');
+    await page.locator('#shape-sym').uncheck();
+    await page.locator('#shape-go').click();
+    await expect(page.locator('#shape-out')).toContainText('do not close a shape');
+    const axe = await new AxeBuilder({ page }).include('#shape-card').analyze();
+    expect(axe.violations).toEqual([]);
+    await page.locator('#shape-clear').click();
+    await expect(page.locator('#shape-out')).toHaveText('');
+  });
+
   test('STL export: the view saves as a binary STL model, 1 angstrom to 10 mm (D-165)', async ({ page }) => {
     await openCrystal(page);
     await expect.poll(() => atomCount(page)).toBe(8);

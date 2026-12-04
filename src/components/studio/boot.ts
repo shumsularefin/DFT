@@ -119,6 +119,8 @@ async function boot() {
       void import('./compare').then((m) => m.initCompare());
       // Polyhedron distortion and other structure statistics (D-161)
       void import('./structureStats').then((m) => m.initStructureStats());
+      // Crystal shape from face indices (D-168)
+      void import('./crystalShape').then((m) => m.initCrystalShape());
     },
     { once: true },
   );

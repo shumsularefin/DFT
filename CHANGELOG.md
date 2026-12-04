@@ -7,6 +7,7 @@ All notable changes to the DFT Handbook are listed here. The format follows
 
 ### Added
 
+- The Material Builder draws a crystal shape from face indices and distances, with the symmetry-equivalent faces, which is the Wulff shape when the distances follow surface energies (D-168).
 - Atom labels in the Material Builder can be moved by hand (drag, or the arrow keys) and can show each atom's magnetic moment or its charge from the Volume tab (D-167).
 - Atom labels in the Material Builder can mark mirror-image copies, the atoms that only an inversion or a mirror makes from their site's first atom (D-166).
 - The Material Builder saves the view as an STL model for 3D printing, 1 Å to 1 cm (D-165).
