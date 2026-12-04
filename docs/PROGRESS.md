@@ -200,3 +200,4 @@ See `docs/SETUP_FIREBASE.md` and the "author" rows of `docs/OPEN_QUESTIONS.md` (
 - 2026-12-04, D-139: Builder side panels resize; no footer or status line on the Builder; RS-II on one line. See [report](reports/builder-magnetic.md).
 - 2026-12-04, D-140: Builder powder XRD from a pymatgen-tested library; Niggli-reduced cell. See [report](reports/builder-magnetic.md).
 - 2026-12-04, D-141: VESTA parity tools (cell lines, bond pairs, orientation, utilities), Builder features by level, site links in the status line, clear panel toggles. See [report](reports/builder-magnetic.md).
+- 2026-12-04, D-170: whole-site audit: every page, tool and Workflow step in Ctrl+K, one name per tool, demo pages out of the sitemap, labelled Builder controls, one plot palette constant, dead code removed; ranked proposals for the owner. See [report](reports/site-audit.md).
