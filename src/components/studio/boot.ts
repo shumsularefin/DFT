@@ -93,6 +93,12 @@ async function boot() {
         .then((v) => v?.open(f))
         .finally(() => (input.value = ''));
   });
+  // Structure parameters table (D-145): loaded on the first visit to the Atoms tab.
+  document
+    .querySelector('[data-right-tab="atoms"]')
+    ?.addEventListener('click', () => void import('./structureEditor').then((m) => m.initStructureEditor()), {
+      once: true,
+    });
   window.removeEventListener('error', keepError);
   document.documentElement.dataset.studioReady = 'true';
 }

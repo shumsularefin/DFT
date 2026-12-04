@@ -403,12 +403,13 @@
       selectiveDynamics: !!s.selectiveDynamics,
       polyCenters: [...(s.polyCenters || [])],
       bondOrders: { ...(s.bondOrders || {}) },
-      atoms: s.atoms.map(a => ({
-        el: a.el,
-        frac: [...a.frac],
-        mag: [...(a.mag || [0,0,0])],
-        sel: [...(a.sel || [true,true,true])]
-      }))
+      atoms: s.atoms.map(a => {
+        const c = { el: a.el, frac: [...a.frac], mag: [...(a.mag || [0,0,0])], sel: [...(a.sel || [true,true,true])] };
+        // site label and occupancy from a CIF or the structure parameters table (D-145)
+        if (a.label) c.label = a.label;
+        if (typeof a.occ === 'number' && a.occ < 1) c.occ = a.occ;
+        return c;
+      })
     };
   }
 
@@ -426,7 +427,8 @@
   function orbitLabels(s) {
     return s.atoms.map(a => {
       const m = a.mag || [0, 0, 0];
-      return Math.hypot(m[0], m[1], m[2]) > 1e-3 ? `${a.el}|${m.map(x => x.toFixed(2)).join(',')}` : a.el;
+      const occ = typeof a.occ === 'number' && a.occ < 1 ? `@${a.occ}` : '';
+      return Math.hypot(m[0], m[1], m[2]) > 1e-3 ? `${a.el}${occ}|${m.map(x => x.toFixed(2)).join(',')}` : a.el + occ;
     });
   }
   function currentOrbits() {
@@ -686,6 +688,7 @@
         if (xCol >= 0 && yCol >= 0 && zCol >= 0) {
           const symTypeCol = cols.indexOf('_atom_site_type_symbol');
           const lblCol = cols.indexOf('_atom_site_label');
+          const occCol = cols.indexOf('_atom_site_occupancy');
           rows.forEach(r => {
             const toks = r.match(/(?:[^\s'"]+|'[^']*'|"[^"]*")+/g) || [];
             if (toks.length <= Math.max(xCol, yCol, zCol)) return;
@@ -693,7 +696,9 @@
             const elMatch = rawEl.match(/^([A-Z][a-z]?)/);
             const el = elMatch ? elMatch[1] : 'X';
             const fx = cleanNum(toks[xCol]), fy = cleanNum(toks[yCol]), fz = cleanNum(toks[zCol]);
-            if (!isNaN(fx) && !isNaN(fy) && !isNaN(fz)) baseAtoms.push({ el, frac:[wrap01(fx), wrap01(fy), wrap01(fz)] });
+            const label = lblCol >= 0 ? toks[lblCol].replace(/['"]/g,'') : '';
+            const occ = occCol >= 0 ? cleanNum(toks[occCol]) : 1;
+            if (!isNaN(fx) && !isNaN(fy) && !isNaN(fz)) baseAtoms.push({ el, label, occ: occ > 0 && occ < 1 - 1e-6 ? occ : 1, frac:[wrap01(fx), wrap01(fy), wrap01(fz)] });
           });
         }
       } else {
@@ -724,10 +729,17 @@
     for (const ba of baseAtoms) {
       for (const op of ops) {
         const f = evalSymExpr(op, ba.frac[0], ba.frac[1], ba.frac[2]);
-        const dup = atoms.some(a => pbcDist(a.frac, f, L) < 0.08);
-        if (!dup) atoms.push({ el: ba.el, frac: f, mag:[0,0,0], sel:[true,true,true] });
+        // A different element on the same spot is a mixed (partly occupied) site, kept as both atoms (D-145).
+        const dup = atoms.some(a => a.el === ba.el && pbcDist(a.frac, f, L) < 0.08);
+        if (dup) continue;
+        const at = { el: ba.el, frac: f, mag:[0,0,0], sel:[true,true,true] };
+        if (ba.label && ba.label !== ba.el) at.label = ba.label;
+        if (ba.occ < 1) at.occ = ba.occ;
+        atoms.push(at);
       }
     }
+    const partial = atoms.filter(x => x.occ).length;
+    if (partial) logConsole(`${partial} atoms of this CIF are on partly occupied sites (occupancy below 1). A POSCAR has no occupancy, so VASP would count each as a whole atom: build an ordered supercell before a calculation (Atoms tab, Structure parameters).`, 'warn');
     return { name: fallbackName || 'Imported CIF', cifSG: sgName, lattice: L, selectiveDynamics: false, polyCenters: [], atoms };
   }
 
@@ -812,10 +824,22 @@
       '_atom_site_type_symbol',
       '_atom_site_fract_x',
       '_atom_site_fract_y',
-      '_atom_site_fract_z'
+      '_atom_site_fract_z',
+      '_atom_site_occupancy'
     ];
-    s.atoms.forEach((a, i) => {
-      lines.push(`${a.el}${i+1} ${a.el} ${a.frac[0].toFixed(6)} ${a.frac[1].toFixed(6)} ${a.frac[2].toFixed(6)}`);
+    // Labels: the ones set in the structure parameters table or read from a CIF, else El + a number per element.
+    const seen = new Map();
+    const used = new Set(s.atoms.map(a => a.label).filter(Boolean));
+    s.atoms.forEach((a) => {
+      let label = a.label;
+      if (!label) {
+        let n = seen.get(a.el) || 0;
+        do { n++; } while (used.has(`${a.el}${n}`));
+        seen.set(a.el, n);
+        label = `${a.el}${n}`;
+      }
+      const occ = typeof a.occ === 'number' && a.occ < 1 ? a.occ : 1;
+      lines.push(`${label} ${a.el} ${a.frac[0].toFixed(6)} ${a.frac[1].toFixed(6)} ${a.frac[2].toFixed(6)} ${occ.toFixed(4)}`);
     });
     return lines.join('\n') + '\n';
   }
@@ -3005,7 +3029,7 @@
     try {
       const r = D().dope(s.atoms.map(a => a.el), from, to, count, seed);
       pushHistory();
-      r.changed.forEach(i => { s.atoms[i].el = to; });
+      r.changed.forEach(i => { s.atoms[i].el = to; delete s.atoms[i].label; });
       s.cifSG = null;
       refreshAllUI(true);
       designStatus(`Replaced ${r.changed.length} of ${r.hostCount} ${from} sites by ${to} (atoms ${r.changed.map(i => i + 1).join(', ')}, seed ${seed}). This is one random arrangement: try other seeds and compare their energies.`);
@@ -3537,7 +3561,7 @@
     const el = raw[0].toUpperCase() + raw.slice(1).toLowerCase();
     const targets = editTargets();
     pushHistory();
-    targets.forEach(i => { state.structure.atoms[i].el = el; });
+    targets.forEach(i => { const a = state.structure.atoms[i]; a.el = el; delete a.label; });
     state.structure.cifSG = null;
     refreshAllUI(true);
     showToast(`Substituted ${targets.length} atom(s) → ${el}` +
@@ -4057,6 +4081,20 @@
     selectAtoms: (idxs) => { state.selectedAtomIndices = idxs.slice(); syncSelectionUI(); rebuildScene(); },
     // Site modules draw into the scene on every rebuild: fn(group, THREE, lattice) (volume.ts, D-144).
     addSceneOverlay: fn => { sceneOverlays.push(fn); },
+    // Structure parameters table (structureEditor.ts, D-145): one undo step that changes the structure in place,
+    // and the symmetry sites when Linked is on (orbit[i] = first atom of i's site; labels as the site code sees them).
+    edit: (fn, note) => {
+      if (!state.structure) return;
+      pushHistory();
+      fn(state.structure);
+      refreshAllUI(true);
+      if (note) logConsole(note, 'accent');
+    },
+    isLinked: () => linkedOn(),
+    siteGroups: () => {
+      const o = linkedOn() ? currentOrbits() : null;
+      return o ? { orbit: o.orbit.slice(), nOps: o.nOps, labels: orbitLabels(state.structure) } : null;
+    },
     redraw: () => rebuildScene(),
     // Molecule mode: bond orders to draw, keyed "i-j" with i < j (atom indices). They live on the structure,
     // so undo and redo bring them back; a new load or a rewritten POSCAR starts with none.

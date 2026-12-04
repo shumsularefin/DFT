@@ -1504,3 +1504,59 @@ html[data-level='pro'] .studio-root [data-level-max='beginner'] {
   text-align: center;
   margin-top: 2px;
 }
+/* Structure parameters table (D-145) */
+.studio-root .ed-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 10px;
+  color: var(--st-text-muted);
+}
+.studio-root .ed-sites {
+  max-height: 18rem;
+  overflow: auto;
+  border: 1px solid var(--st-border-subtle);
+  border-radius: 4px;
+}
+.studio-root .ed-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.studio-root .ed-table th {
+  position: sticky;
+  top: 0;
+  background: var(--st-bg-card);
+  color: var(--st-text-muted);
+  font-weight: 600;
+  text-align: left;
+  padding: 2px 3px;
+  z-index: 1;
+}
+.studio-root .ed-table td {
+  padding: 1px 2px;
+  border-top: 1px solid var(--st-border-subtle);
+}
+.studio-root .ed-table .v-input {
+  min-height: 22px;
+  padding: 1px 3px;
+  font-size: 10.5px;
+  width: 100%;
+  min-width: 0;
+}
+.studio-root .ed-table tr.ed-picked td {
+  background: color-mix(in srgb, var(--st-accent) 12%, transparent);
+}
+.studio-root .ed-eq td {
+  color: var(--st-text-secondary);
+  white-space: pre;
+}
+.studio-root .ed-mult {
+  color: var(--st-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  font: inherit;
+}

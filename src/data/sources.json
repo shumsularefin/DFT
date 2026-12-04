@@ -832,6 +832,14 @@
     "notes": "The formulas and the scattering parameters are read from the pymatgen source as installed by `scripts/reference/requirements.txt`; the book itself was not opened. Golden: `tests/reference/xrd_reference.json` (Si, NaCl, CsCl, Mg, GaN, ZnO, rutile and others) made by `scripts/reference/gen_xrd_reference.py`."
   },
   {
+    "id": "S-181",
+    "citation": "International Union of Crystallography, Core CIF dictionary (coreCIF), entries `_atom_site_label`, `_atom_site_type_symbol` and `_atom_site_occupancy`",
+    "usedFor": "Site labels and occupancy in the Builder's structure parameters table and its CIF reader and writer (`src/lib/crystal/editData.ts`, D-145): occupancy a fraction of the site that is filled, at most 1, default 1",
+    "access": "open (dictionary not read this session)",
+    "status": "cited-from-memory",
+    "notes": "Definitions to confirm against the dictionary: Q-082."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",

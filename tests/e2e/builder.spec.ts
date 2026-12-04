@@ -151,6 +151,123 @@ test.describe('material builder: crystal mode', () => {
     expect(await atomCount(page)).toBe(8);
   });
 
+  test('structure parameters table: sites with multiplicity, linked moves, occupancy, labels, cell (D-145)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    await page.locator('#btn-sym-linked').click();
+    const rows = page.locator('#ed-sites tbody tr[data-rep]');
+    await expect(rows.first()).toBeVisible();
+    await expect(page.locator('#ed-mode')).toContainText('Linked');
+    // Multiplicities add up to the atoms in the cell, with fewer rows than atoms.
+    const mults = await rows.locator('td:last-child').allInnerTexts();
+    expect(mults.reduce((a, b) => a + Number(b), 0)).toBe(8);
+    expect(mults.length).toBeLessThan(8);
+    const k = mults.findIndex((m) => Number(m) > 1);
+    expect(k).toBeGreaterThanOrEqual(0);
+    const row = rows.nth(k);
+    const mult = Number(mults[k]);
+    // The equivalent positions open under the row.
+    await row.locator('[data-eq]').click();
+    await expect(page.locator('#ed-sites tr.ed-eq')).toHaveCount(1);
+    await expect(page.locator('#ed-sites tr.ed-eq')).toContainText('#');
+
+    const fracs = () =>
+      page.evaluate(() =>
+        (
+          window as unknown as { VESTA: { getStructure(): { atoms: { frac: number[] }[] } } }
+        ).VESTA.getStructure().atoms.map((a) => a.frac.map((x) => x.toFixed(5)).join(',')),
+      );
+    const before = await fracs();
+    const x = row.locator('[data-f="x"]');
+    const x0 = Number(await x.inputValue());
+    await x.fill(String((x0 + 0.02).toFixed(5)));
+    await x.press('Enter');
+    await expect.poll(async () => (await fracs()).filter((f, i) => f !== before[i]).length).toBe(mult);
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => (await fracs()).join(';')).toBe(before.join(';'));
+
+    // P1: one row per atom; an occupancy below 1 shows the POSCAR note and goes into the CIF with the label.
+    await page.locator('#btn-sym-p1').click();
+    await expect(page.locator('#ed-mode')).toContainText('P1: 8 atoms');
+    await expect(rows).toHaveCount(8);
+    const occ = rows.first().locator('[data-f="occ"]');
+    await occ.fill('0.5');
+    await occ.press('Enter');
+    await expect(page.locator('#ed-occ-note')).toBeVisible();
+    await expect(page.locator('#ed-occ-note')).toContainText('partly occupied');
+    const lab = rows.first().locator('[data-f="label"]');
+    await lab.fill('Ni_a');
+    await lab.press('Enter');
+    const cif = await page.evaluate(() =>
+      (window as unknown as { VESTA: { getCIF(): string } }).VESTA.getCIF(),
+    );
+    expect(cif).toContain('_atom_site_occupancy');
+    expect(cif).toMatch(/\nNi_a \w+ [\d.]+ [\d.]+ [\d.]+ 0\.5000\n/);
+    // A wrong element is refused and changes nothing.
+    const el = rows.nth(1).locator('[data-f="el"]');
+    await el.fill('Qq');
+    await el.press('Enter');
+    await expect(el).toHaveAttribute('aria-invalid', 'true');
+    expect(await atomCount(page)).toBe(8);
+
+    // The cell: a new a keeps the fractional positions.
+    const f1 = await fracs();
+    const a = page.locator('#ed-a');
+    const a0 = Number(await a.inputValue());
+    await a.fill(String((a0 * 1.02).toFixed(5)));
+    await page.locator('#ed-cell-apply').click();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.hypot(
+            ...(
+              window as unknown as { VESTA: { getStructure(): { lattice: number[][] } } }
+            ).VESTA.getStructure().lattice[0]!,
+          ),
+        ),
+      )
+      .toBeCloseTo(a0 * 1.02, 3);
+    expect(await fracs()).toEqual(f1);
+
+    // A CIF with a mixed site keeps both atoms, with their labels and occupancy.
+    await page.evaluate(() =>
+      (window as unknown as { VESTA: { loadText(t: string, n: string): void } }).VESTA.loadText(
+        [
+          'data_mixed',
+          '_cell_length_a 4',
+          '_cell_length_b 4',
+          '_cell_length_c 4',
+          '_cell_angle_alpha 90',
+          '_cell_angle_beta 90',
+          '_cell_angle_gamma 90',
+          'loop_',
+          '_atom_site_label',
+          '_atom_site_type_symbol',
+          '_atom_site_fract_x',
+          '_atom_site_fract_y',
+          '_atom_site_fract_z',
+          '_atom_site_occupancy',
+          'FeA Fe 0 0 0 0.5',
+          'CoA Co 0 0 0 0.5',
+          'O1 O 0.5 0.5 0.5 1',
+        ].join('\n') + '\n',
+        'mixed.cif',
+      ),
+    );
+    await expect.poll(() => atomCount(page)).toBe(3);
+    await expect(page.locator('#ed-occ-note')).toContainText('2 sites are partly occupied (FeA, CoA)');
+
+    const axe = await new AxeBuilder({ page }).include('#ed-card').analyze();
+    expect(axe.violations).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });
