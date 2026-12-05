@@ -120,7 +120,7 @@ export function initCompare(): { refresh(): void } | null {
     ];
     out.innerHTML = `<p class="m-0">${esc(parts.join('; '))}, against ${ref.s.frac.length} sites of ${esc(ref.name)}.</p>${
       w.interstitials.length
-        ? '<button type="button" class="v-btn text-[11px] py-0.5 px-2 mt-1" id="cmp-ws-sel">Select the interstitial atoms</button>'
+        ? '<button type="button" class="v-btn text-xs py-0.5 px-2 mt-1" id="cmp-ws-sel">Select the interstitial atoms</button>'
         : ''
     }`;
     V.redraw();
@@ -205,7 +205,7 @@ export function initCompare(): { refresh(): void } | null {
       )
       .join('')}</tbody></table></div>${
       r.rows.length > top.length
-        ? `<p class="text-[10px] text-mut m-0">The ${top.length} largest of ${r.rows.length}; atoms are numbered in file order.</p>`
+        ? `<p class="text-xs text-mut m-0">The ${top.length} largest of ${r.rows.length}; atoms are numbered in file order.</p>`
         : ''
     }`;
   }

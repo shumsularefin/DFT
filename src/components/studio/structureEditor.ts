@@ -155,7 +155,7 @@ export function initStructureEditor(): { render(): void } | null {
         <th scope="col" title="Multiplicity: equivalent atoms in this cell">Mult</th>
       </tr></thead><tbody>${body}</tbody></table>${
         shown.length > MAX_ROWS
-          ? `<p class="text-[10px] text-mut px-1 m-0">Showing ${MAX_ROWS} of ${shown.length} rows. Filter by element or label to see the rest.</p>`
+          ? `<p class="text-xs text-mut px-1 m-0">Showing ${MAX_ROWS} of ${shown.length} rows. Filter by element or label to see the rest.</p>`
           : ''
       }`;
     const note = $('ed-occ-note');

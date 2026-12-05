@@ -920,7 +920,7 @@ export function initVolume(): {
         // also offered as a label property (D-167), when the Builder holds the same atoms
         const toLabels = V.setAtomValues?.(`${bader ? 'Bader' : 'Voronoi'} integral`, u, p.charge) ?? false;
         const note = bader
-          ? `<p class="text-[10px] text-mut m-0">${p.maxima} maxima on the grid; the farthest is ${p.maxDist!.toFixed(2)} Å from its atom.</p>`
+          ? `<p class="text-xs text-mut m-0">${p.maxima} maxima on the grid; the farthest is ${p.maxDist!.toFixed(2)} Å from its atom.</p>`
           : '';
         out.innerHTML = `<div class="ed-sites" role="region" aria-label="Charge per atom" tabindex="0"><table class="ed-table"><thead><tr><th scope="col">Atom</th><th scope="col">${esc(f.label)} (${esc(u)})</th><th scope="col">Volume (Å³)</th></tr></thead><tbody>${names
           .map(
@@ -929,7 +929,7 @@ export function initVolume(): {
           )
           .join(
             '',
-          )}</tbody></table></div><p class="text-[10px] text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).${toLabels ? ' The atom labels (Style tab, Label text) can show these.' : ''}</p>${note}`;
+          )}</tbody></table></div><p class="text-xs text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).${toLabels ? ' The atom labels (Style tab, Label text) can show these.' : ''}</p>${note}`;
       } catch (e) {
         out.textContent = e instanceof Error ? e.message : String(e);
       }

@@ -137,9 +137,9 @@
       const v = typed[el] !== undefined ? typed[el] : existingMag(el);
       const k = kinds[el] || 'FM';
       const opts = Object.keys(KIND_LABEL).map((x) => `<option value="${x}" ${x === k ? 'selected' : ''}>${KIND_LABEL[x]}</option>`).join('');
-      return `<div class="grid grid-cols-[1fr_4.5rem_4rem] gap-1 items-center text-[10.5px]">
+      return `<div class="grid grid-cols-[1fr_4.5rem_4rem] gap-1 items-center text-xs">
         <label class="flex items-center gap-1 text-sub"><input type="checkbox" data-mag-el="${esc(el)}" ${ticked ? 'checked' : ''} /> ${esc(el)}</label>
-        <select class="v-input text-[10.5px] py-0" data-mag-kind="${esc(el)}" aria-label="Ordering of the ${esc(el)} sublattice" ${ticked ? '' : 'disabled'}>${opts}</select>
+        <select class="v-input text-xs py-0" data-mag-kind="${esc(el)}" aria-label="Ordering of the ${esc(el)} sublattice" ${ticked ? '' : 'disabled'}>${opts}</select>
         <input type="number" step="0.1" class="v-input text-center font-mono-code" data-mag-val="${esc(el)}" value="${esc(v)}" placeholder="μB" aria-label="Starting moment of ${esc(el)} in Bohr magnetons" ${ticked ? '' : 'disabled'} />
       </div>`;
     }).join('');
@@ -317,7 +317,7 @@
     picker.className = 'drop-picker';
     picker.setAttribute('role', 'dialog');
     picker.setAttribute('aria-label', 'Choose a structure to open');
-    picker.innerHTML = `<div class="drop-picker-head"><b>${list.length} structures found</b><button type="button" class="v-btn py-0.5 px-2 text-[10.5px]" data-close>Close</button></div>
+    picker.innerHTML = `<div class="drop-picker-head"><b>${list.length} structures found</b><button type="button" class="v-btn py-0.5 px-2 text-xs" data-close>Close</button></div>
       <div class="drop-picker-list">${list.map((it, i) => `<button type="button" class="drop-picker-row font-mono-code" data-i="${i}">${esc(it.path)}</button>`).join('')}</div>`;
     vp.appendChild(picker);
     picker.querySelector('[data-close]').onclick = closePicker;
@@ -408,8 +408,8 @@
           ${i.heuristic ? '<span class="heur-badge">Heuristic</span>' : ''}</div>
         <p>${esc(i.why)}</p>
         <div class="check-actions">
-          ${i.atoms.length ? `<button type="button" class="v-btn py-0.5 px-2 text-[10.5px]" data-show="${k}">Show atoms</button>` : ''}
-          ${i.fixes.map((f, j) => `<button type="button" class="v-btn py-0.5 px-2 text-[10.5px]" data-fix="${k}:${j}">${esc(f)}</button>`).join('')}
+          ${i.atoms.length ? `<button type="button" class="v-btn py-0.5 px-2 text-xs" data-show="${k}">Show atoms</button>` : ''}
+          ${i.fixes.map((f, j) => `<button type="button" class="v-btn py-0.5 px-2 text-xs" data-fix="${k}:${j}">${esc(f)}</button>`).join('')}
           <span class="check-src">Source ${esc(i.sources.join(', '))}</span>
         </div>
       </li>`).join('');

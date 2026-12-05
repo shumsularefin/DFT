@@ -182,7 +182,7 @@ export function initAnalysis(): { refresh(): void } | null {
     box.innerHTML = [...g.entries()]
       .map(
         ([el, q]) =>
-          `<label class="flex items-center gap-1 text-[10.5px]"><span class="font-mono-code w-7">${esc(el)}</span><input type="number" step="1" value="${q}" data-q-el="${esc(el)}" class="v-input py-0.5 w-14 text-center font-mono-code" aria-label="Charge of ${esc(el)} in e" /></label>`,
+          `<label class="flex items-center gap-1 text-xs"><span class="font-mono-code w-7">${esc(el)}</span><input type="number" step="1" value="${q}" data-q-el="${esc(el)}" class="v-input py-0.5 w-14 text-center font-mono-code" aria-label="Charge of ${esc(el)} in e" /></label>`,
       )
       .join('');
   }

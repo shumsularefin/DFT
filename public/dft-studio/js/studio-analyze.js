@@ -77,7 +77,7 @@ phonopy -f disp-*/vasprun.xml                 # writes FORCE_SETS</pre>
       <div class="sp-row wrap"><button id="an-ph-pos" class="v-btn">Download unit cell POSCAR</button><button id="an-ph-inc" class="v-btn">Make the force INCAR in the Input Builder</button></div>
       <div class="sp-note">KPOINTS for the supercell: scale the converged unit-cell mesh down by DIM in each direction.</div></div>
     <div class="sp-card"><div class="sp-card-title">2. Dispersion and thermal properties (WebAssembly phonopy)</div>
-      <div class="sp-row wrap">${upBtn('an-fs', 'Open FORCE_SETS', true)}<span class="text-mut text-[10.5px]">Uses the structure in the viewer as the unit cell and DIM above.</span></div>
+      <div class="sp-row wrap">${upBtn('an-fs', 'Open FORCE_SETS', true)}<span class="text-mut text-xs">Uses the structure in the viewer as the unit cell and DIM above.</span></div>
       <div id="res-ph"></div></div>`;
   };
   R.mech = () => `

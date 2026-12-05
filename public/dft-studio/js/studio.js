@@ -416,8 +416,8 @@ echo "POTCAR written:"; grep TITEL POTCAR
   }
   function filePreview(name, text, extra = '') {
     return `<div class="sp-file"><div class="sp-file-head"><span class="font-mono-code">${esc(name)}</span><span class="sp-row">${extra}
-      <button class="v-btn py-0.5 px-2 text-[10.5px]" data-copy="${esc(name)}">Copy</button>
-      <button class="v-btn v-btn-primary py-0.5 px-2 text-[10.5px]" data-dl="${esc(name)}">Download</button></span></div>
+      <button class="v-btn py-0.5 px-2 text-xs" data-copy="${esc(name)}">Copy</button>
+      <button class="v-btn v-btn-primary py-0.5 px-2 text-xs" data-dl="${esc(name)}">Download</button></span></div>
       <textarea class="code-area w-full" rows="12" readonly data-file="${esc(name)}" aria-label="${esc(name)} file contents">${esc(text)}</textarea></div>`;
   }
   function bindFileButtons(root, getter) {
@@ -473,8 +473,8 @@ echo "POTCAR written:"; grep TITEL POTCAR
             const on = S.potSel[el] === v.variant;
             return `<div class="pp-opt ${on ? 'sel' : ''}" data-pe="${esc(el)}" data-pv="${esc(v.variant)}">
               <div class="sp-row" style="justify-content:space-between"><button type="button" class="pp-pick font-mono-code" aria-pressed="${on}" aria-label="Use ${esc(v.variant)} for ${esc(el)}">${esc(v.variant)}</button>${helpBtn(`${v.variant}: ${g.label}`, { meaning: g.meaning, when: g.when, pre: v.header_preview || v.titel })}</div>
-              <div class="text-mut text-[10.5px]">${esc(g.label)}</div>
-              <div class="text-mut text-[10.5px] font-mono-code">ZVAL ${v.zval ?? '?'} | ENMAX ${v.enmax ?? '?'} eV</div></div>`;
+              <div class="text-mut text-xs">${esc(g.label)}</div>
+              <div class="text-mut text-xs font-mono-code">ZVAL ${v.zval ?? '?'} | ENMAX ${v.enmax ?? '?'} eV</div></div>`;
           }).join('')}</div>` : `<div class="sp-note warn">No ${esc(el)} entry in ${esc(S.potFunc)}.</div>`}
         </div>`;
       }).join('')}

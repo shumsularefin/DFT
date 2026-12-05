@@ -1823,7 +1823,7 @@
       const p = projectPt(qa.cart);
       if (!p) return;
       const pinBadge = document.createElement('div');
-      pinBadge.className = 'absolute text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow ring-2 ring-white';
+      pinBadge.className = 'absolute text-xs font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow ring-2 ring-white';
       pinBadge.style.left = `${p.x}px`;
       pinBadge.style.top = `${p.y - 18}px`;
       pinBadge.style.transform = 'translate(-50%, -50%)';
@@ -2095,7 +2095,7 @@
       const p = projectPt(mid);
       if (!p) return;
       const badge = document.createElement('div');
-      badge.className = 'absolute text-[10.5px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow';
+      badge.className = 'absolute text-xs font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow';
       badge.style.left = `${p.x}px`;
       badge.style.top = `${p.y}px`;
       badge.style.transform = 'translate(-50%, -50%)';
@@ -2542,10 +2542,10 @@
         <div class="flex items-center gap-1.5">
           <input type="color" value="${cfg.color}" class="w-4 h-4 border-0 bg-transparent cursor-pointer sp-col" data-el="${el}" aria-label="Colour of ${el}" />
           <span class="font-mono-code font-bold text-main">${el}</span>
-          <span class="text-[10px] text-mut">(${list.length})</span>
+          <span class="text-xs text-mut">(${list.length})</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <label class="flex items-center gap-0.5 text-[10px] text-sub cursor-pointer" title="Use as Polyhedra Center">
+          <label class="flex items-center gap-0.5 text-xs text-sub cursor-pointer" title="Use as Polyhedra Center">
             <input type="checkbox" ${cfg.polyCenter ? 'checked' : ''} class="sp-poly accent-blue-600" data-el="${el}" /> Poly
           </label>
           <input type="checkbox" ${cfg.visible ? 'checked' : ''} class="sp-vis accent-blue-600" data-el="${el}" title="Show/Hide ${el}" />
@@ -2654,11 +2654,11 @@
           <span class="font-bold text-main">${o.wyckoff} (${o.el})</span>
           <span class="text-blue-500 font-bold">ECoN = ${ec.econ.toFixed(2)} <span class="text-mut font-normal">(CN ${ec.cn})</span></span>
         </div>
-        <div class="flex justify-between text-[9.5px] text-sub">
+        <div class="flex justify-between text-xs text-sub">
           <span>l̄ = ${ec.lAvg.toFixed(3)} Å [${ec.lMin.toFixed(2)}–${ec.lMax.toFixed(2)}]</span>
           <span>D = ${ec.distortion.toFixed(4)}${ec.polyVol > 0.01 ? ` · Vp=${ec.polyVol.toFixed(2)} Å³` : ''}</span>
         </div>
-        ${ec.bvs ? `<div class="text-[9.5px] text-emerald-600 dark:text-emerald-400">BVS: ${ec.bvs.map(b => `${b.label} = ${b.val.toFixed(2)} v.u.`).join(' | ')}</div>` : ''}
+        ${ec.bvs ? `<div class="text-xs text-emerald-600 dark:text-emerald-400">BVS: ${ec.bvs.map(b => `${b.label} = ${b.val.toFixed(2)} v.u.`).join(' | ')}</div>` : ''}
       `;
       econEl.appendChild(erow);
     });
@@ -2690,11 +2690,11 @@
       const colorCls = a.mag[2] > 0.05 ? 'text-rose-500 font-semibold' : (a.mag[2] < -0.05 ? 'text-sky-500 font-semibold' : 'text-mut');
       const val = ncol
         ? `<span class="${colorCls}">${a.mag.map(x=>x.toFixed(1)).join(',')}</span>`
-        : `<input type="number" step="0.1" value="${Number(a.mag[2].toFixed(3))}" class="v-input w-16 py-0 text-center font-mono-code text-[10px] ${colorCls} mag-atom-val" data-idx="${i}" aria-label="Moment of atom ${i+1} (${a.el}) in Bohr magnetons" />`;
+        : `<input type="number" step="0.1" value="${Number(a.mag[2].toFixed(3))}" class="v-input w-16 py-0 text-center font-mono-code text-xs ${colorCls} mag-atom-val" data-idx="${i}" aria-label="Moment of atom ${i+1} (${a.el}) in Bohr magnetons" />`;
       row.innerHTML = `
         <span class="flex-1">#${i+1} <b>${a.el}</b></span>
         ${val}
-        <button class="v-btn py-0 px-1.5 text-[10px] flip-spin-btn" data-idx="${i}" title="Flip spin" aria-label="Flip the spin of atom ${i+1}">±</button>
+        <button class="v-btn py-0 px-1.5 text-xs flip-spin-btn" data-idx="${i}" title="Flip spin" aria-label="Flip the spin of atom ${i+1}">±</button>
       `;
       listEl.appendChild(row);
     });
@@ -2742,7 +2742,7 @@
       row.innerHTML = `
         <span class="w-12">#${i+1} <b>${a.el}</b></span>
         <span class="flex-1 text-sub">${a.frac.map(x=>x.toFixed(3)).join(' ')}</span>
-        <span class="text-[9.5px] px-1 rounded ${a.sel.every(Boolean) ? 'text-green-600' : 'text-amber-500'}">${a.sel.map(b=>b?'T':'F').join('')}</span>
+        <span class="text-xs px-1 rounded ${a.sel.every(Boolean) ? 'text-green-600' : 'text-amber-500'}">${a.sel.map(b=>b?'T':'F').join('')}</span>
       `;
       row.addEventListener('click', (e) => {
         applyPick(e, [i], true);
@@ -3174,8 +3174,8 @@
   function renderPlaneList() {
     const box = document.getElementById('plane-list');
     if (!box) return;
-    const rows = state.planes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${p.color}"></span> (${p.hkl.join(' ')})</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="${i}" aria-label="Remove the (${p.hkl.join(' ')}) planes">Remove</button></div>`);
-    if (state.fitPlane) rows.push(`<div class="flex items-center justify-between text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${state.fitPlane.color}"></span> Best plane, ${state.fitPlane.n} atoms</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="fit" aria-label="Remove the best plane">Remove</button></div>`);
+    const rows = state.planes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${p.color}"></span> (${p.hkl.join(' ')})</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-plane-del="${i}" aria-label="Remove the (${p.hkl.join(' ')}) planes">Remove</button></div>`);
+    if (state.fitPlane) rows.push(`<div class="flex items-center justify-between text-xs"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${state.fitPlane.color}"></span> Best plane, ${state.fitPlane.n} atoms</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-plane-del="fit" aria-label="Remove the best plane">Remove</button></div>`);
     box.innerHTML = rows.join('');
     box.querySelectorAll('[data-plane-del]').forEach((b) => b.addEventListener('click', () => {
       if (b.dataset.planeDel === 'fit') state.fitPlane = null; else state.planes.splice(Number(b.dataset.planeDel), 1);
@@ -3213,8 +3213,8 @@
     const box = document.getElementById('vec-list');
     if (!box) return;
     box.innerHTML = state.vectors.length
-      ? state.vectors.map((v, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${v.color}"></span> [${v.label}] on ${v.atoms.length} atom${v.atoms.length === 1 ? '' : 's'}</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-vec-del="${i}" aria-label="Remove the vector ${v.label}">Remove</button></div>`).join('')
-      : '<div class="text-[10px] text-mut">No vectors.</div>';
+      ? state.vectors.map((v, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${v.color}"></span> [${v.label}] on ${v.atoms.length} atom${v.atoms.length === 1 ? '' : 's'}</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-vec-del="${i}" aria-label="Remove the vector ${v.label}">Remove</button></div>`).join('')
+      : '<div class="text-xs text-mut">No vectors.</div>';
     box.querySelectorAll('[data-vec-del]').forEach((b) => b.addEventListener('click', () => { state.vectors.splice(Number(b.dataset.vecDel), 1); renderVectorList(); rebuildScene(); }));
   }
   document.getElementById('btn-vec-add')?.addEventListener('click', () => {
@@ -3362,8 +3362,8 @@
     const box = document.getElementById('cut-planes');
     if (!box) return;
     box.innerHTML = state.cutPlanes.length
-      ? state.cutPlanes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>(${p.h} ${p.k} ${p.l}) at ${p.dist.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-cut-del="${i}" aria-label="Remove the (${p.h} ${p.k} ${p.l}) cutoff plane">Remove</button></div>`).join('')
-      : '<div class="text-[10px] text-mut">No cutoff planes.</div>';
+      ? state.cutPlanes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span>(${p.h} ${p.k} ${p.l}) at ${p.dist.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-cut-del="${i}" aria-label="Remove the (${p.h} ${p.k} ${p.l}) cutoff plane">Remove</button></div>`).join('')
+      : '<div class="text-xs text-mut">No cutoff planes.</div>';
     box.querySelectorAll('[data-cut-del]').forEach((b) => b.addEventListener('click', () => { state.cutPlanes.splice(Number(b.dataset.cutDel), 1); renderCutPlanes(); rebuildScene(); }));
   }
   document.getElementById('btn-cut-add')?.addEventListener('click', () => {
@@ -3482,8 +3482,8 @@
     const box = document.getElementById('bond-rules');
     if (!box) return;
     box.innerHTML = state.bondRules.length
-      ? state.bondRules.map((r, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>${r.a}-${r.b}: ${r.min.toFixed(2)} to ${r.max.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-bond-del="${i}" aria-label="Remove the ${r.a}-${r.b} rule">Remove</button></div>`).join('')
-      : '<div class="text-[10px] text-mut">No rules: atoms bond within (r<sub>A</sub> + r<sub>B</sub>) &times; the cutoff factor.</div>';
+      ? state.bondRules.map((r, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span>${r.a}-${r.b}: ${r.min.toFixed(2)} to ${r.max.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-bond-del="${i}" aria-label="Remove the ${r.a}-${r.b} rule">Remove</button></div>`).join('')
+      : '<div class="text-xs text-mut">No rules: atoms bond within (r<sub>A</sub> + r<sub>B</sub>) &times; the cutoff factor.</div>';
     box.querySelectorAll('[data-bond-del]').forEach((b) => b.addEventListener('click', () => { state.bondRules.splice(Number(b.dataset.bondDel), 1); renderBondRules(); rebuildScene(); }));
   }
   function fillBondSelects() {
@@ -3639,19 +3639,19 @@
     // Tab 1: Cell & Wyckoff
     document.getElementById('rep-tab-overview').innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Space Group</div><div class="font-mono-code font-bold text-blue-500">${verifiedSG() ? verifiedSG().label : 'Not found yet'}</div></div>
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Formula / Atoms</div><div class="font-mono-code font-bold text-main">${formula} (${s.atoms.length})</div></div>
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Volume / V per Atom</div><div class="font-mono-code font-bold text-main">${p.vol.toFixed(2)} Å³ (${(p.vol/s.atoms.length).toFixed(2)})</div></div>
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Density · APF</div><div class="font-mono-code font-bold text-main">${density.toFixed(2)} g/cm³ · ${apf.toFixed(1)}%</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Space Group</div><div class="font-mono-code font-bold text-blue-500">${verifiedSG() ? verifiedSG().label : 'Not found yet'}</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Formula / Atoms</div><div class="font-mono-code font-bold text-main">${formula} (${s.atoms.length})</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Volume / V per Atom</div><div class="font-mono-code font-bold text-main">${p.vol.toFixed(2)} Å³ (${(p.vol/s.atoms.length).toFixed(2)})</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Density · APF</div><div class="font-mono-code font-bold text-main">${density.toFixed(2)} g/cm³ · ${apf.toFixed(1)}%</div></div>
       </div>
-      <div class="border border-subtle rounded p-2.5 font-mono-code text-[10.5px] grid grid-cols-3 gap-1.5">
+      <div class="border border-subtle rounded p-2.5 font-mono-code text-xs grid grid-cols-3 gap-1.5">
         <span>a = ${p.a.toFixed(5)} Å</span><span>b = ${p.b.toFixed(5)} Å</span><span>c = ${p.c.toFixed(5)} Å</span>
         <span>α = ${p.alpha.toFixed(3)}°</span><span>β = ${p.beta.toFixed(3)}°</span><span>γ = ${p.gamma.toFixed(3)}°</span>
         <span>b/a = ${(p.b/(p.a||1)).toFixed(4)}</span><span>c/a = ${(p.c/(p.a||1)).toFixed(4)}</span><span>PG: ${verifiedSG() ? `${verifiedSG().pg} (${verifiedSG().system})` : '-'}</span>
       </div>
       <div>
         <div class="font-bold text-main mb-1">Equivalent sites <span class="heur-badge">Heuristic</span></div>
-        <table class="w-full font-mono-code text-[10.5px] border-collapse">
+        <table class="w-full font-mono-code text-xs border-collapse">
           <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">Site</th><th>El</th><th>Site Sym</th><th>Fractional (x, y, z)</th><th>Cartesian (Å)</th></tr></thead>
           <tbody>
             ${sym.orbits.map(o => `
@@ -3673,7 +3673,7 @@
     document.getElementById('rep-tab-econ').innerHTML = `
       <div>
         <div class="font-bold text-main mb-1">Hoppe ECoN, Bond Valence Sums (Brown–Altermatt, B = 0.37 Å) &amp; Distortion</div>
-        <table class="w-full font-mono-code text-[10.5px] border-collapse">
+        <table class="w-full font-mono-code text-xs border-collapse">
           <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">Site</th><th>ECoN</th><th>CN</th><th>l_avg (Å)</th><th>Distortion D</th><th>V_poly (Å³)</th><th>BVS (v.u.)</th></tr></thead>
           <tbody>
             ${econRows.map(({ o, ec }) => `
@@ -3691,7 +3691,7 @@
       </div>
       <div>
         <div class="font-bold text-main mb-1">Shortest Periodic Pair Distances</div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 font-mono-code text-[10.5px]">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 font-mono-code text-xs">
           ${nnPairs.map(x => `<div class="border border-subtle rounded px-2 py-1 flex justify-between"><b>${x.pair}</b><span>${x.d.toFixed(4)} Å</span></div>`).join('')}
         </div>
       </div>
@@ -3728,7 +3728,7 @@
     document.getElementById('rep-tab-xrd').innerHTML = `
       <div class="text-sub mb-1">${xrdError ? `Not computed: ${xrdError}` : 'Cu Kα1 (λ = 1.54056 Å), 2θ = 5° to 80°, no temperature factor, full occupancy; tested against pymatgen. Peak shapes are drawn for reading only (Illustrative); positions and heights are computed.'}</div>
       ${xrdSvg}
-      <table class="w-full font-mono-code text-[10.5px] border-collapse">
+      <table class="w-full font-mono-code text-xs border-collapse">
         <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">2θ (°)</th><th>d_hkl (Å)</th><th>(h k l)</th><th>Mult</th><th>Rel. Intensity</th></tr></thead>
         <tbody>
           ${xrd.map(pk => `
@@ -3751,7 +3751,7 @@
     // Tab 4: Symmetry Operations (Jones Faithful)
     document.getElementById('rep-tab-symops').innerHTML = `
       <div class="text-sub">${verifiedSG() ? `The <b>${verifiedSG().nOps}</b> operations of ${verifiedSG().label} in this cell, found by moyo, as x′, y′, z′ in terms of x, y, z:` : `The space group is ${SG_PENDING}.`}</div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-1 font-mono-code text-[10px]">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-1 font-mono-code text-xs">
         ${(verifiedSG() ? verifiedSG().ops : []).map((op, i) => `<div class="border border-subtle rounded px-1.5 py-0.5"><span class="text-mut mr-1">${i+1}.</span>${op}</div>`).join('')}
       </div>
     `;
@@ -3790,8 +3790,8 @@
   // Magnetic Controls
   const updateMagModeBtns = () => {
     const isCol = state.magMode === 'collinear';
-    document.getElementById('btn-mag-col').className = `px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer ${isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
-    document.getElementById('btn-mag-ncol').className = `px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer ${!isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
+    document.getElementById('btn-mag-col').className = `px-2 py-0.5 text-xs font-semibold cursor-pointer ${isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
+    document.getElementById('btn-mag-ncol').className = `px-2 py-0.5 text-xs font-semibold cursor-pointer ${!isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
     renderMagneticUI();
     refreshVaspPreview();
   };
