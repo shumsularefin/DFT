@@ -120,3 +120,37 @@ test.describe('animated explainer', () => {
     expect(errors.filter((e) => /Content Security Policy/i.test(e))).toEqual([]);
   });
 });
+
+// Batch 1 (M17.4): every placed explainer renders its card on its page, goes live on Play and closes cleanly.
+const PLACED: [string, string][] = [
+  ['/handbook/02-quantum-basics/the-wavefunction/', 'helix'],
+  ['/handbook/02-quantum-basics/the-wavefunction/', 'superposition'],
+  ['/handbook/02-quantum-basics/orbitals/', 'hydrogen-orbital'],
+  ['/handbook/02-quantum-basics/particle-in-a-box/', 'outer-product'],
+  ['/handbook/03-many-electrons/the-exponential-wall/', 'list-grid-cube'],
+  ['/handbook/05-practical-choices/plane-waves-and-encut/', 'fourier-build'],
+  ['/handbook/05-practical-choices/plane-waves-and-encut/', 'encut-sphere'],
+];
+
+test.describe('batch 1 explainers', () => {
+  for (const [url, id] of PLACED)
+    test(`${id} plays and closes`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(url);
+      const card = page.locator(`[data-explainer="${id}"]`);
+      await expect(card.locator('[data-xp-eq] math')).toHaveCount(1);
+      await expect(card.locator('[data-xp-beats] li').first()).toBeVisible();
+      await card.locator('[data-xp-play]').scrollIntoViewIfNeeded();
+      await card.locator('[data-xp-play]').click();
+      await expect(card).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+      await page.locator('[data-xp-toggle]').first().focus();
+      const first = await card.getAttribute('data-xp-beat');
+      await page.keyboard.press(']');
+      await expect.poll(() => card.getAttribute('data-xp-beat')).not.toBe(first);
+      await page.keyboard.press('Escape');
+      await expect(card).toHaveAttribute('data-xp-state', 'closed');
+      expect(errors).toEqual([]);
+    });
+});
