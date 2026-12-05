@@ -97,7 +97,8 @@ export function checkSize(dist, budgets) {
 /**
  * Lazy chunks: each budgets.lazyChunks entry names a string that identifies its JS or wasm files (for example
  * "WebGLRenderer" for three) and a gzip cap. Files under dist/ that contain the string are summed.
- * An entry that matches nothing is a violation, so a renamed or dropped chunk cannot pass silently.
+ * An entry that matches nothing is a violation, so a renamed or dropped chunk cannot pass silently. With `each: true`
+ * the cap holds for every matching file on its own (one lazy chunk per explainer, M17.8) instead of for their sum.
  */
 export function checkLazyChunks(dist, budgets) {
   const rows = [];
@@ -106,20 +107,25 @@ export function checkLazyChunks(dist, budgets) {
   const files = fs.existsSync(jsDir)
     ? fs.readdirSync(jsDir).filter((f) => f.endsWith('.js') || f.endsWith('.wasm'))
     : [];
-  for (const [name, { contains, maxKB }] of Object.entries(budgets.lazyChunks ?? {})) {
+  for (const [name, { contains, maxKB, each }] of Object.entries(budgets.lazyChunks ?? {})) {
     let bytes = 0;
     let matched = 0;
     for (const f of files) {
       const buf = fs.readFileSync(path.join(jsDir, f));
       if (buf.includes(contains)) {
-        bytes += gz(buf);
+        const b = gz(buf);
+        if (each) {
+          bytes = Math.max(bytes, b);
+          if (b / 1024 > maxKB)
+            violations.push(`lazy chunk "${name}" (${f}): ${(b / 1024).toFixed(1)} KB > ${maxKB} KB`);
+        } else bytes += b;
         matched++;
       }
     }
     const kb = bytes / 1024;
     rows.push({ name, kb, maxKB, matched });
     if (!matched) violations.push(`lazy chunk "${name}": no file contains "${contains}"`);
-    else if (kb > maxKB) violations.push(`lazy chunk "${name}": ${kb.toFixed(1)} KB > ${maxKB} KB`);
+    else if (!each && kb > maxKB) violations.push(`lazy chunk "${name}": ${kb.toFixed(1)} KB > ${maxKB} KB`);
   }
   return { rows, violations };
 }

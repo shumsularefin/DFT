@@ -339,7 +339,7 @@ main .topic-section > h2.card-h {
 .learn-page .page-h {
   margin-bottom: var(--space-4);
 }
-.learn-page .page-h h1 + p {
+.learn-page .page-h h1 ~ p {
   margin: var(--space-1) 0 0;
   max-width: 80ch;
 }
@@ -425,4 +425,42 @@ main .topic-section > h2.card-h {
 }
 .topic-section .qc-options {
   max-width: none;
+}
+
+/* ---------- Learn track (M17.8) ---------- */
+.track-kicker {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.track-toc ol {
+  margin: 0;
+  padding-left: 1.4rem;
+  columns: 2;
+}
+.track-stations {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+}
+.track-station {
+  margin-bottom: var(--space-8);
+  max-width: 72rem;
+}
+.track-station > p {
+  max-width: 80ch;
+}
+.track-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.8em;
+  height: 1.8em;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.8em;
+}
+.track-topics {
+  color: var(--text-muted);
 }

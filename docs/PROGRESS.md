@@ -115,8 +115,8 @@ Plan v3 (2026-11-16): stages M12 to M14 were added and the remaining rows reorde
 | M17.4 | Explainers batch 1: E1, E2, E7, E8, E9, E11, E18, E20 | done | M17.3 | L | A | claude/project-thread-a6n015 | [#89](https://github.com/shumsularefin/DFT/pull/89) | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
 | M17.5 | Explainers batch 2: E10, E12, E13, E19, E21 to E25 | done | M17.4 | L | A | claude/project-thread-a6n015 | #90 | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
 | M17.6 | Explainers batch 3: E3, E6, E14 to E17 | done | M17.4 | L | A | claude/project-thread-a6n015 | #91 | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
-| M17.7 | Explainers batch 4: E4, E5, E26 to E32 | done | M17.4 | L | A | claude/project-thread-a6n015 | | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
-| M17.8 | Learn track, guided path wiring and audit | todo | M17.4 to M17.7 | M | B | | | 2026-12-05 | [work order](milestones/M17-animated-explainers.md) |
+| M17.7 | Explainers batch 4: E4, E5, E26 to E32 | done | M17.4 | L | A | claude/project-thread-a6n015 | #92 | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
+| M17.8 | Learn track, guided path wiring and audit | done | M17.4 to M17.7 | M | B | claude/project-thread-a6n015 | | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
 
 ## Session log
 

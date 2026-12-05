@@ -106,6 +106,19 @@ describe('checkLazyChunks', () => {
     expect(r.violations[0]).toMatch(/lazy chunk "moyo": .* > 1 KB/);
   });
 
+  it('with each: true caps every matching file on its own, not their sum (M17.8)', () => {
+    const each = { pageClasses: {}, lazyChunks: { xp: { contains: 'narration:', maxKB: 1, each: true } } };
+    const small = (n: number) => Buffer.concat([Buffer.from('narration:'), noise(n)]);
+    const ok = fixture({ '_astro/a.js': small(600), '_astro/b.js': small(600) });
+    const r = checkLazyChunks(ok, each);
+    expect(r.violations).toEqual([]);
+    expect(r.rows[0]?.matched).toBe(2);
+    const big = fixture({ '_astro/a.js': small(600), '_astro/b.js': small(3000) });
+    const v = checkLazyChunks(big, each).violations;
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatch(/lazy chunk "xp" \(b\.js\): .* > 1 KB/);
+  });
+
   it('fails when no file matches, so a renamed chunk cannot slip through', () => {
     const dist = fixture({ '_astro/t.js': 'nothing here' });
     expect(checkLazyChunks(dist, lazy).violations[0]).toMatch(/no file contains/);

@@ -42,6 +42,11 @@
     "explainer": {
       "contains": "data-xp-live",
       "maxKB": 20
+    },
+    "each explainer": {
+      "contains": "narration:",
+      "maxKB": 20,
+      "each": true
     }
   }
 }

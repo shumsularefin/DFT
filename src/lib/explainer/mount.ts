@@ -420,7 +420,8 @@ export class ExplainerPlayer {
     if (!this.clock.playing) this.draw(false);
   }
 
-  close(): void {
+  /** Stop and hand the view back. `refocus` returns focus to the card's Play button (not when another card starts). */
+  close(refocus = true): void {
     if (this.raf) this.win.cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.clock.pause();
@@ -433,13 +434,13 @@ export class ExplainerPlayer {
     this.card.classList.remove('is-playing');
     this.card.setAttribute('data-xp-state', 'closed');
     if (active === this) active = null;
-    this.card.querySelector<HTMLButtonElement>('[data-xp-play]')?.focus();
+    if (refocus) this.card.querySelector<HTMLButtonElement>('[data-xp-play]')?.focus();
   }
 }
 
 /** Play the explainer of a card: borrow the page's stage, or open a view in the card. One explainer plays at a time. */
 export async function mountExplainer(card: HTMLElement): Promise<ExplainerPlayer> {
-  active?.close();
+  active?.close(false);
   const id = card.dataset.explainer!;
   const def = await loadExplainer(id);
   const stage = card.ownerDocument.querySelector<HTMLElement>('[data-stage]');

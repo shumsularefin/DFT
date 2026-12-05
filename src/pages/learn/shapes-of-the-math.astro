@@ -1,0 +1,68 @@
+---
+// Learn track "The shapes of the math" (M17.8, D-177): six animated explainers in teaching order, each with why it
+// matters and links to the handbook topics that use it. The cards are the same server-rendered explainers as on the
+// topic pages; Play opens a view in the card (this page has no stage), and only one plays at a time.
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Explainer from '../../components/explainer/Explainer.astro';
+import track from '../../content/learn/shapes-of-the-math.json';
+import { topicHref } from '../../lib/learn/stations';
+import type { Track } from '../../lib/learn/track';
+import '../../styles/learning.css';
+
+const t = track as Track;
+const titles = new Map((await getCollection('handbook')).map((e) => [e.id, e.data.title as string]));
+---
+
+<BaseLayout
+  title={t.title}
+  description="Six short animations that build the shapes behind DFT's equations: lists, grids and cubes, outer and Kronecker products, eigenvectors, the stress tensor and Mohr's circle."
+>
+  <div class="container learn-page track-page">
+    <div class="page-h">
+      <div>
+        <p class="track-kicker">
+          <a href="/learn/">Learn</a> / track
+        </p>
+        <h1>{t.title}</h1>
+        {t.intro.map((p) => (
+          <p>{p}</p>
+        ))}
+      </div>
+    </div>
+    <nav class="card track-toc" aria-label="Stations of this track">
+      <ol>
+        {t.stations.map((s, i) => (
+          <li>
+            <a href={`#station-${i + 1}`}>{s.title}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+    <ol class="track-stations">
+      {t.stations.map((s, i) => (
+        <li class="track-station" id={`station-${i + 1}`}>
+          <h2>
+            <span class="track-n">{i + 1}</span> {s.title}
+          </h2>
+          <p>{s.why}</p>
+          <p class="track-topics">
+            Used in{' '}
+            {s.topics.map((topic, j) => (
+              <>
+                {j > 0 && (j === s.topics.length - 1 ? ' and ' : ', ')}
+                <a href={topicHref(topic)}>{titles.get(topic) ?? topic}</a>
+              </>
+            ))}
+            .
+          </p>
+          <Explainer id={s.explainer} />
+        </li>
+      ))}
+    </ol>
+    <p class="track-next">
+      Next: the <a href="/learn/">guided path</a> puts these shapes to work, from one atom to your first VASP
+      folder.
+    </p>
+  </div>
+</BaseLayout>

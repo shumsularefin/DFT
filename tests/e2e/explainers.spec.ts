@@ -178,3 +178,92 @@ test.describe('placed explainers', () => {
       expect(errors).toEqual([]);
     });
 });
+
+// M17.8 audit: every page with an explainer is axe clean before Play, and every placed explainer still steps through its
+// beats without WebGL and under reduced motion (plots, equation and narration carry the story).
+function noWebGL(page: Page) {
+  return page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      id: string,
+      ...rest: unknown[]
+    ) {
+      if (/webgl/i.test(id)) return null;
+      return (orig as (...a: unknown[]) => unknown).call(this, id, ...rest);
+    } as typeof orig;
+  });
+}
+
+const TRACK = '/learn/shapes-of-the-math/';
+const TRACK_IDS = ['list-grid-cube', 'outer-product', 'kronecker', 'eigenvectors', 'stress-cube', 'mohr'];
+
+test.describe('explainer audit (M17.8)', () => {
+  for (const url of [...new Set(PLACED.map(([u]) => u)), TRACK])
+    test(`axe clean: ${url}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(url);
+      await expect(page.locator('[data-explainer]').first()).toBeVisible();
+      const r = await new AxeBuilder({ page }).analyze();
+      expect(r.violations).toEqual([]);
+    });
+
+  for (const [url, id] of PLACED)
+    test(`${id} steps without WebGL, with reduced motion`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await noWebGL(page);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(url);
+      const card = page.locator(`[data-explainer="${id}"]`);
+      await card.locator('[data-xp-play]').scrollIntoViewIfNeeded();
+      await card.locator('[data-xp-play]').click();
+      await expect(card).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+      const first = await card.getAttribute('data-xp-beat');
+      await page.locator('[data-xp-next]').first().click();
+      await expect.poll(() => card.getAttribute('data-xp-beat')).not.toBe(first);
+      expect(errors).toEqual([]);
+    });
+});
+
+test.describe('Learn track "The shapes of the math" (M17.8)', () => {
+  test('six stations in order, linked from Learn, each linking its topics', async ({ page }) => {
+    await page.goto('/learn/');
+    await page.locator(`a[href="${TRACK}"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`${TRACK}$`));
+    await expect(page.locator('h1')).toHaveText('The shapes of the math');
+    const ids = await page
+      .locator('[data-explainer]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-explainer')));
+    expect(ids).toEqual(TRACK_IDS);
+    await expect(page.locator('.track-topics a[href^="/handbook/"]')).toHaveCount(7);
+  });
+
+  test('a card plays in its own view, one at a time, and every station topic links back', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TRACK);
+    const a = page.locator('[data-explainer="list-grid-cube"]');
+    await a.locator('[data-xp-play]').click();
+    await expect(a).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+    await expect(a.locator('.xp-own-view')).toHaveCount(1);
+    const b = page.locator('[data-explainer="mohr"]');
+    await b.locator('[data-xp-play]').scrollIntoViewIfNeeded();
+    await b.locator('[data-xp-play]').click();
+    await expect(b).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+    await expect(a).not.toHaveAttribute('data-xp-state', 'live');
+    await expect(page.locator('canvas')).toHaveCount(1);
+    expect(errors).toEqual([]);
+    const topics = await page
+      .locator('.track-topics a')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('href')!));
+    for (const href of new Set(topics)) {
+      await page.goto(href);
+      await expect(page.locator(`a[href="${TRACK}"]`).first()).toBeAttached();
+    }
+  });
+});
