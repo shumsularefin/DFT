@@ -76,6 +76,7 @@ const crystalViews = ['a', 'b', 'c', 'a*', 'b*', 'c*'] as const;
     </div>
   </div>
   {def.banner && <p class="stage-banner">{def.banner}</p>}
+  <div class="stage-xp-top" data-stage-xp-top hidden></div>
   <div
     class="stage-view"
     data-stage-view
@@ -148,6 +149,7 @@ const crystalViews = ['a', 'b', 'c', 'a*', 'b*', 'c*'] as const;
       <span class="stage-msg" data-indices-msg aria-live="polite"></span>
     </form>
   )}
+  <div class="stage-xp" data-stage-xp hidden></div>
   <nav class="stage-states" aria-label="Steps of this view">
     <button type="button" class="btn btn-small js-only" data-step="-1" aria-label="Previous step">
       Previous
@@ -250,7 +252,7 @@ const crystalViews = ['a', 'b', 'c', 'a*', 'b*', 'c*'] as const;
       started = true;
       root.classList.add('is-loading');
       import('../../lib/viewer3d/stage/stageApp')
-        .then((m) => m.mountStage(root))
+        .then((m) => m.stageFor(root))
         .catch(() => root.classList.add('stage-failed'))
         .finally(() => root.classList.remove('is-loading'));
     };

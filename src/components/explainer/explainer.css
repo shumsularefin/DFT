@@ -1,0 +1,344 @@
+/* Animated explainers (M17.3, D-177): the card, the live strip and controls that sit in a borrowed stage, and the plot
+   tones. pos and neg are the engine's Okabe-Ito tones (palette3d.ts), so a plot and the 3D view agree on colour. */
+.xp,
+.stage {
+  --xp-pos: #d55e00;
+  --xp-neg: #0072b2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.xp, .stage) {
+    --xp-pos: #f08a3c;
+    --xp-neg: #56b4e9;
+  }
+}
+:root[data-theme='dark'] :is(.xp, .stage) {
+  --xp-pos: #f08a3c;
+  --xp-neg: #56b4e9;
+}
+
+.xp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.xp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.xp-title {
+  margin: 0;
+  flex: 1 1 14rem;
+  font-size: var(--step-1);
+  line-height: var(--leading-tight);
+}
+.xp-kicker {
+  display: block;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.xp-summary {
+  margin: 0;
+}
+.xp-banner {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+}
+.xp-eq {
+  overflow-x: auto;
+  font-size: 1.2em;
+  text-align: center;
+}
+.xp-eq [data-term] {
+  border-radius: 0.2em;
+  transition: background-color var(--dur-fast) ease;
+}
+.xp-eq [data-term]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.xp-eq [data-term].is-current {
+  background: var(--accent-soft);
+}
+.xp-eq [data-term].is-lit {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text);
+}
+.xp.is-playing .xp-eq [data-term] {
+  cursor: pointer;
+}
+.xp-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.xp-term-btn {
+  display: inline-flex;
+  gap: 0.4em;
+  max-width: 32rem;
+  padding: 0.2em 0.6em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--step--1);
+  text-align: start;
+}
+.xp-term-btn:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.xp-term-btn:not(:disabled) {
+  cursor: pointer;
+}
+.xp-term-btn.is-lit,
+.xp-term-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.xp-term-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.xp-poster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.xp-poster-view {
+  flex: 1 1 20rem;
+  max-width: 30rem;
+}
+.xp-poster-view svg {
+  width: 100%;
+  height: auto;
+}
+.xp-poster-plots,
+.xp-plots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.xp-poster > figcaption {
+  flex-basis: 100%;
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+.xp.is-playing .xp-poster {
+  display: none;
+}
+.xp-plotbox {
+  margin: 0;
+  flex: 0 1 20rem;
+}
+.xp-plot-title {
+  margin: 0;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.xp-plot {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+}
+.xp-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.xp.is-playing .xp-actions {
+  display: none;
+}
+.xp-status {
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+.xp-beats {
+  margin: 0;
+  padding-inline-start: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+}
+.xp-beats li {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0.2em 0.4em;
+  border-radius: var(--radius-sm);
+}
+.xp-beats li.is-current {
+  background: var(--accent-soft);
+}
+.xp-beat-n {
+  flex: none;
+  min-width: 1.4em;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.xp-sid {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* plot marks */
+.xp-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.xp-zero {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.xp-tick,
+.xp-label {
+  fill: var(--text-muted);
+  font: 11px var(--font-sans);
+}
+.xp-label {
+  fill: var(--text);
+}
+.xp-line {
+  stroke-width: 2;
+}
+.xp-area {
+  opacity: 0.18;
+}
+.xp-stroke-ink {
+  stroke: var(--text);
+}
+.xp-stroke-muted {
+  stroke: var(--border-strong);
+}
+.xp-stroke-accent {
+  stroke: var(--accent);
+}
+.xp-stroke-pos {
+  stroke: var(--xp-pos);
+}
+.xp-stroke-neg {
+  stroke: var(--xp-neg);
+}
+.xp-fill-ink {
+  fill: var(--text);
+}
+.xp-fill-muted {
+  fill: var(--border-strong);
+}
+.xp-fill-accent {
+  fill: var(--accent);
+}
+.xp-fill-pos {
+  fill: var(--xp-pos);
+}
+.xp-fill-neg {
+  fill: var(--xp-neg);
+}
+.xp-item {
+  transition: opacity var(--dur-fast) ease;
+}
+.xp-item.is-dim {
+  opacity: 0.22;
+}
+.xp-line.is-lit {
+  stroke-width: 3.2;
+}
+
+/* the live strip and controls, in a borrowed stage or in the card */
+.stage.is-explaining
+  :is(
+    .stage-states,
+    .stage-caption,
+    .stage-controls,
+    .stage-pick,
+    .stage-indices,
+    .stage-modes,
+    .stage-more
+  ) {
+  display: none;
+}
+.xp-strip {
+  display: grid;
+  gap: var(--space-1);
+}
+.xp-strip-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 600;
+}
+.xp-live {
+  display: grid;
+  gap: var(--space-2);
+}
+.xp-caption {
+  margin: 0;
+  min-height: 3em;
+}
+.xp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.xp-scrub {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+}
+.xp-count {
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+.xp-readouts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1em var(--space-2);
+  margin: 0;
+  font-size: var(--step--1);
+}
+.xp-readouts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+.xp-keys {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--text-muted);
+}
+.xp-own {
+  display: grid;
+  gap: var(--space-2);
+}
+.xp-own-view {
+  position: relative;
+  height: 22rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-eq [data-term],
+  .xp-item {
+    transition: none;
+  }
+}

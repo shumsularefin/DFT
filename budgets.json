@@ -38,6 +38,10 @@
     "viewer3d": {
       "contains": "v3d-gizmo",
       "maxKB": 45
+    },
+    "explainer": {
+      "contains": "data-xp-live",
+      "maxKB": 20
     }
   }
 }

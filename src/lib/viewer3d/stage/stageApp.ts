@@ -59,6 +59,8 @@ export class StageApp {
   private params: Params = {};
   private stateIndex = -1;
   private pinned = false;
+  /** An explainer has borrowed the view (M17.3): scroll sync and the stage's own step keys stand aside. */
+  private explaining = false;
   private frame: SceneFrame | undefined;
   private pending = false;
   private playing: string | null = null;
@@ -436,6 +438,8 @@ export class StageApp {
       else if (k === 'o' || k === 'O') {
         v.setOrtho(!v.isOrtho);
         this.announce(v.isOrtho ? 'Orthographic view.' : 'Perspective view.');
+      } else if (this.explaining && (k === 'PageDown' || k === ']' || k === 'PageUp' || k === '[')) {
+        return;
       } else if (k === 'PageDown' || k === ']') {
         this.applyState(stepState(this.data.states.length, this.stateIndex, 1), true);
         this.announce(this.data.states[this.stateIndex]?.caption ?? '');
@@ -496,7 +500,7 @@ export class StageApp {
     if (!win) return;
     let queued = false;
     const onScroll = () => {
-      if (queued || this.pinned) return;
+      if (queued || this.pinned || this.explaining) return;
       queued = true;
       win.requestAnimationFrame(() => {
         queued = false;
@@ -508,12 +512,67 @@ export class StageApp {
     this.cleanups.push(() => win.removeEventListener('scroll', onScroll));
   }
 
+  /**
+   * Lend the live view to an animated explainer (M17.3, D-177; one canvas per page, D-058). The stage hides its own
+   * states and controls, stops following the scroll, and gives the explainer the viewer and two empty slots (above and
+   * below the view). `release()` hands everything back and restores the stage's current state.
+   */
+  hostExplainer(): ExplainerHost {
+    this.stopPlay();
+    this.explaining = true;
+    this.root.classList.add('is-explaining');
+    const top = q<HTMLElement>(this.root, '[data-stage-xp-top]')!;
+    const bottom = q<HTMLElement>(this.root, '[data-stage-xp]')!;
+    top.hidden = false;
+    bottom.hidden = false;
+    let released = false;
+    return {
+      viewer: this.viewer,
+      root: this.root,
+      top,
+      bottom,
+      release: () => {
+        if (released) return;
+        released = true;
+        top.replaceChildren();
+        bottom.replaceChildren();
+        top.hidden = true;
+        bottom.hidden = true;
+        this.viewer.emphasize(null);
+        this.explaining = false;
+        this.root.classList.remove('is-explaining');
+        this.applyState(Math.max(0, this.stateIndex), false);
+      },
+    };
+  }
+
   dispose(): void {
     this.stopPlay();
     for (const c of this.cleanups.splice(0)) c();
     this.viewer.dispose();
     this.root.classList.remove('is-live');
   }
+}
+
+/** What a stage lends to an explainer. */
+export interface ExplainerHost {
+  viewer: Viewer3D;
+  root: HTMLElement;
+  top: HTMLElement;
+  bottom: HTMLElement;
+  release(): void;
+}
+
+const mounted = new WeakMap<HTMLElement, Promise<StageApp | null>>();
+
+/** The one live stage of a root, started once however many callers ask (the boot script and an explainer). */
+export function stageFor(root: HTMLElement): Promise<StageApp | null> {
+  let p = mounted.get(root);
+  if (!p) {
+    p = mountStage(root);
+    mounted.set(root, p);
+  }
+  return p;
 }
 
 /** Boot entry: read the stage data, check WebGL, start the live view. Falls back to the poster with a reason. */

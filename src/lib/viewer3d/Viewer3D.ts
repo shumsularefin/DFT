@@ -89,8 +89,10 @@ function pageTheme(el: HTMLElement): Theme {
 interface Built {
   root: Group;
   groups: Map<string, Object3D[]>;
-  labels: { el: HTMLElement; at: Vector3; group: string }[];
+  labels: { el: HTMLElement; at: Vector3; group: string; layer: number }[];
   pickables: Object3D[];
+  /** The objects each layer made, by layer index, so one layer can be replaced alone (M17.2). */
+  perLayer: Object3D[][];
 }
 
 export class Viewer3D {
@@ -121,6 +123,8 @@ export class Viewer3D {
   private cleanups: (() => void)[] = [];
   private disposed = false;
   private highlighted = new Set<string>();
+  /** Groups drawn at full strength while the rest are dimmed (M17.2); null: nothing dimmed. */
+  private emphasis: Set<string> | null = null;
   private themeOf: () => Theme;
   private lastTheme: Theme = 'light';
   /** Called after every camera change (the stage updates its readout and data attributes). */
@@ -418,6 +422,7 @@ export class Viewer3D {
       if (frame.ortho !== undefined && resetCamera === true) this.setOrtho(frame.ortho);
       this.goTo(spec, false);
     } else this.syncOrtho();
+    this.applyEmphasis();
     this.loop.invalidate();
   }
 
@@ -527,6 +532,85 @@ export class Viewer3D {
   setHighlight(keys: string[]): void {
     this.highlighted = new Set(keys);
     if (this.frame) this.setFrame(this.frame, this.visible ? [...this.visible] : null, false);
+  }
+
+  /**
+   * Show the next frame of the same picture without rebuilding what kept its shape (M17.2, explainers): a mesh with the
+   * same vertex and index counts gets its buffers rewritten in place, labels move, any other changed layer is rebuilt
+   * alone. The camera, the visible groups and the emphasis stay. A frame whose layer list differs (another kind, group or
+   * label count at some index) falls back to a full setFrame with the camera kept.
+   */
+  updateFrame(frame: SceneFrame): void {
+    const built = this.built;
+    const prev = this.frame;
+    if (!built || !prev || this.morph || !sameShape(prev.layers, frame.layers)) {
+      this.setFrame(frame, this.visible ? [...this.visible] : null, false);
+      return;
+    }
+    const doc = this.container.ownerDocument;
+    frame.layers.forEach((l, i) => {
+      const old = prev.layers[i]!;
+      if (l === old) return;
+      if (l.kind === 'labels' && old.kind === 'labels') {
+        const items = built.labels.filter((x) => x.layer === i);
+        l.items.forEach((it, k) => {
+          const lab = items[k]!;
+          lab.at.set(...it.at);
+          if (lab.el.textContent !== it.text) lab.el.textContent = it.text;
+        });
+        return;
+      }
+      if (l.kind === 'mesh' && old.kind === 'mesh' && meshInPlace(built.perLayer[i]!, l, old)) return;
+      // rebuild this one layer
+      const fresh = buildLayers([l], this.lastTheme, doc, this.highlighted);
+      const gone = new Set(built.perLayer[i]);
+      for (const o of gone) {
+        built.root.remove(o);
+        disposeTree(o);
+      }
+      const list = built.groups.get(l.group) ?? [];
+      built.groups.set(
+        l.group,
+        list.filter((o) => !gone.has(o)),
+      );
+      built.pickables = built.pickables.filter((o) => !gone.has(o));
+      const objs = fresh.perLayer[0] ?? [];
+      for (const o of objs) {
+        built.root.add(o);
+        o.visible = this.isVisible(l.group);
+        built.groups.get(l.group)!.push(o);
+      }
+      built.pickables.push(...fresh.pickables);
+      built.perLayer[i] = objs;
+    });
+    this.frame = frame;
+    this.applyEmphasis();
+    this.loop.invalidate();
+  }
+
+  /** Draw these groups at full strength and dim every other one (explainers light a term's shapes); null clears. */
+  emphasize(groups: readonly string[] | null): void {
+    this.emphasis = groups && groups.length ? new Set(groups) : null;
+    this.applyEmphasis();
+    this.loop.invalidate();
+  }
+
+  get emphasized(): string[] | null {
+    return this.emphasis ? [...this.emphasis] : null;
+  }
+
+  private applyEmphasis(): void {
+    if (!this.built) return;
+    const on = this.emphasis;
+    for (const [g, objs] of this.built.groups) {
+      const dim = !!on && !on.has(g);
+      for (const o of objs) o.traverse((x) => dimObject(x, dim));
+    }
+    for (const l of this.built.labels) {
+      const dim = !!on && !on.has(l.group);
+      if (dim) l.el.classList.add('is-dim');
+      else l.el.classList.remove('is-dim');
+    }
   }
 
   private retheme(): void {
@@ -755,14 +839,18 @@ export function buildLayers(
   const groups = new Map<string, Object3D[]>();
   const labels: Built['labels'] = [];
   const pickables: Object3D[] = [];
+  const perLayer: Object3D[][] = [];
+  let layer = -1;
   const add = (group: string, o: Object3D) => {
     root.add(o);
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(o);
+    perLayer[layer]!.push(o);
   };
   const m = new Matrix4();
   const ink = resolveColor('ink', theme);
   for (const l of layers) {
+    perLayer[++layer] = [];
     switch (l.kind) {
       case 'atoms': {
         const n = l.positions.length;
@@ -987,14 +1075,77 @@ export function buildLayers(
           const el = doc.createElement('span');
           el.className = 'v3d-label';
           el.textContent = it.text;
-          labels.push({ el, at: new Vector3(...it.at), group: l.group });
+          labels.push({ el, at: new Vector3(...it.at), group: l.group, layer });
         }
         if (!groups.has(l.group)) groups.set(l.group, []);
         break;
       }
     }
   }
-  return { root, groups, labels, pickables };
+  return { root, groups, labels, pickables, perLayer };
+}
+
+/** True when two layer lists differ only in their numbers: same kinds and groups in the same order, same label counts. */
+export function sameShape(a: readonly Layer[], b: readonly Layer[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((l, i) => {
+    const m = b[i]!;
+    if (l.kind !== m.kind || l.group !== m.group) return false;
+    if (l.kind === 'labels' && m.kind === 'labels') return l.items.length === m.items.length;
+    return true;
+  });
+}
+
+const sameArray = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
+  a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
+
+/** Rewrite a mesh layer's buffers in place when its topology and material are unchanged; false when it cannot. */
+function meshInPlace(
+  objs: Object3D[],
+  l: Extract<Layer, { kind: 'mesh' }>,
+  old: Extract<Layer, { kind: 'mesh' }>,
+): boolean {
+  const mesh = objs[0];
+  if (objs.length !== 1 || !(mesh instanceof Mesh) || l.edges || old.edges) return false;
+  if (l.color !== old.color || l.opacity !== old.opacity || l.wireframe !== old.wireframe) return false;
+  if (!!l.values !== !!old.values || l.colormap !== old.colormap) return false;
+  if (l.positions.length !== old.positions.length || !sameArray(l.indices, old.indices)) return false;
+  const g = mesh.geometry as BufferGeometry;
+  const pos = g.getAttribute('position') as Float32BufferAttribute;
+  (pos.array as Float32Array).set(l.positions);
+  pos.needsUpdate = true;
+  if (l.values && l.colormap) {
+    const col = g.getAttribute('color') as Float32BufferAttribute;
+    (col.array as Float32Array).set(colormap(l.values, l.colormap, l.range));
+    col.needsUpdate = true;
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  mesh.userData = { ...mesh.userData, values: l.values };
+  return true;
+}
+
+/** Dim or restore one object's material, remembering how it was built. */
+function dimObject(o: Object3D, dim: boolean): void {
+  const mats = (o as Mesh).material as Material | Material[] | undefined;
+  if (!mats) return;
+  for (const m of Array.isArray(mats) ? mats : [mats]) {
+    const base = (m.userData.base ??= {
+      opacity: m.opacity,
+      transparent: m.transparent,
+      depthWrite: m.depthWrite,
+    }) as {
+      opacity: number;
+      transparent: boolean;
+      depthWrite: boolean;
+    };
+    const want = dim ? base.opacity * 0.16 : base.opacity;
+    if (m.opacity === want) continue;
+    m.opacity = want;
+    m.transparent = dim || base.transparent;
+    m.depthWrite = dim ? false : base.depthWrite;
+    m.needsUpdate = true;
+  }
 }
 
 export function disposeTree(root: Object3D): void {
