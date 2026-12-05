@@ -363,7 +363,7 @@ main .container {
   margin: 0;
   padding: var(--space-5) var(--space-5) var(--space-7);
 }
-/* Text in the main column runs to the same right edge as the cards and grids beside it (owner, D-180): the 68ch
+/* Text in the main column runs to the same right edge as the cards and grids beside it (owner, D-181): the 68ch
    measure of base.css left page intros, section descriptions and lists stopping half way across a wide screen. The
    reading pages that set their own measure (.prose-page, a topic's sections) keep it, as their rules are more specific. */
 main :is(p, ul, ol) {

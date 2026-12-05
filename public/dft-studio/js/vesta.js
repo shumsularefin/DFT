@@ -343,10 +343,17 @@
     const cz = c * Math.sqrt(Math.max(0, 1 - cb*cb - Math.pow((ca - cb*cg)/(sg || 1), 2)));
     return [[ax,ay,az],[bx,by,bz],[cx,cy,cz]];
   }
+  // Minimum-image distance: round the difference, then try the 27 neighbouring images, since rounding alone can miss
+  // the nearest image in a tilted cell (triclinic, monoclinic, hexagonal with a long c).
   function pbcDist(f1, f2, L) {
     const df = [f1[0]-f2[0], f1[1]-f2[1], f1[2]-f2[2]];
     for (let k=0;k<3;k++) df[k] -= Math.round(df[k]);
-    return vNorm(fracToCart(df, L));
+    let best = Infinity;
+    for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) for (let k=-1;k<=1;k++) {
+      const d = vNorm(fracToCart([df[0]+i, df[1]+j, df[2]+k], L));
+      if (d < best) best = d;
+    }
+    return best;
   }
 
   // =========================================================================
@@ -409,6 +416,7 @@
   function cloneStructure(s) {
     return {
       name: s.name,
+      title: s.title,
       cifSG: s.cifSG || null,
       lattice: s.lattice.map(r => [...r]),
       selectiveDynamics: !!s.selectiveDynamics,
@@ -755,9 +763,10 @@
     const spMap = getSpeciesOrder(s.atoms);
     const species = Array.from(spMap.keys());
     const counts = species.map(k => spMap.get(k).length);
-    const fmt = (n) => (n >= 0 ? ' ' : '') + n.toFixed(9);
+    // 9 decimals; a value that rounds to zero is written 0.000000000, never -0.000000000 (D-180)
+    const fmt = (n) => { const t = n.toFixed(9); return Number(t) === 0 ? ' 0.000000000' : (n >= 0 ? ' ' : '') + t; };
     const lines = [
-      s.name || 'VESTA-Web VASP Structure',
+      (s.title || s.name || 'VESTA-Web VASP Structure').replace(/[\r\n]+/g, ' '),
       '1.000000000',
       ...s.lattice.map(r => '  ' + r.map(fmt).join('  ')),
       '  ' + species.join('  '),
@@ -2795,64 +2804,40 @@
   // =========================================================================
   // 10. SUPERCELL, MATRIX TRANSFORM & SLAB OPERATIONS
   // =========================================================================
+  // The new cell and its atoms come from the site's tested code (D-180, src/lib/crystal/cellEdit.ts): an integer P is
+  // exact, atom by atom with each atom's images in turn (the order VESTA writes); a P with fractions is searched and
+  // the count checked against N x det(P). Returns true when the structure changed.
+  const CELL = () => (window.SiteBridge && window.SiteBridge.cell) || null;
+  const plainL = (L) => L.map((r) => [r[0], r[1], r[2]]);
   function applyTransformationMatrix(P) {
     const det = matDet3(P);
-    if (Math.abs(det) < 1e-4) { showToast('Singular matrix: det(P) cannot be 0'); return; }
-    if (Math.abs(det) > 64) { showToast('Transformation too large (|det(P)| > 64)'); return; }
-    const invP = matInv3(P);
-    if (!invP) return;
-
-    pushHistory();
+    if (Math.abs(det) < 1e-4) { showToast('Singular matrix: det(P) cannot be 0'); return false; }
+    if (Math.abs(det) > 64) { showToast('Transformation too large (|det(P)| > 64)'); return false; }
+    if (!CELL()) { showToast('Still loading. Try again in a moment.'); return false; }
     const s = state.structure;
-    const oldL = s.lattice;
-    const newL = matMul3(P, oldL);
-
-    // Find bounding box of new unit cell corners in old fractional coordinates
-    const corners = [];
-    for (let i=0;i<=1;i++) for (let j=0;j<=1;j++) for (let k=0;k<=1;k++) {
-      corners.push([
-        i*P[0][0] + j*P[1][0] + k*P[2][0],
-        i*P[0][1] + j*P[1][1] + k*P[2][1],
-        i*P[0][2] + j*P[1][2] + k*P[2][2]
-      ]);
+    let r;
+    try {
+      r = CELL().transform(s.lattice, s.atoms.map((a) => a.frac), P);
+    } catch (e) {
+      showToast(e.message);
+      return false;
     }
-    const mins = [0,1,2].map(d => Math.floor(Math.min(...corners.map(c => c[d]))) - 1);
-    const maxs = [0,1,2].map(d => Math.ceil(Math.max(...corners.map(c => c[d]))) + 1);
-
-    const newAtoms = [];
-    for (const a of s.atoms) {
-      for (let n0=mins[0]; n0<=maxs[0]; n0++) {
-        for (let n1=mins[1]; n1<=maxs[1]; n1++) {
-          for (let n2=mins[2]; n2<=maxs[2]; n2++) {
-            const fOld = [a.frac[0]+n0, a.frac[1]+n1, a.frac[2]+n2];
-            const fNew = [
-              fOld[0]*invP[0][0] + fOld[1]*invP[1][0] + fOld[2]*invP[2][0],
-              fOld[0]*invP[0][1] + fOld[1]*invP[1][1] + fOld[2]*invP[2][1],
-              fOld[0]*invP[0][2] + fOld[1]*invP[1][2] + fOld[2]*invP[2][2]
-            ];
-            if (fNew[0] >= -1e-4 && fNew[0] < 1 - 1e-4 &&
-                fNew[1] >= -1e-4 && fNew[1] < 1 - 1e-4 &&
-                fNew[2] >= -1e-4 && fNew[2] < 1 - 1e-4) {
-              const wrapped = fNew.map(wrap01);
-              const dup = newAtoms.some(ex => pbcDist(ex.frac, wrapped, newL) < 0.08);
-              if (!dup) {
-                newAtoms.push({ el: a.el, frac: wrapped, mag: [...a.mag], sel: [...a.sel] });
-              }
-            }
-          }
-        }
-      }
-    }
-    if (newAtoms.length === 0) { showToast('No atoms generated by matrix'); return; }
-    s.lattice = newL;
-    s.atoms = newAtoms;
+    if (r.frac.length === 0) { showToast('No atoms generated by matrix'); return false; }
+    pushHistory();
+    s.lattice = plainL(r.lattice);
+    s.atoms = r.frac.map((f, i) => {
+      const a = s.atoms[r.parent[i]];
+      return { el: a.el, frac: [f[0], f[1], f[2]], mag: [...a.mag], sel: [...a.sel] };
+    });
     s.cifSG = null;
     state.selectedAtomIndices = [];
     state.measurements = [];
-    logConsole(`Applied transformation (det=${det.toFixed(2)}) → ${newAtoms.length} atoms`, 'accent');
-    showToast(`Transformed cell: ${newAtoms.length} atoms`);
+    logConsole(`Applied transformation (det=${det.toFixed(2)}) → ${s.atoms.length} atoms`, 'accent');
+    r.warnings.forEach((w) => logConsole(w, 'warn'));
+    showToast(`Transformed cell: ${s.atoms.length} atoms`);
     refreshAllUI(true);
     fitCameraToStructure();
+    return true;
   }
 
   // =========================================================================
@@ -3572,25 +3557,28 @@
   document.getElementById('btn-add-vacuum').addEventListener('click', () => {
     const ax = parseInt(document.getElementById('vac-axis').value, 10);
     const vac = parseFloat(document.getElementById('vac-amount').value) || 15;
-    pushHistory();
+    if (!CELL()) { showToast('Still loading. Try again in a moment.'); return; }
+    // D-180: the vacuum is measured normal to the other two vectors, goes into a slab's own vacuum (so a slab that
+    // crosses the cell face stays whole), and every atom keeps its order and its place relative to the others.
     const s = state.structure;
-    const carts = s.atoms.map(a => fracToCart(a.frac, s.lattice));
-    const oldLen = vNorm(s.lattice[ax]);
-    const scale = (oldLen + vac) / (oldLen || 1);
-    s.lattice[ax] = vScale(s.lattice[ax], scale);
-    s.atoms.forEach((a, i) => { a.frac = cartToFrac(carts[i], s.lattice).map(wrap01); });
+    let r;
+    try { r = CELL().addVacuum(s.lattice, s.atoms.map((a) => a.frac), ax, vac); } catch (e) { showToast(e.message); return; }
+    pushHistory();
+    s.lattice = plainL(r.lattice);
+    s.atoms.forEach((a, i) => { a.frac = [r.frac[i][0], r.frac[i][1], r.frac[i][2]]; });
     s.cifSG = null;
-    logConsole(`Added ${vac} Å vacuum along ${['a','b','c'][ax]}`, 'accent');
+    logConsole(r.note, 'accent');
     refreshAllUI(true);
     fitCameraToStructure();
   });
 
   document.getElementById('btn-center-c').addEventListener('click', () => {
+    if (!CELL()) { showToast('Still loading. Try again in a moment.'); return; }
     pushHistory();
-    const zs = state.structure.atoms.map(a => a.frac[2]);
-    const mid = (Math.min(...zs) + Math.max(...zs)) / 2;
-    const shift = 0.5 - mid;
-    state.structure.atoms.forEach(a => { a.frac[2] = wrap01(a.frac[2] + shift); });
+    // D-180: a slab that crosses the cell face is centred as one piece.
+    const s = state.structure;
+    const fr = CELL().centerAlong(s.lattice, s.atoms.map((a) => a.frac), 2);
+    s.atoms.forEach((a, i) => { a.frac = [fr[i][0], fr[i][1], fr[i][2]]; });
     refreshAllUI(false);
     showToast('Centered atoms along c-axis');
   });
@@ -4091,9 +4079,9 @@
   // 1. Surface Slab Cleave & Vacuum Builder
   const FACET_MATRICES = {
     '001': [[1,0,0],[0,1,0],[0,0,1]],
-    '010': [[1,0,0],[0,0,1],[0,1,0]],
+    '010': [[0,0,1],[1,0,0],[0,1,0]],
     '100': [[0,1,0],[0,0,1],[1,0,0]],
-    '110': [[1,-1,0],[0,0,1],[1,1,0]],
+    '110': [[0,0,1],[1,-1,0],[1,1,0]],
     '111': [[1,-1,0],[0,1,-1],[1,1,1]]
   };
 
@@ -4105,31 +4093,24 @@
 
     const baseP = FACET_MATRICES[facet] || FACET_MATRICES['001'];
     const P = [baseP[0], baseP[1], baseP[2].map(x => x * layers)];
-    applyTransformationMatrix(P);
+    if (!applyTransformationMatrix(P)) return;
 
-    // Add vacuum along c, keep slab anchored near bottom (z_min ≈ 0.08) for adsorbates on top
+    // D-180: the third vector becomes the surface normal, so the vacuum is `vac` Å normal to the surface in any
+    // cell; atoms keep their places, with the slab bottom 1.5 Å above the origin (room for adsorbates on top).
     const s = state.structure;
-    const carts = s.atoms.map(a => fracToCart(a.frac, s.lattice));
-    const cUnit = vUnit(s.lattice[2]);
-    const zProjs = carts.map(r => vDot(r, cUnit));
-    const zMin = Math.min(...zProjs), zMax = Math.max(...zProjs);
-    const slabThick = Math.max(1.5, zMax - zMin);
-    const newCLen = slabThick + vac;
-    s.lattice[2] = vScale(cUnit, newCLen);
-
-    // Shift slab so bottom sits at 1.5 Å above z=0 (leaving clean vacuum above)
-    const zShift = 1.5 - zMin;
+    const r = CELL().slabWithVacuum(s.lattice, s.atoms.map((a) => a.frac), vac);
+    s.lattice = plainL(r.lattice);
+    const slabThick = Math.max(1.5, r.thickness);
     s.atoms.forEach((a, i) => {
-      const shiftedCart = vAdd(carts[i], vScale(cUnit, zShift));
-      a.frac = cartToFrac(shiftedCart, s.lattice).map(wrap01);
+      a.frac = [r.frac[i][0], r.frac[i][1], r.frac[i][2]];
       if (fixBot) {
-        const relZ = (zProjs[i] - zMin) / slabThick;
-        const free = relZ > 0.48;
+        const free = r.heights[i] / slabThick > 0.48;
         a.sel = [free, free, free];
       }
     });
     if (fixBot) s.selectiveDynamics = true;
     s.name = `${s.name.split(' ')[0]} (${facet}) Slab + ${vac}Å Vac`;
+    s.title = `${s.title || s.name.split(' ')[0]} (${facet}) slab + ${vac} A vacuum`;
     refreshAllUI(true);
     fitCameraToStructure();
     logConsole(`Built (${facet}) catalyst slab: ${layers}×c + ${vac} Å vacuum (${s.atoms.length} atoms, bottom 50% fixed=${fixBot})`, 'accent');
@@ -4269,6 +4250,7 @@
       return;
     }
 
+    if (!CELL()) { showToast('Still loading. Try again in a moment.'); return; }
     pushHistory();
     const s = state.structure;
     const pSub = getLatticeParams(s.lattice);
@@ -4277,47 +4259,28 @@
     const misB = ((pTop.b - pSub.b) / (pSub.b || 1)) * 100;
     document.getElementById('het-mismatch-badge').textContent = `εa=${misA.toFixed(1)}%, εb=${misB.toFixed(1)}%`;
 
-    const cUnit = vUnit(s.lattice[2]);
-    const subCarts = s.atoms.map(a => fracToCart(a.frac, s.lattice));
-    const subZs = subCarts.map(r => vDot(r, cUnit));
-    const subZMin = Math.min(...subZs), subZMax = Math.max(...subZs);
-    const subThick = Math.max(0.5, subZMax - subZMin);
-
-    // Top layer internal z-offsets in Å
-    const topCUnit = vUnit(topStruct.lattice[2]);
-    const topCarts = topStruct.atoms.map(a => fracToCart(a.frac, topStruct.lattice));
-    const topZs = topCarts.map(r => vDot(r, topCUnit));
-    const topZMin = Math.min(...topZs), topZMax = Math.max(...topZs);
-    const topThick = Math.max(0.2, topZMax - topZMin);
-
-    const newCLen = 1.5 + subThick + dInt + topThick + topVac;
-    s.lattice[2] = vScale(cUnit, newCLen);
-
-    // Reposition substrate atoms (fix bottom half, relax top)
+    // D-180: both layers are cut in their own vacuum and their heights taken normal to their own a and b; the
+    // substrate's third vector becomes its surface normal, so the gap and the vacuum are true thicknesses.
+    const st = CELL().stackLayers(
+      { lattice: s.lattice, frac: s.atoms.map((a) => a.frac) },
+      { lattice: topStruct.lattice, frac: topStruct.atoms.map((a) => a.frac) },
+      dInt, topVac);
+    s.lattice = plainL(st.lattice);
+    const nSub = s.atoms.length;
     s.atoms.forEach((a, i) => {
-      const zShift = 1.5 - subZMin;
-      const nc = vAdd(subCarts[i], vScale(cUnit, zShift));
-      a.frac = cartToFrac(nc, s.lattice).map(wrap01);
-      const isBot = (subZs[i] - subZMin) <= subThick * 0.5;
+      a.frac = [st.frac[i][0], st.frac[i][1], st.frac[i][2]];
+      const isBot = st.substrateHeights[i] <= Math.max(0.5, st.substrateThickness) * 0.5;
       a.sel = [!isBot, !isBot, !isBot];
     });
-
-    // Stack top overlayer atoms matched to substrate in-plane lattice
-    const topBaseZ = 1.5 + subThick + dInt;
     topStruct.atoms.forEach((ta, i) => {
-      const relZ = topZs[i] - topZMin;
-      const fz = (topBaseZ + relZ) / newCLen;
-      s.atoms.push({
-        el: ta.el,
-        frac: [wrap01(ta.frac[0]), wrap01(ta.frac[1]), wrap01(fz)],
-        mag: [0, 0, 0],
-        sel: [true, true, true]
-      });
+      const f = st.frac[nSub + i];
+      s.atoms.push({ el: ta.el, frac: [f[0], f[1], f[2]], mag: [0, 0, 0], sel: [true, true, true] });
     });
 
     s.selectiveDynamics = true;
     s.cifSG = null;
     s.name = `${s.name.split(' ')[0]} / ${topStruct.name} Heterostructure`;
+    s.title = `${s.title || s.name.split(' ')[0]} / ${topStruct.name} heterostructure`;
     refreshAllUI(true);
     fitCameraToStructure();
     logConsole(`Stacked ${topStruct.name} heterostructure (d_int=${dInt} Å, vac=${topVac} Å, mismatch εa=${misA.toFixed(1)}%, εb=${misB.toFixed(1)}%)`, 'accent');
@@ -4342,7 +4305,11 @@
   function loadStructureText(text, name, displayName) {
     pushHistory();
     state.structure = autoParseStructure(text, name);
-    if (displayName) state.structure.name = displayName;
+    // The file's own comment line stays the POSCAR title; the display name only labels it on screen (D-180).
+    if (displayName) {
+      if (!state.structure.title && state.structure.name && state.structure.name !== name) state.structure.title = state.structure.name;
+      state.structure.name = displayName;
+    }
     const magFromFile = state.structure.magFromFile;
     delete state.structure.magFromFile;
     if (magFromFile) {
@@ -4392,6 +4359,7 @@
       pushHistory();
       const next = autoParseStructure(text, 'POSCAR');
       next.name = prev.name;
+      next.title = prev.title;
       const order = poscarOrder(prev.atoms);
       if (next.atoms.length === prev.atoms.length) next.atoms.forEach((a, i) => { a.mag = prev.atoms[order[i]].mag.slice(); });
       state.structure = next;

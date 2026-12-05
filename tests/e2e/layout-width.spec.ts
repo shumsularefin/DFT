@@ -188,9 +188,9 @@ test.describe('workflow stage', () => {
     });
 });
 
-// D-180: in the main column, page intros, section text and lists run to the same right edge as the cards beside
+// D-181: in the main column, page intros, section text and lists run to the same right edge as the cards beside
 // them, and an explainer on the Learn track sets its picture beside its equation instead of in a narrow column.
-test.describe('main column text fills the row (D-180)', () => {
+test.describe('main column text fills the row (D-181)', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop only (D-105)');
 
   /** How far each element stops short of the right edge of the reference element. */

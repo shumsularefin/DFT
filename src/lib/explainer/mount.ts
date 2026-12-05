@@ -126,7 +126,7 @@ export class ExplainerPlayer {
     }
     this.draw(true);
     // Pressing "Play the explainer" is the reader's Play: the story starts moving at once, so a second Play is not
-    // needed (owner report, D-180). Under reduced motion nothing plays by itself; the reader steps or presses Play.
+    // needed (owner report, D-181). Under reduced motion nothing plays by itself; the reader steps or presses Play.
     if (!reduced(this.win)) this.toggle();
     this.ui.play.focus();
   }

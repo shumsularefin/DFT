@@ -17,7 +17,7 @@ async function play(page: Page) {
   return card;
 }
 
-/** Opening plays at once (D-180); pause and go back to the start so a test steps from a known beat. */
+/** Opening plays at once (D-181); pause and go back to the start so a test steps from a known beat. */
 async function pauseAtStart(page: Page) {
   const toggle = page.locator('[data-xp-toggle]').first();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
