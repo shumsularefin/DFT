@@ -51,6 +51,7 @@ export function checkExplainer(def: ExplainerDef): string[] {
   for (const id of tagged) if (!termIds.includes(id)) say(`equation tags unknown term "${id}"`);
   for (const id of termIds) if (!tagged.includes(id)) say(`term "${id}" is not tagged in the equation`);
   if (new Set(termIds).size !== termIds.length) say('duplicate term ids');
+  for (const id of termIds) if (!ID_RE.test(id)) say(`term id "${id}" is not lower kebab case`);
 
   // beats
   const ids = def.beats.map((b) => b.id);

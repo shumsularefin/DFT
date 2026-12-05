@@ -22,6 +22,10 @@ describe('checkExplainer catches broken explainers', () => {
       /not tagged in the equation/,
     );
   });
+  it('a term id the equation tag cannot carry (upper case)', () => {
+    const terms = explainer.terms.map((t) => (t.id === 'k' ? { ...t, id: 'K' } : t));
+    expect(broken({ terms }).join('\n')).toMatch(/term id "K" is not lower kebab case/);
+  });
   it('a beat that moves nothing', () => {
     const beats = [...explainer.beats, { ...explainer.beats[1]!, id: 'again', to: {} }];
     expect(broken({ beats }).join('\n')).toMatch(/beat "again": changes no physics parameter/);

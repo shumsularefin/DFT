@@ -219,7 +219,7 @@ export const explainer: ExplainerDef = {
       physics: true,
     },
   ],
-  equation: String.raw`\htmlData{term=psi}{\psi_{n\ell m}(r,\theta,\phi)} = \htmlData{term=R}{R_{n\ell}(r)}\;\htmlData{term=Y}{Y_{\ell m}(\theta,\phi)}, \qquad \htmlData{term=P}{P(r)} = r^2 R_{n\ell}(r)^2`,
+  equation: String.raw`\htmlData{term=psi}{\psi_{n\ell m}(r,\theta,\phi)} = \htmlData{term=radial}{R_{n\ell}(r)}\;\htmlData{term=angular}{Y_{\ell m}(\theta,\phi)}, \qquad \htmlData{term=prob}{P(r)} = r^2 R_{n\ell}(r)^2`,
   terms: [
     {
       id: 'psi',
@@ -228,20 +228,20 @@ export const explainer: ExplainerDef = {
       groups: ['lobes', 'slice'],
     },
     {
-      id: 'R',
+      id: 'radial',
       label: 'R_nl(r)',
       meaning:
         'The radial part: how psi changes with distance r from the nucleus. The marker and the black circle sit at r.',
       groups: ['R', 'shell', 'r-mark'],
     },
     {
-      id: 'Y',
+      id: 'angular',
       label: 'Y_lm',
       meaning: 'The angular part: how psi changes with direction. Drawn on its own to the right.',
       groups: ['ylm'],
     },
     {
-      id: 'P',
+      id: 'prob',
       label: 'P(r)',
       meaning: 'The radial probability: how likely the electron is at distance r, the shaded curve.',
       groups: ['P'],
@@ -297,7 +297,7 @@ export const explainer: ExplainerDef = {
       to: { orb: '1s', r: 1 },
       ms: 0,
       hold: 2200,
-      terms: ['psi', 'Y'],
+      terms: ['psi', 'angular'],
     },
     {
       id: 'walk',
@@ -306,7 +306,7 @@ export const explainer: ExplainerDef = {
       to: { r: 4 },
       ms: 3200,
       ease: 'linear',
-      terms: ['R', 'P'],
+      terms: ['radial', 'prob'],
     },
     {
       id: 'node',
@@ -314,7 +314,7 @@ export const explainer: ExplainerDef = {
         'In 2s the radial part changes sign at r = 2 a0. There psi is zero on a whole sphere: a radial node, the pale ring between the orange core and the blue outer shell.',
       to: { orb: '2s', r: 2 },
       ms: 1600,
-      terms: ['R'],
+      terms: ['radial'],
     },
     {
       id: 'angle',
@@ -322,7 +322,7 @@ export const explainer: ExplainerDef = {
         'In 2p_z the angular part is two lobes along z, one positive and one negative, with a nodal plane between them. The orbital is the radial part shaped by Y; P(r) now peaks at 4 a0.',
       to: { orb: '2pz', r: 4 },
       ms: 1800,
-      terms: ['Y', 'psi'],
+      terms: ['angular', 'psi'],
     },
     {
       id: 'd',
@@ -330,7 +330,7 @@ export const explainer: ExplainerDef = {
         'In 3d_z2, Y has two lobes along z and a ring of opposite sign around the middle; the orbital copies that shape at every r, and P(r) peaks at 9 a0.',
       to: { orb: '3dz2', r: 9 },
       ms: 2000,
-      terms: ['Y', 'P'],
+      terms: ['angular', 'prob'],
     },
   ],
 };

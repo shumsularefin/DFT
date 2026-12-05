@@ -161,10 +161,10 @@ export const explainer: ExplainerDef = {
     { kind: 'step', id: 'ny', label: 'n_y', min: 1, max: 3, value: 1, physics: true },
     { kind: 'step', id: 'nz', label: 'n_z', min: 1, max: 3, value: 1, physics: true },
   ],
-  equation: String.raw`\htmlData{term=T}{T_{ijk}} = \htmlData{term=u}{u_i}\,\htmlData{term=v}{v_j}\,\htmlData{term=w}{w_k}, \qquad \htmlData{term=psi}{\psi(x,y,z)} = X(x)\,Y(y)\,Z(z)`,
+  equation: String.raw`\htmlData{term=tensor}{T_{ijk}} = \htmlData{term=u}{u_i}\,\htmlData{term=v}{v_j}\,\htmlData{term=w}{w_k}, \qquad \htmlData{term=psi}{\psi(x,y,z)} = X(x)\,Y(y)\,Z(z)`,
   terms: [
     {
-      id: 'T',
+      id: 'tensor',
       label: 'T_ijk',
       meaning: 'The cube of numbers: one product for every i, j and k.',
       groups: ['cube'],
@@ -241,7 +241,7 @@ export const explainer: ExplainerDef = {
       to: { layers: 1 },
       ms: 400,
       hold: 1800,
-      terms: ['T', 'u', 'v'],
+      terms: ['tensor', 'u', 'v'],
     },
     {
       id: 'stack',
@@ -250,7 +250,7 @@ export const explainer: ExplainerDef = {
       to: { layers: 4 },
       ms: 2400,
       ease: 'linear',
-      terms: ['T', 'w'],
+      terms: ['tensor', 'w'],
     },
     {
       id: 'box',
