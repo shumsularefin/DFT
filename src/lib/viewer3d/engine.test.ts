@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { InstancedMesh, Mesh, type Object3D } from 'three';
 import type { Environment } from '../three/SceneController';
 import { viewDirection } from './arcball';
-import { atoms, labels } from './kit';
+import { arrows, atoms, labels, surfaceLayer } from './kit';
 import { angleBetween, normalize, type Vec3 } from './math';
 import { SCENES } from './scenes/eager';
 import type { SceneFrame } from './types';
-import { buildLayers, cameraForSpec, disposeTree, FOV, Viewer3D } from './Viewer3D';
+import { buildLayers, cameraForSpec, disposeTree, FOV, sameShape, Viewer3D } from './Viewer3D';
 
 type L = (e?: unknown) => void;
 
@@ -22,7 +22,7 @@ function fakeEl(doc: unknown, w = 400, h = 300) {
     clientWidth: w,
     clientHeight: h,
     ownerDocument: doc,
-    classList: { add: vi.fn() },
+    classList: { add: vi.fn(), remove: vi.fn() },
     children,
     setAttribute: (k: string, v: string) => attrs.set(k, v),
     getAttribute: (k: string) => attrs.get(k) ?? null,
@@ -415,5 +415,70 @@ describe('buildLayers', () => {
     const lit = buildLayers(layers, 'light', doc, new Set(['a:1']));
     const count = (b: typeof plain) => b.root.children.filter((o) => o instanceof InstancedMesh).length;
     expect(count(lit)).toBe(count(plain) + 1);
+  });
+});
+
+describe('Viewer3D frame updates and emphasis (M17.2)', () => {
+  const wave = (phase: number, label = 'k'): SceneFrame => ({
+    layers: [
+      surfaceLayer((x, y) => Math.cos(x + y - phase), [-2, 2], [-2, 2], 12, 12, {
+        group: 'wave',
+        colormap: 'diverging',
+      }),
+      arrows([[0, 0, 0]], [[1 + phase, 0, 0]], 'accent', 'k'),
+      labels([{ text: label, at: [1 + phase, 0, 0.2] }], 'labels'),
+    ],
+    describe: 'a test wave with an arrow and a label for the engine',
+  });
+  const meshOf = (v: Viewer3D) =>
+    (v as unknown as { built: { perLayer: Object3D[][] } }).built.perLayer[0]![0] as Mesh;
+
+  it('rewrites a mesh in place, rebuilds only the changed small layer, and moves labels', () => {
+    const { v } = setup();
+    v.setFrame(wave(0));
+    const mesh = meshOf(v);
+    const before = (mesh.geometry.getAttribute('position').array as Float32Array)[2];
+    v.updateFrame(wave(1, 'k moved'));
+    expect(meshOf(v)).toBe(mesh); // same GPU object
+    expect((mesh.geometry.getAttribute('position').array as Float32Array)[2]).not.toBe(before);
+    const built = (v as unknown as { built: { labels: { el: { textContent: string } }[] } }).built;
+    expect(built.labels[0]!.el.textContent).toBe('k moved');
+  });
+
+  it('falls back to a full rebuild when the layer list changes shape', () => {
+    const { v } = setup();
+    v.setFrame(wave(0));
+    const mesh = meshOf(v);
+    const two = wave(0.5);
+    v.updateFrame({ ...two, layers: two.layers.slice(0, 2) });
+    expect(meshOf(v)).not.toBe(mesh);
+  });
+
+  it('keeps the camera across updates', () => {
+    const { v } = setup();
+    v.setFrame(wave(0));
+    v.rotate(30, 10);
+    const s = JSON.stringify(v.state);
+    v.updateFrame(wave(0.3));
+    expect(JSON.stringify(v.state)).toBe(s);
+  });
+
+  it('dims every group but the emphasised ones, and restores them', () => {
+    const { v } = setup();
+    v.setFrame(wave(0));
+    const mat = meshOf(v).material as { opacity: number };
+    v.emphasize(['k']);
+    expect(mat.opacity).toBeLessThan(0.3);
+    v.updateFrame(wave(0.2));
+    expect((meshOf(v).material as { opacity: number }).opacity).toBeLessThan(0.3);
+    v.emphasize(null);
+    expect(mat.opacity).toBe(1);
+    expect(v.emphasized).toBeNull();
+  });
+
+  it('sameShape compares kinds, groups and label counts only', () => {
+    expect(sameShape(wave(0).layers, wave(3).layers)).toBe(true);
+    const other = wave(0).layers.map((l, i) => (i === 1 ? { ...l, group: 'x' } : l));
+    expect(sameShape(wave(0).layers, other)).toBe(false);
   });
 });

@@ -58,3 +58,8 @@
   stroke: color-mix(in srgb, var(--text) 35%, transparent);
   stroke-width: 0.6;
 }
+
+/* M17.2: labels of groups that an explainer is not pointing at */
+.v3d-label.is-dim {
+  opacity: 0.25;
+}
