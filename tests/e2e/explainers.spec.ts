@@ -139,6 +139,12 @@ const PLACED: [string, string][] = [
   ['/handbook/05-practical-choices/kpoints-and-the-brillouin-zone/', 'kmesh-fold'],
   ['/handbook/09-analysis/band-structures/', 'bands-surface'],
   ['/handbook/09-analysis/density-of-states/', 'dos-build'],
+  ['/handbook/04-kohn-sham/hohenberg-kohn-theorems/', 'hohenberg-kohn'],
+  ['/handbook/04-kohn-sham/the-kohn-sham-idea/', 'kohn-sham-idea'],
+  ['/handbook/04-kohn-sham/the-kohn-sham-idea/', 'eigenvectors'],
+  ['/handbook/04-kohn-sham/the-scf-loop/', 'scf-loop'],
+  ['/handbook/05-practical-choices/plane-waves-and-encut/', 'hamiltonian-grid'],
+  ['/handbook/02-quantum-basics/spin-and-the-pauli-principle/', 'kronecker'],
 ];
 
 test.describe('placed explainers', () => {
