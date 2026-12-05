@@ -83,6 +83,13 @@ async function boot() {
         w.SiteSpaceGroup = m.initSpaceGroup();
       }),
   );
+  // Building tools (D-176): the right-click menu, Ctrl+A/C/V/D, Ctrl+arrows and the Build and transform card.
+  idle(
+    () =>
+      void import('./buildTools').then((m) => {
+        if (m.initBuildTools()) document.documentElement.dataset.buildTools = 'ready';
+      }),
+  );
   // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144). Its code loads on first
   // use (the tab, its file box, or a volumetric file opened or dropped), so the page starts as fast as before.
   let volume: Promise<{

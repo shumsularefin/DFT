@@ -2899,6 +2899,118 @@
         </div>
       </div>
 
+      <!-- Build and transform (buildTools.ts, D-176): bonded atom, rotate, mirror, snap, duplicate. -->
+      <section
+        id="build-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="build-card-title"
+      >
+        <div id="build-card-title" class="text-xs font-bold text-main">Build and transform</div>
+        <p class="text-xs text-mut leading-snug m-0">
+          These act on the selected atoms only, also with Linked on, and each is one undo step. Right-click
+          the view (or press the Menu key on it) for the same actions; Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+D
+          select all, copy, paste and duplicate, and Ctrl+arrows move the selection in the screen plane (0.1
+          Å, with Shift 0.5 Å).
+        </p>
+        <div class="space-y-1" role="group" aria-label="Add an atom bonded to the selected atom">
+          <div class="text-xs text-mut">
+            Add an atom bonded to the selected atom, on its open side
+            <span class="heur-badge">Heuristic</span>
+          </div>
+          <div class="flex gap-1.5 font-mono-code">
+            <input
+              id="bt-bond-el"
+              type="text"
+              placeholder="O"
+              class="v-input w-14"
+              aria-label="Element of the new atom"
+            />
+            <input
+              id="bt-bond-len"
+              type="number"
+              step="0.01"
+              min="0.1"
+              max="9.99"
+              class="v-input flex-1"
+              aria-label="Bond length (Å)"
+              title="Bond length in Å; filled from the covalent radii (Cordero), a rule of thumb"
+            />
+            <button
+              id="bt-bond-auto"
+              type="button"
+              class="v-btn"
+              title="Fill the length from the covalent radii again"
+            >
+              Auto
+            </button>
+            <button id="bt-bond-add" type="button" class="v-btn v-btn-primary">Add</button>
+          </div>
+          <p class="text-xs text-mut leading-snug m-0">
+            The length starts as the sum of covalent radii, a single-bond guess; relax the structure in VASP.
+          </p>
+        </div>
+        <div class="grid grid-cols-4 gap-1 items-center" role="group" aria-label="Rotate the selection">
+          <span class="text-xs text-mut">Rotate</span>
+          <select id="bt-rot-axis" class="v-input py-0.5 px-1 text-xs" aria-label="Rotation axis">
+            <option value="x">about x</option>
+            <option value="y">about y</option>
+            <option value="z" selected>about z</option>
+            <option value="a">about a</option>
+            <option value="b">about b</option>
+            <option value="c">about c</option>
+            <option value="view">about the view axis</option>
+          </select>
+          <input
+            id="bt-rot-angle"
+            type="number"
+            step="15"
+            value="90"
+            class="v-input font-mono-code"
+            aria-label="Rotation angle in degrees"
+          />
+          <button id="bt-rotate" type="button" class="v-btn">Rotate</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1 items-center" role="group" aria-label="Mirror the selection">
+          <span class="text-xs text-mut">Mirror</span>
+          <select
+            id="bt-mir-axis"
+            class="v-input py-0.5 px-1 text-xs col-span-2"
+            aria-label="Normal of the mirror plane"
+          >
+            <option value="x">plane normal to x</option>
+            <option value="y">plane normal to y</option>
+            <option value="z" selected>plane normal to z</option>
+            <option value="view">plane facing the view</option>
+          </select>
+          <button id="bt-mirror" type="button" class="v-btn">Mirror</button>
+        </div>
+        <div
+          class="grid grid-cols-4 gap-1 items-center"
+          role="group"
+          aria-label="Snap the selection to a grid"
+        >
+          <span class="text-xs text-mut">Snap</span>
+          <select
+            id="bt-snap"
+            class="v-input py-0.5 px-1 text-xs col-span-2"
+            aria-label="Grid of fractional coordinates"
+          >
+            <option value="2">to halves</option>
+            <option value="4">to quarters</option>
+            <option value="8">to eighths</option>
+            <option value="12" selected>to twelfths</option>
+            <option value="24">to 1/24</option>
+          </select>
+          <button id="bt-snap-run" type="button" class="v-btn">Snap</button>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-mut">Copies sit beside the originals, along the screen's right.</span>
+          <button id="bt-duplicate" type="button" class="v-btn" title="Duplicate the selected atoms (Ctrl+D)">
+            Duplicate
+          </button>
+        </div>
+      </section>
+
       <!-- Design a new material (D-129): doping, strain, rattle. Geometry only; relax the result in VASP. -->
       <div
         data-level-min="intermediate"

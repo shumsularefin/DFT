@@ -201,3 +201,5 @@ See `docs/SETUP_FIREBASE.md` and the "author" rows of `docs/OPEN_QUESTIONS.md` (
 - 2026-12-04, D-140: Builder powder XRD from a pymatgen-tested library; Niggli-reduced cell. See [report](reports/builder-magnetic.md).
 - 2026-12-04, D-141: VESTA parity tools (cell lines, bond pairs, orientation, utilities), Builder features by level, site links in the status line, clear panel toggles. See [report](reports/builder-magnetic.md).
 - 2026-12-04, D-170: whole-site audit: every page, tool and Workflow step in Ctrl+K, one name per tool, demo pages out of the sitemap, labelled Builder controls, one plot palette constant, dead code removed; ranked proposals for the owner. See [report](reports/site-audit.md).
+- 2026-12-05, D-171 to D-175: audit proposals 1 to 3 and 5 to 11 done (moyo space group only, sidebar by stage, site readers in the Builder, 12 px type, one button look and palette, tests, clean build); proposal 4 left for its own stage. See [report](reports/site-audit.md).
+- 2026-12-05, D-176: Builder building tools: right-click menu, Ctrl+A/C/V/D, Ctrl+arrow nudge, bonded atom, rotate, mirror, snap, duplicate. See [report](reports/site-audit.md).

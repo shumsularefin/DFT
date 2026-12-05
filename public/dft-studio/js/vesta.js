@@ -4533,6 +4533,27 @@
     // Name of the ordering just built (e.g. "AFM-A"), used for the .mcif file name and title (D-137).
     setMagTag: (tag) => { magTag = tag ? { tag: String(tag), sig: momentSig() } : null; },
     isDark: () => state.dark,
+    // The building tools (buildTools.ts, D-176): what is under a point of the view, the view element, and the
+    // camera's right, up and towards-viewer directions (scene coordinates are Cartesian Angstrom).
+    viewport: () => renderer.domElement,
+    pickAt: (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(mouse, activeCam);
+      const hits = raycaster.intersectObjects(atomMeshes, false);
+      // The point where the ray meets the plane through the view centre that faces the viewer.
+      const n = new THREE.Vector3(0, 0, 1).applyQuaternion(activeCam.quaternion);
+      const r = raycaster.ray;
+      const den = r.direction.dot(n);
+      const t = Math.abs(den) > 1e-9 ? camState.target.clone().sub(r.origin).dot(n) / den : 0;
+      const p = r.origin.clone().add(r.direction.clone().multiplyScalar(t));
+      return { atom: hits.length ? hits[0].object.userData.origIdx : null, plane: [p.x, p.y, p.z] };
+    },
+    cameraAxes: () => {
+      const q = activeCam.quaternion;
+      const v = (x, y, z) => { const w = new THREE.Vector3(x, y, z).applyQuaternion(q); return [w.x, w.y, w.z]; };
+      return { right: v(1, 0, 0), up: v(0, 1, 0), toViewer: v(0, 0, 1) };
+    },
     refresh: () => refreshVaspPreview()
   };
 

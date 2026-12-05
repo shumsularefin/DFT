@@ -93,6 +93,14 @@ so no page was rendered here; the end-to-end, axe and Lighthouse checks run in C
     Risk: low to medium for CI.
 11. **Quiet the known RDKit build warnings.** Cost: very small.
 
+## What was done with the proposals (2026-12-05)
+
+The owner asked for all of them. Done: 1 (D-171), 2 (D-172), 3 (D-173; the Builder's CIF reader stays, because it
+keeps partial occupancy, site labels and ADPs that the site's reader drops), 5 to 7 (D-174), 8 to 11 (D-175).
+Not done: 4, moving the Builder scripts into `src/` as modules. It is the largest and riskiest item and changes no
+behaviour; with 1 and 3 done, the scripts now call the site code through `SiteBridge` for symmetry and file reading,
+so it can follow as its own stage. New building and editing tools in the Builder followed (D-176).
+
 ## Gate results
 
 - `npm run verify` before the changes: pass. After: see the pull request (format, lint, typecheck, 243 test files,
