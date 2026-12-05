@@ -1,4 +1,4 @@
-// E7: a plane wave and its wave vector (M17.4, D-171). The real part of psi = exp(i (k.r - omega t)) is drawn as a
+// E7: a plane wave and its wave vector (M17.4, D-177). The real part of psi = exp(i (k.r - omega t)) is drawn as a
 // corrugated sheet over a square of the plane; crest lines on the floor mark k.r - omega t = 2 pi n; the k arrow, the point r
 // and the wavelength bracket are the terms of the equation. A 1D cut along k shows Re psi and Im psi with the same point.
 // @source S-047 (free particle, plane wave e^{ikx}, lambda = 2 pi / k), S-049 (plane waves e^{i k.r} in solids)

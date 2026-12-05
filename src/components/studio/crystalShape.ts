@@ -137,7 +137,7 @@ export function initCrystalShape(): void {
         )
         .join(
           '',
-        )}</tbody></table><p class="text-[10px] text-mut m-0">Drawn at the cell centre, scaled to fit the cell (the size is illustrative; the shares and the shape are not).</p>`;
+        )}</tbody></table><p class="text-xs text-mut m-0">Drawn at the cell centre, scaled to fit the cell (the size is illustrative; the shares and the shape are not).</p>`;
     } catch (e) {
       out.textContent = e instanceof Error ? e.message : String(e);
     }

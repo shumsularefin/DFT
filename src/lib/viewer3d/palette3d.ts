@@ -1,6 +1,6 @@
 // Colours of the 3D stage (M16.1): theme tones for light and dark pages and the two colour maps. Pure.
 // @source S-057 (Okabe-Ito colour-blind-safe palette: atoms, the two signs), S-056 (WCAG contrast, checked in tests)
-import { ATOM_PALETTE, DARK_BG, LIGHT_BG } from '../three/palette';
+import { ATOM_PALETTE } from '../three/palette';
 import type { Color } from './types';
 
 export type Theme = 'light' | 'dark';
@@ -10,8 +10,6 @@ const TONES: Record<Theme, Record<'ink' | 'muted' | 'accent' | 'pos' | 'neg', st
   light: { ink: '#111827', muted: '#6b788c', accent: '#1463d1', pos: '#d55e00', neg: '#0072b2' },
   dark: { ink: '#f1f4f9', muted: '#8492a6', accent: '#6cb4ff', pos: '#f08a3c', neg: '#56b4e9' },
 };
-
-export const backgroundOf = (t: Theme): string => (t === 'dark' ? DARK_BG : LIGHT_BG);
 
 /** A colour of the layer contract as #rrggbb for the given theme. */
 export function resolveColor(c: Color, theme: Theme): string {

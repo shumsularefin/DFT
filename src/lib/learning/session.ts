@@ -122,13 +122,6 @@ export function meanTheta(s: LearnerState): number {
   return t.length === 0 ? 0 : t.reduce((x, y) => x + y, 0) / t.length;
 }
 
-/** BKT probability per concept for the concepts seen so far. */
-export function masteryMap(s: LearnerState): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [id, c] of Object.entries(s.concepts)) out[id] = c.pL;
-  return out;
-}
-
 export type MasteryState = 'new' | 'learning' | 'mastered';
 
 /** Three display states. "new" means no answer yet, whatever the prior is. */

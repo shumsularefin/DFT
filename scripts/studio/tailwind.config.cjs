@@ -16,7 +16,12 @@ module.exports = {
       '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) & }',
     ],
   ],
-  content: ['./src/components/studio/studio-body.html', './public/dft-studio/js/*.js'],
+  // The TypeScript panels write class names into the page too, so they are scanned with the legacy scripts.
+  content: [
+    './src/components/studio/studio-body.html',
+    './src/components/studio/*.ts',
+    './public/dft-studio/js/*.js',
+  ],
   theme: {
     extend: {
       // The site sidebar (--sidebar-w, 15.5rem) sits beside the workspace from 64rem up, so the wide breakpoints

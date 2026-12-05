@@ -1,4 +1,4 @@
-/* Animated explainers (M17.3, D-171): the card, the live strip and controls that sit in a borrowed stage, and the plot
+/* Animated explainers (M17.3, D-177): the card, the live strip and controls that sit in a borrowed stage, and the plot
    tones. pos and neg are the engine's Okabe-Ito tones (palette3d.ts), so a plot and the 3D view agree on colour. */
 .xp,
 .stage {

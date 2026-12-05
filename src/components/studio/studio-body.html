@@ -15,7 +15,7 @@
       aria-controls="left-sidebar"
     >
       <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-      <span class="text-[11px]">Display</span>
+      <span class="text-xs">Display</span>
     </button>
     <nav class="builder-mode" aria-label="Builder mode">
       <a class="builder-mode-link" href="/builder/" aria-current="page">Crystal</a>
@@ -45,7 +45,7 @@
 
     <!-- Sample Library Selector (crystal mode; molecule mode starts from the Molecule tab) -->
     <div class="flex items-center gap-1.5 min-w-0" data-mode-only="crystal">
-      <label for="sample-select" class="text-[11px] font-medium text-sub hidden xl:inline shrink-0"
+      <label for="sample-select" class="text-xs font-medium text-sub hidden xl:inline shrink-0"
         >Structure:</label
       >
       <select
@@ -70,6 +70,7 @@
     <!-- Import / Paste -->
     <input
       id="file-input"
+      aria-label="Open a structure file"
       type="file"
       accept=".vasp,.poscar,.contcar,.cif,.xyz,.vesta,.txt,*"
       class="hidden"
@@ -126,7 +127,7 @@
       aria-label="Structure checks"
     >
       <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-      <span id="site-checks-count" class="text-[10.5px] font-mono-code">0</span>
+      <span id="site-checks-count" class="text-xs font-mono-code">0</span>
     </button>
     <div class="relative">
       <button
@@ -176,7 +177,7 @@
       aria-controls="right-workbench"
     >
       <i data-lucide="panel-right" class="w-3.5 h-3.5"></i>
-      <span class="text-[11px]">Workbench</span>
+      <span class="text-xs">Workbench</span>
     </button>
   </div>
 </div>
@@ -286,25 +287,25 @@
 
     <!-- TAB: STYLE -->
     <div id="left-tab-style" class="p-2.5 overflow-y-auto flex-1 space-y-3">
-      <p class="builder-level-hint text-[10px] text-mut leading-snug" data-level-max="beginner">
+      <p class="builder-level-hint text-xs text-mut leading-snug" data-level-max="beginner">
         Beginner view: the essentials. Switch the level at the top to Intermediate for boundary, orientation,
         symmetry, magnetism, bond rules and XRD, or to Pro for every tool.
       </p>
       <div>
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut mb-1.5">Representation</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut mb-1.5">Representation</div>
         <div class="grid grid-cols-2 gap-1" id="style-mode-group">
-          <button class="v-btn v-btn-active text-[11px] py-1.5" data-style-mode="ballstick">
+          <button class="v-btn v-btn-active text-xs py-1.5" data-style-mode="ballstick">
             Ball &amp; Stick
           </button>
-          <button class="v-btn text-[11px] py-1.5" data-style-mode="polyhedral">Polyhedral</button>
-          <button class="v-btn text-[11px] py-1.5" data-style-mode="spacefill">Space-Filling</button>
-          <button class="v-btn text-[11px] py-1.5" data-style-mode="stick">Stick</button>
-          <button class="v-btn text-[11px] py-1.5 col-span-2" data-style-mode="wireframe">Wireframe</button>
+          <button class="v-btn text-xs py-1.5" data-style-mode="polyhedral">Polyhedral</button>
+          <button class="v-btn text-xs py-1.5" data-style-mode="spacefill">Space-Filling</button>
+          <button class="v-btn text-xs py-1.5" data-style-mode="stick">Stick</button>
+          <button class="v-btn text-xs py-1.5 col-span-2" data-style-mode="wireframe">Wireframe</button>
         </div>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-2">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Display Options</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Display Options</div>
         <label class="flex items-center justify-between cursor-pointer">
           <span class="text-sub">Show Unit Cell</span>
           <input id="chk-unitcell" type="checkbox" checked class="accent-blue-600" />
@@ -324,7 +325,7 @@
         <div id="lbl-opts" hidden class="space-y-1.5 pl-2 border-l border-[var(--st-border)]">
           <label class="flex items-center justify-between gap-2" for="lbl-text">
             <span class="text-sub">Label text</span>
-            <select id="lbl-text" class="v-input py-0.5 px-1 text-[10.5px]">
+            <select id="lbl-text" class="v-input py-0.5 px-1 text-xs">
               <option value="site" selected>Site label (Nd1, Cu1, as VESTA)</option>
               <option value="symmetry">One per symmetry site</option>
               <option value="number">Element and atom number in the file</option>
@@ -337,14 +338,14 @@
           </label>
           <label class="flex items-center justify-between gap-2" for="lbl-which">
             <span class="text-sub">Label</span>
-            <select id="lbl-which" class="v-input py-0.5 px-1 text-[10.5px]">
+            <select id="lbl-which" class="v-input py-0.5 px-1 text-xs">
               <option value="all" selected>All atoms</option>
               <option value="selected">Selected atoms</option>
             </select>
           </label>
           <label class="flex items-center justify-between gap-2" for="lbl-copies">
             <span class="text-sub">Copies</span>
-            <select id="lbl-copies" class="v-input py-0.5 px-1 text-[10.5px]">
+            <select id="lbl-copies" class="v-input py-0.5 px-1 text-xs">
               <option value="all" selected>Every drawn copy (as VESTA)</option>
               <option value="one">One per atom (the copy in the cell)</option>
             </select>
@@ -377,11 +378,9 @@
               <input id="chk-lbl-move" type="checkbox" class="accent-blue-600" />
               <span class="text-sub">Move labels by hand (drag, or Tab to one and use the arrow keys)</span>
             </label>
-            <button id="lbl-move-reset" type="button" class="v-btn text-[10.5px] py-0.5 px-1.5">
-              Put back
-            </button>
+            <button id="lbl-move-reset" type="button" class="v-btn text-xs py-0.5 px-1.5">Put back</button>
           </div>
-          <p id="lbl-note" class="text-[10px] text-sub m-0" aria-live="polite"></p>
+          <p id="lbl-note" class="text-xs text-sub m-0" aria-live="polite"></p>
         </div>
         <label class="flex items-center justify-between cursor-pointer">
           <span class="text-sub">Show Polyhedra Edges</span>
@@ -423,23 +422,23 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Unit Cell Lines</div>
-        <label class="flex items-center justify-between gap-2 text-sub text-[11px]"
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Unit Cell Lines</div>
+        <label class="flex items-center justify-between gap-2 text-sub text-xs"
           >Cells
-          <select id="sel-cell-mode" class="v-input py-0.5 text-[11px] w-36">
+          <select id="sel-cell-mode" class="v-input py-0.5 text-xs w-36">
             <option value="single">Single unit cell</option>
             <option value="all">All cells in the boundary</option>
           </select>
         </label>
-        <label class="flex items-center justify-between gap-2 text-sub text-[11px]"
+        <label class="flex items-center justify-between gap-2 text-sub text-xs"
           >Line style
-          <select id="sel-cell-style" class="v-input py-0.5 text-[11px] w-36">
+          <select id="sel-cell-style" class="v-input py-0.5 text-xs w-36">
             <option value="solid">Solid</option>
             <option value="dashed">Dashed</option>
             <option value="dotted">Dotted</option>
           </select>
         </label>
-        <label class="flex items-center justify-between gap-2 text-sub text-[11px]"
+        <label class="flex items-center justify-between gap-2 text-sub text-xs"
           >Line width (1 to 8)
           <input
             id="num-cell-width"
@@ -448,15 +447,15 @@
             max="8"
             step="1"
             value="1"
-            class="v-input py-0.5 text-[11px] w-16 text-center"
+            class="v-input py-0.5 text-xs w-16 text-center"
           />
         </label>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-2.5">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Geometry Scales</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Geometry Scales</div>
         <div>
-          <div class="flex justify-between text-[11px] mb-0.5">
+          <div class="flex justify-between text-xs mb-0.5">
             <span class="text-sub">Atom Radius</span
             ><span id="val-atom-scale" class="font-mono-code text-mut">0.42</span>
           </div>
@@ -472,7 +471,7 @@
           />
         </div>
         <div>
-          <div class="flex justify-between text-[11px] mb-0.5">
+          <div class="flex justify-between text-xs mb-0.5">
             <span class="text-sub">Bond Radius</span
             ><span id="val-bond-rad" class="font-mono-code text-mut">0.10</span>
           </div>
@@ -488,7 +487,7 @@
           />
         </div>
         <div>
-          <div class="flex justify-between text-[11px] mb-0.5">
+          <div class="flex justify-between text-xs mb-0.5">
             <span class="text-sub">Bond Cutoff Factor</span
             ><span id="val-bond-cut" class="font-mono-code text-mut">1.18</span>
           </div>
@@ -504,7 +503,7 @@
           />
         </div>
         <div>
-          <div class="flex justify-between text-[11px] mb-0.5">
+          <div class="flex justify-between text-xs mb-0.5">
             <span class="text-sub">Polyhedra Opacity</span
             ><span id="val-poly-op" class="font-mono-code text-mut">0.48</span>
           </div>
@@ -521,17 +520,17 @@
         </div>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Bonds by Element Pair</div>
-        <p class="text-[10px] text-mut leading-snug">
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Bonds by Element Pair</div>
+        <p class="text-xs text-mut leading-snug">
           As in VESTA's Bonds dialog: a rule draws an A-B bond for min &lt; d &le; max (&Aring;) and replaces
           the cutoff factor for that pair. It changes the picture only, never the structure.
         </p>
-        <div class="grid grid-cols-4 gap-1 items-end text-[10px]">
+        <div class="grid grid-cols-4 gap-1 items-end text-xs">
           <label class="text-mut"
-            >A<select id="sel-bond-a" class="v-input py-0.5 text-[11px] w-full"></select
+            >A<select id="sel-bond-a" class="v-input py-0.5 text-xs w-full"></select
           ></label>
           <label class="text-mut"
-            >B<select id="sel-bond-b" class="v-input py-0.5 text-[11px] w-full"></select
+            >B<select id="sel-bond-b" class="v-input py-0.5 text-xs w-full"></select
           ></label>
           <label class="text-mut"
             >Min<input
@@ -541,7 +540,7 @@
               max="6"
               step="0.05"
               value="0"
-              class="v-input py-0.5 text-[11px] w-full"
+              class="v-input py-0.5 text-xs w-full"
           /></label>
           <label class="text-mut"
             >Max<input
@@ -551,14 +550,14 @@
               max="6"
               step="0.05"
               value="2.5"
-              class="v-input py-0.5 text-[11px] w-full"
+              class="v-input py-0.5 text-xs w-full"
           /></label>
         </div>
         <div class="flex gap-1">
-          <button id="btn-bond-add" type="button" class="v-btn text-[10.5px] py-1 flex-1">
+          <button id="btn-bond-add" type="button" class="v-btn text-xs py-1 flex-1">
             Add or replace rule
           </button>
-          <button id="btn-bond-clear" type="button" class="v-btn text-[10.5px] py-1">Clear</button>
+          <button id="btn-bond-clear" type="button" class="v-btn text-xs py-1">Clear</button>
         </div>
         <div id="bond-rules" class="space-y-1" aria-live="polite"></div>
       </div>
@@ -567,11 +566,11 @@
     <!-- TAB: BOUNDARY & ELEMENTS -->
     <div id="left-tab-objects" class="p-2.5 overflow-y-auto flex-1 space-y-3 hidden">
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5" data-level-min="intermediate">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Orientation</div>
-        <p class="text-[10px] text-mut leading-snug">
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Orientation</div>
+        <p class="text-xs text-mut leading-snug">
           Look along a lattice direction [u v w] (u a + v b + w c) or along the normal of a plane (h k l).
         </p>
-        <div class="flex items-center gap-1 text-[10.5px]">
+        <div class="flex items-center gap-1 text-xs">
           <span class="w-9 text-sub">[uvw]</span>
           <input
             id="orient-uvw-1"
@@ -597,9 +596,9 @@
             class="v-input py-0.5 w-12 text-center"
             aria-label="w"
           />
-          <button id="btn-orient-uvw" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Look</button>
+          <button id="btn-orient-uvw" type="button" class="v-btn py-0.5 px-2 text-xs">Look</button>
         </div>
-        <div class="flex items-center gap-1 text-[10.5px]">
+        <div class="flex items-center gap-1 text-xs">
           <span class="w-9 text-sub">(hkl)</span>
           <input
             id="orient-hkl-1"
@@ -625,18 +624,18 @@
             class="v-input py-0.5 w-12 text-center"
             aria-label="l"
           />
-          <button id="btn-orient-hkl" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Look</button>
+          <button id="btn-orient-hkl" type="button" class="v-btn py-0.5 px-2 text-xs">Look</button>
         </div>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Visual Boundary</span>
-          <button id="btn-reset-boundary" class="text-[10.5px] text-blue-500 hover:underline">Reset</button>
+          <span class="text-xs font-semibold uppercase tracking-wider text-mut">Visual Boundary</span>
+          <button id="btn-reset-boundary" class="text-xs text-blue-500 hover:underline">Reset</button>
         </div>
-        <p class="text-[10px] text-mut leading-snug">
+        <p class="text-xs text-mut leading-snug">
           Extends periodic visual display without modifying the actual VASP cell.
         </p>
-        <div class="grid grid-cols-3 gap-1.5 text-[10.5px]">
+        <div class="grid grid-cols-3 gap-1.5 text-xs">
           <div class="text-center font-semibold text-sub">Axis</div>
           <div class="text-center text-mut">Min</div>
           <div class="text-center text-mut">Max</div>
@@ -648,7 +647,7 @@
             type="number"
             step="0.1"
             value="-0.05"
-            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
+            class="v-input text-center font-mono-code px-0.5 text-xs min-w-0"
           />
           <input
             id="bnd-xmax"
@@ -656,7 +655,7 @@
             type="number"
             step="0.1"
             value="1.05"
-            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
+            class="v-input text-center font-mono-code px-0.5 text-xs min-w-0"
           />
 
           <div class="flex items-center justify-center font-mono-code font-bold text-green-600">y (b)</div>
@@ -666,7 +665,7 @@
             type="number"
             step="0.1"
             value="-0.05"
-            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
+            class="v-input text-center font-mono-code px-0.5 text-xs min-w-0"
           />
           <input
             id="bnd-ymax"
@@ -674,7 +673,7 @@
             type="number"
             step="0.1"
             value="1.05"
-            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
+            class="v-input text-center font-mono-code px-0.5 text-xs min-w-0"
           />
 
           <div class="flex items-center justify-center font-mono-code font-bold text-blue-500">z (c)</div>
@@ -684,7 +683,7 @@
             type="number"
             step="0.1"
             value="-0.05"
-            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
+            class="v-input text-center font-mono-code px-0.5 text-xs min-w-0"
           />
           <input
             id="bnd-zmax"
@@ -692,27 +691,27 @@
             type="number"
             step="0.1"
             value="1.05"
-            class="v-input text-center font-mono-code px-0.5 text-[10.5px] min-w-0"
+            class="v-input text-center font-mono-code px-0.5 text-xs min-w-0"
           />
         </div>
         <button id="btn-apply-boundary" class="v-btn v-btn-primary w-full mt-1">Apply Boundary</button>
-        <label class="flex items-center justify-between gap-2 text-[10.5px] text-sub" for="sel-bond-search">
+        <label class="flex items-center justify-between gap-2 text-xs text-sub" for="sel-bond-search">
           <span>Bonds beyond the box</span>
-          <select id="sel-bond-search" class="v-input py-0.5 text-[10.5px] w-40">
+          <select id="sel-bond-search" class="v-input py-0.5 text-xs w-40">
             <option value="boundary">Stop at the boundary</option>
             <option value="once">Add bonded atoms (one step)</option>
             <option value="molecule">Complete whole molecules</option>
           </select>
         </label>
-        <p id="bnd-search-note" class="text-[10px] text-mut leading-snug" aria-live="polite"></p>
+        <p id="bnd-search-note" class="text-xs text-mut leading-snug" aria-live="polite"></p>
         <div class="space-y-1" role="group" aria-labelledby="cut-title">
           <div class="flex items-center justify-between">
-            <span id="cut-title" class="text-[10.5px] text-sub">Cutoff planes</span>
-            <button id="btn-cut-clear" type="button" class="text-[10.5px] text-blue-500 hover:underline">
+            <span id="cut-title" class="text-xs text-sub">Cutoff planes</span>
+            <button id="btn-cut-clear" type="button" class="text-xs text-blue-500 hover:underline">
               Clear
             </button>
           </div>
-          <p class="text-[10px] text-mut leading-snug">
+          <p class="text-xs text-mut leading-snug">
             Hides the atoms farther than the distance from the origin along the (hkl) normal, for example to
             show a cut surface. Use a minus sign on h, k, l to cut from the other side.
           </p>
@@ -749,17 +748,15 @@
               class="v-input py-0.5 w-14 text-center"
               aria-label="Distance from the origin in Angstrom"
             />
-            <span class="text-[10px] text-mut">&Aring;</span>
-            <button id="btn-cut-add" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Add</button>
+            <span class="text-xs text-mut">&Aring;</span>
+            <button id="btn-cut-add" type="button" class="v-btn py-0.5 px-2 text-xs">Add</button>
           </div>
           <div id="cut-planes" class="space-y-0.5"></div>
         </div>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">
-          Species &amp; Polyhedra
-        </div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Species &amp; Polyhedra</div>
         <div id="species-list" class="space-y-1.5"></div>
       </div>
       <div
@@ -768,13 +765,13 @@
         role="group"
         aria-labelledby="ast-title"
       >
-        <div id="ast-title" class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">
+        <div id="ast-title" class="text-xs font-semibold uppercase tracking-wider text-mut">
           Selected atoms' style
         </div>
-        <p id="ast-info" class="text-[10px] text-mut leading-snug" aria-live="polite">
+        <p id="ast-info" class="text-xs text-mut leading-snug" aria-live="polite">
           Select atoms in the view to style them.
         </p>
-        <div class="grid grid-cols-2 gap-1.5 text-[10.5px] text-sub items-center">
+        <div class="grid grid-cols-2 gap-1.5 text-xs text-sub items-center">
           <label class="flex items-center gap-1" for="ast-color-on">
             <input id="ast-color-on" type="checkbox" class="accent-blue-600" /> Colour
           </label>
@@ -807,22 +804,20 @@
           />
         </div>
         <div class="flex flex-wrap gap-1">
-          <button id="ast-apply" type="button" class="v-btn v-btn-primary py-0.5 px-2 text-[10.5px]">
-            Apply
-          </button>
-          <button id="ast-hide" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Hide</button>
-          <button id="ast-reset" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">Reset</button>
-          <button id="ast-reset-all" type="button" class="v-btn py-0.5 px-2 text-[10.5px]">
+          <button id="ast-apply" type="button" class="v-btn v-btn-primary py-0.5 px-2 text-xs">Apply</button>
+          <button id="ast-hide" type="button" class="v-btn py-0.5 px-2 text-xs">Hide</button>
+          <button id="ast-reset" type="button" class="v-btn py-0.5 px-2 text-xs">Reset</button>
+          <button id="ast-reset-all" type="button" class="v-btn py-0.5 px-2 text-xs">
             Reset all, show hidden
           </button>
         </div>
-        <p class="text-[10px] text-mut leading-snug">
+        <p class="text-xs text-mut leading-snug">
           Changes only the drawing, not the cell or the files. Ctrl+Z undoes it. With Linked, the whole
           symmetry site changes.
         </p>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Lattice Planes (hkl)</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Lattice Planes (hkl)</div>
         <div class="grid grid-cols-3 gap-1 font-mono-code">
           <input
             id="plane-h"
@@ -849,7 +844,7 @@
             aria-label="Miller index l"
           />
         </div>
-        <div class="flex items-center gap-1.5 text-[10.5px] text-sub">
+        <div class="flex items-center gap-1.5 text-xs text-sub">
           <label for="plane-color">Colour</label>
           <input
             id="plane-color"
@@ -869,14 +864,14 @@
           />
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button type="button" id="btn-plane-show" class="v-btn text-[10.5px] py-1">Add planes</button>
-          <button type="button" id="btn-plane-hide" class="v-btn text-[10.5px] py-1">Clear all</button>
+          <button type="button" id="btn-plane-show" class="v-btn text-xs py-1">Add planes</button>
+          <button type="button" id="btn-plane-hide" class="v-btn text-xs py-1">Clear all</button>
         </div>
-        <button type="button" id="btn-plane-fit" class="v-btn text-[10.5px] py-1 w-full">
+        <button type="button" id="btn-plane-fit" class="v-btn text-xs py-1 w-full">
           Best plane through selected atoms
         </button>
         <div id="plane-list" class="space-y-0.5"></div>
-        <p id="plane-info" class="text-[10px] text-sub leading-snug" role="status" aria-live="polite"></p>
+        <p id="plane-info" class="text-xs text-sub leading-snug" role="status" aria-live="polite"></p>
       </div>
       <div
         id="vec-card"
@@ -884,10 +879,10 @@
         role="group"
         aria-labelledby="vec-title"
       >
-        <div id="vec-title" class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">
+        <div id="vec-title" class="text-xs font-semibold uppercase tracking-wider text-mut">
           Vectors on atoms
         </div>
-        <p class="text-[10px] text-mut leading-snug">
+        <p class="text-xs text-mut leading-snug">
           An arrow on each selected atom, for example a displacement or a force. Magnetic moments are set in
           the Magnetic tab.
         </p>
@@ -916,12 +911,12 @@
             class="v-input py-0.5 w-11 text-center"
             aria-label="Vector component 3"
           />
-          <select id="vec-frame" class="v-input py-0.5 text-[10.5px]" aria-label="Axes of the vector">
+          <select id="vec-frame" class="v-input py-0.5 text-xs" aria-label="Axes of the vector">
             <option value="frac">along a, b, c</option>
             <option value="cart">x, y, z (Cartesian)</option>
           </select>
         </div>
-        <div class="flex items-center gap-1.5 text-[10.5px] text-sub">
+        <div class="flex items-center gap-1.5 text-xs text-sub">
           <label for="vec-len">Length (&Aring;)</label>
           <input
             id="vec-len"
@@ -941,8 +936,8 @@
           />
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button type="button" id="btn-vec-add" class="v-btn text-[10.5px] py-1">Add to selected</button>
-          <button type="button" id="btn-vec-clear" class="v-btn text-[10.5px] py-1">Clear</button>
+          <button type="button" id="btn-vec-add" class="v-btn text-xs py-1">Add to selected</button>
+          <button type="button" id="btn-vec-clear" class="v-btn text-xs py-1">Clear</button>
         </div>
         <div id="vec-list" class="space-y-0.5"></div>
       </div>
@@ -951,8 +946,8 @@
     <!-- TAB: LATTICE & INFO -->
     <div id="left-tab-lattice" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1.5">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Summary</div>
-        <div class="grid grid-cols-2 gap-y-1 text-[11px]">
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Summary</div>
+        <div class="grid grid-cols-2 gap-y-1 text-xs">
           <span class="text-mut">Formula</span
           ><span id="info-formula" class="font-mono-code font-semibold text-right">-</span>
           <span class="text-mut">Atoms</span><span id="info-natoms" class="font-mono-code text-right">-</span>
@@ -965,25 +960,23 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Cell Parameters</div>
-        <div class="grid grid-cols-2 gap-x-2 gap-y-1 font-mono-code text-[11px]" id="info-cell-params"></div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Cell Parameters</div>
+        <div class="grid grid-cols-2 gap-x-2 gap-y-1 font-mono-code text-xs" id="info-cell-params"></div>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">Direct Lattice A (Å)</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Direct Lattice A (Å)</div>
         <pre
           id="info-direct-mat"
-          class="font-mono-code text-[10px] leading-relaxed text-sub selectable-text overflow-x-auto m-0"
+          class="font-mono-code text-xs leading-relaxed text-sub selectable-text overflow-x-auto m-0"
         ></pre>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1">
-        <div class="text-[10.5px] font-semibold uppercase tracking-wider text-mut">
-          Reciprocal Lattice B (Å⁻¹)
-        </div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-mut">Reciprocal Lattice B (Å⁻¹)</div>
         <pre
           id="info-recip-mat"
-          class="font-mono-code text-[10px] leading-relaxed text-sub selectable-text overflow-x-auto m-0"
+          class="font-mono-code text-xs leading-relaxed text-sub selectable-text overflow-x-auto m-0"
         ></pre>
       </div>
     </div>
@@ -1014,14 +1007,14 @@
       <div class="absolute top-2.5 left-2.5 pointer-events-none flex flex-wrap items-center gap-1.5">
         <div
           id="hud-title"
-          class="px-2.5 py-1 rounded-md text-[11.5px] font-semibold shadow-sm border border-theme backdrop-blur-sm"
+          class="px-2.5 py-1 rounded-md text-xs font-semibold shadow-sm border border-theme backdrop-blur-sm"
           style="background: color-mix(in srgb, var(--st-bg-card) 85%, transparent)"
         >
           NiO (AFM-II Rocksalt)
         </div>
         <div
           id="hud-tool-hint"
-          class="px-2 py-1 rounded-md text-[10.5px] text-sub border border-subtle backdrop-blur-sm"
+          class="px-2 py-1 rounded-md text-xs text-sub border border-subtle backdrop-blur-sm"
           style="background: color-mix(in srgb, var(--st-bg-card) 82%, transparent)"
         >
           Drag to rotate · Right-drag to pan · Scroll to zoom · Drop files or a folder to open
@@ -1045,34 +1038,34 @@
         class="absolute bottom-3 left-1/2 -translate-x-1/2 hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-theme shadow-xl backdrop-blur-md z-30 max-w-[94%] flex-wrap justify-center"
         style="background: color-mix(in srgb, var(--st-bg-card) 92%, transparent)"
       >
-        <span id="sel-hud-info" class="font-mono-code text-[11px] font-semibold text-main px-1"></span>
+        <span id="sel-hud-info" class="font-mono-code text-xs font-semibold text-main px-1"></span>
         <span
           id="sel-hud-dist"
-          class="hidden font-mono-code text-[11px] font-bold text-amber-500 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30"
+          class="hidden font-mono-code text-xs font-bold text-amber-500 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30"
         ></span>
         <div class="h-4 w-px bg-[var(--st-border)]"></div>
         <button
           id="hud-btn-del"
-          class="v-btn py-0.5 px-2 text-[10.5px] text-red-500"
+          class="v-btn py-0.5 px-2 text-xs text-red-500"
           title="Delete the selected atoms (Delete or Backspace; Ctrl+Z undoes)"
         >
           <i data-lucide="trash-2" class="w-3 h-3"></i> Delete
         </button>
         <button
           id="hud-btn-tf"
-          class="v-btn py-0.5 px-2 text-[10.5px]"
+          class="v-btn py-0.5 px-2 text-xs"
           title="Toggle Selective Dynamics T/F on selected"
         >
           T/F
         </button>
         <button
           id="hud-btn-adsorb"
-          class="v-btn v-btn-primary py-0.5 px-2 text-[10.5px]"
+          class="v-btn v-btn-primary py-0.5 px-2 text-xs"
           title="Open Catalyst Adsorbate Placer on selected site"
         >
           + Adsorb (*H/*OH)
         </button>
-        <button id="hud-btn-clear" class="v-btn py-0.5 px-1.5 text-[10.5px]" title="Clear selection">
+        <button id="hud-btn-clear" class="v-btn py-0.5 px-1.5 text-xs" title="Clear selection">
           <i data-lucide="x" class="w-3 h-3"></i>
         </button>
       </div>
@@ -1080,7 +1073,7 @@
       <!-- Toast Notification -->
       <div
         id="toast"
-        class="absolute top-3 right-3 px-3 py-1.5 rounded-md bg-slate-900 text-white text-[11.5px] font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"
+        class="absolute top-3 right-3 px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"
       ></div>
     </div>
 
@@ -1089,7 +1082,7 @@
       class="header-bg border-t border-theme px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap shrink-0"
     >
       <div class="flex items-center gap-1 flex-wrap">
-        <span class="text-[10.5px] font-semibold text-mut mr-0.5">View:</span>
+        <span class="text-xs font-semibold text-mut mr-0.5">View:</span>
         <button class="orient-btn text-red-500" data-axis="a" title="Look along +a">a</button>
         <button class="orient-btn text-green-600" data-axis="b" title="Look along +b">b</button>
         <button class="orient-btn text-blue-500" data-axis="c" title="Look along +c">c</button>
@@ -1112,7 +1105,7 @@
           step="any"
           value="90"
           list="step-angle-list"
-          class="v-input py-0.5 px-1 w-14 text-[10.5px] font-mono-code"
+          class="v-input py-0.5 px-1 w-14 text-xs font-mono-code"
           title="Rotation step angle in degrees: the arrows here, and the arrow keys with the view focused"
           aria-label="Rotation step angle in degrees"
         />
@@ -1147,7 +1140,7 @@
           max="100"
           step="1"
           value="10"
-          class="v-input py-0.5 px-1 w-12 text-[10.5px] font-mono-code"
+          class="v-input py-0.5 px-1 w-12 text-xs font-mono-code"
           title="Zoom step in percent"
           aria-label="Zoom step in percent"
         />
@@ -1172,7 +1165,7 @@
           <button
             id="btn-sym-linked"
             type="button"
-            class="orient-btn text-[10.5px] px-2"
+            class="orient-btn text-xs px-2"
             aria-pressed="true"
             title="Linked by symmetry (as in VESTA): edits (delete, element, move) apply to the picked atom's whole symmetry site, so the symmetry is kept"
           >
@@ -1181,15 +1174,15 @@
           <button
             id="btn-sym-p1"
             type="button"
-            class="orient-btn text-[10.5px] px-2"
+            class="orient-btn text-xs px-2"
             aria-pressed="false"
             title="Remove symmetry (P1): every atom is on its own, so you can delete, change or move a single atom"
           >
             P1 (single atoms)
           </button>
         </div>
-        <span id="selection-badge" class="text-[10.5px] font-mono-code text-mut">0 selected</span>
-        <button id="btn-toggle-console" class="orient-btn text-[10.5px] px-2" title="Toggle Output Console">
+        <span id="selection-badge" class="text-xs font-mono-code text-mut">0 selected</span>
+        <button id="btn-toggle-console" class="orient-btn text-xs px-2" title="Toggle Output Console">
           Console
         </button>
       </div>
@@ -1202,7 +1195,7 @@
       style="background: var(--st-console-bg)"
     >
       <div
-        class="flex items-center justify-between px-2.5 py-0.5 border-b border-subtle text-[10px] font-semibold uppercase tracking-wider text-mut"
+        class="flex items-center justify-between px-2.5 py-0.5 border-b border-subtle text-xs font-semibold uppercase tracking-wider text-mut"
       >
         <span>Output Console (Measurements, Symmetry &amp; Coordinates)</span>
         <button id="btn-clear-console" class="hover:text-main cursor-pointer">Clear</button>
@@ -1212,7 +1205,7 @@
         role="log"
         aria-label="Console"
         tabindex="0"
-        class="flex-1 overflow-y-auto px-2.5 py-1 font-mono-code text-[10.5px] leading-snug space-y-0.5 selectable-text"
+        class="flex-1 overflow-y-auto px-2.5 py-1 font-mono-code text-xs leading-snug space-y-0.5 selectable-text"
       ></div>
     </div>
   </section>
@@ -1264,11 +1257,11 @@
     <div id="right-tab-molecule" class="p-2.5 overflow-y-auto flex-1 space-y-3 hidden">
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-main">Start from</span>
-          <span id="mol-formula" class="text-[10.5px] font-mono-code text-blue-500"></span>
+          <span class="text-xs font-bold text-main">Start from</span>
+          <span id="mol-formula" class="text-xs font-mono-code text-blue-500"></span>
         </div>
         <div id="mol-presets" class="mol-presets" role="group" aria-label="Starting molecules"></div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           The graphene flake is a molecule (C24H12, edges capped with hydrogen). For the endless, periodic
           graphene sheet, switch to Crystal mode and pick "Graphene (2D Sheet + Vacuum)".
         </p>
@@ -1276,7 +1269,7 @@
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-main">1. Pick an element</span>
+          <span class="text-xs font-bold text-main">1. Pick an element</span>
           <span class="heur-badge">Heuristic</span>
         </div>
         <div id="mol-common" class="mol-common" role="group" aria-label="Common elements"></div>
@@ -1301,8 +1294,8 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">2. Build</span>
-        <p class="text-[10.5px] text-sub m-0">
+        <span class="text-xs font-bold text-main block">2. Build</span>
+        <p class="text-xs text-sub m-0">
           <span id="mol-selected">Pick an atom with the Select tool to build on it.</span>
         </p>
         <div class="grid grid-cols-2 gap-1.5">
@@ -1319,7 +1312,7 @@
             Redo
           </button>
         </div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           A new atom bonds to the selected atom (or, with none selected, the last atom that is not a hydrogen)
           at the sum of covalent radii, at the ideal angle to its other bonds. Hydrogens fill the usual
           valence, counting double and triple bonds you set below. The geometry is a starting point: relax it
@@ -1328,19 +1321,17 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">3. Add a ring or a group</span>
+        <span class="text-xs font-bold text-main block">3. Add a ring or a group</span>
         <div id="mol-fragments" class="mol-frags" role="group" aria-label="Rings and groups"></div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           The ring or group bonds to the selected atom, taking the place of one of its hydrogens (or of the
           selected hydrogen). With nothing on screen it starts a new molecule.
         </p>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">4. Bonds</span>
-        <p id="mol-bond-info" class="text-[10.5px] text-sub m-0">
-          Select two bonded atoms to change their bond.
-        </p>
+        <span class="text-xs font-bold text-main block">4. Bonds</span>
+        <p id="mol-bond-info" class="text-xs text-sub m-0">Select two bonded atoms to change their bond.</p>
         <div class="grid grid-cols-4 gap-1" role="group" aria-label="Bond order">
           <button class="v-btn justify-center" type="button" data-bond-order="1">Single</button>
           <button class="v-btn justify-center" type="button" data-bond-order="2">Double</button>
@@ -1351,7 +1342,7 @@
         </div>
         <div class="flex items-end gap-2">
           <div class="flex-1">
-            <label for="mol-bond-length" class="text-[10px] text-mut block mb-0.5"
+            <label for="mol-bond-length" class="text-xs text-mut block mb-0.5"
               >Distance between the two atoms (Å)</label
             >
             <input
@@ -1365,7 +1356,7 @@
           </div>
           <button id="mol-set-length" class="v-btn" type="button">Set</button>
         </div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           Setting a distance moves the second atom you picked, with everything bonded on its side. The bond
           order sets how many hydrogens fit and what the MOL file says; bond lengths stay at the single-bond
           covalent radii, so relax the molecule before you trust them.
@@ -1373,7 +1364,7 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">5. Select, move and measure</span>
+        <span class="text-xs font-bold text-main block">5. Select, move and measure</span>
         <div class="grid grid-cols-4 gap-1" role="group" aria-label="Select">
           <button id="mol-sel-all" class="v-btn justify-center" type="button">All</button>
           <button
@@ -1388,13 +1379,13 @@
           <button id="mol-sel-none" class="v-btn justify-center" type="button">None</button>
         </div>
         <div class="flex items-end gap-1.5">
-          <label class="flex-1 text-[10px] text-mut"
+          <label class="flex-1 text-xs text-mut"
             >x (Å)<input id="mol-dx" type="number" step="0.1" value="0" class="v-input w-full font-mono-code"
           /></label>
-          <label class="flex-1 text-[10px] text-mut"
+          <label class="flex-1 text-xs text-mut"
             >y (Å)<input id="mol-dy" type="number" step="0.1" value="0" class="v-input w-full font-mono-code"
           /></label>
-          <label class="flex-1 text-[10px] text-mut"
+          <label class="flex-1 text-xs text-mut"
             >z (Å)<input id="mol-dz" type="number" step="0.1" value="0" class="v-input w-full font-mono-code"
           /></label>
           <button id="mol-move" class="v-btn" type="button">Move</button>
@@ -1405,10 +1396,10 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">6. Vacuum box</span>
+        <span class="text-xs font-bold text-main block">6. Vacuum box</span>
         <div class="flex items-end gap-2">
           <div class="flex-1">
-            <label for="mol-vacuum" class="text-[10px] text-mut block mb-0.5"
+            <label for="mol-vacuum" class="text-xs text-mut block mb-0.5"
               >Vacuum to each image (Å, at least 10)</label
             >
             <input
@@ -1423,11 +1414,11 @@
           </div>
           <button id="mol-box" class="v-btn" type="button">Centre in the box</button>
         </div>
-        <p id="mol-box-info" class="text-[10.5px] text-sub m-0"></p>
+        <p id="mol-box-info" class="text-xs text-sub m-0"></p>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">Save and hand on</span>
+        <span class="text-xs font-bold text-main block">Save and hand on</span>
         <div class="grid grid-cols-2 gap-1.5">
           <button id="mol-xyz" class="v-btn justify-center" type="button">XYZ file</button>
           <button id="mol-mol" class="v-btn justify-center" type="button">MOL file</button>
@@ -1435,22 +1426,22 @@
             Open this molecule in Crystal mode
           </button>
         </div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           POSCAR (the toolbar button) writes the molecule in its box. Next step: the VASP steps above take it
           to POTCAR and the Input Builder, with Gamma-only k-points.
         </p>
       </div>
-      <p id="mol-status" class="text-[10.5px] text-sub m-0" role="status"></p>
+      <p id="mol-status" class="text-xs text-sub m-0" role="status"></p>
     </div>
 
     <!-- RIGHT TAB 7: SITE CHECKS AND CLEAN-UP (the Material Builder's validity rules, D-100) -->
     <div id="right-tab-checks" class="p-2.5 overflow-y-auto flex-1 space-y-3 hidden">
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Structure checks (B001 to B012)</span>
-          <span id="checks-summary" class="text-[10.5px] font-mono-code text-sub"></span>
+          <span class="text-xs font-bold text-main">Structure checks (B001 to B012)</span>
+          <span id="checks-summary" class="text-xs font-mono-code text-sub"></span>
         </div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           The same sourced rules as the handbook: close contacts, charge balance, coordination, density,
           vacuum and symmetry. Errors block POSCAR export unless you give a reason, which is written into the
           file.
@@ -1458,7 +1449,7 @@
         <ul id="checks-list" class="checks-list" aria-live="polite"></ul>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">Clean-up</span>
+        <span class="text-xs font-bold text-main block">Clean-up</span>
         <div class="grid grid-cols-1 gap-1.5">
           <button id="op-wrap" class="v-btn justify-start" type="button">Wrap atoms into the cell</button>
           <button id="op-merge" class="v-btn justify-start" type="button">Merge duplicate atoms</button>
@@ -1466,21 +1457,21 @@
             Gentle relax (geometric clean-up) <span class="heur-badge">Heuristic</span>
           </button>
         </div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           Gentle relax only pushes apart atoms that are too close (below 0.75 of the covalent-radius sum). It
           is not a DFT relaxation; run ISIF = 2 or 3 in VASP for that.
         </p>
-        <p id="ops-status" class="text-[10.5px] text-sub m-0" role="status"></p>
+        <p id="ops-status" class="text-xs text-sub m-0" role="status"></p>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
-        <span class="text-[11px] font-bold text-main block">Add an atom from the periodic table</span>
+        <span class="text-xs font-bold text-main block">Add an atom from the periodic table</span>
         <div
           id="pt-grid"
           class="pt-grid"
           role="group"
           aria-label="Periodic table: choose the element for new atoms"
         ></div>
-        <p class="text-[10.5px] text-sub m-0">
+        <p class="text-xs text-sub m-0">
           Picked: <b id="pt-picked" class="font-mono-code">Na</b>. It fills the element boxes in the Atoms
           tab.
         </p>
@@ -1492,12 +1483,12 @@
       <!-- Diagonal Supercell -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Diagonal Supercell</span>
-          <span id="sc-preview-count" class="text-[10.5px] font-mono-code text-blue-500">×1</span>
+          <span class="text-xs font-bold text-main">Diagonal Supercell</span>
+          <span id="sc-preview-count" class="text-xs font-mono-code text-blue-500">×1</span>
         </div>
         <div class="grid grid-cols-3 gap-2">
           <div>
-            <label class="text-[10px] text-mut block mb-0.5">Na (a)</label>
+            <label class="text-xs text-mut block mb-0.5">Na (a)</label>
             <input
               id="sc-na"
               aria-label="Supercell repeats along a"
@@ -1509,7 +1500,7 @@
             />
           </div>
           <div>
-            <label class="text-[10px] text-mut block mb-0.5">Nb (b)</label>
+            <label class="text-xs text-mut block mb-0.5">Nb (b)</label>
             <input
               id="sc-nb"
               aria-label="Supercell repeats along b"
@@ -1521,7 +1512,7 @@
             />
           </div>
           <div>
-            <label class="text-[10px] text-mut block mb-0.5">Nc (c)</label>
+            <label class="text-xs text-mut block mb-0.5">Nc (c)</label>
             <input
               id="sc-nc"
               aria-label="Supercell repeats along c"
@@ -1541,14 +1532,14 @@
       <!-- General 3x3 Transformation Matrix P -->
       <div data-level-min="pro" class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Transformation Matrix P</span>
-          <span id="p-det-badge" class="text-[10.5px] font-mono-code text-mut">det(P) = 1</span>
+          <span class="text-xs font-bold text-main">Transformation Matrix P</span>
+          <span id="p-det-badge" class="text-xs font-mono-code text-mut">det(P) = 1</span>
         </div>
         <div class="flex gap-1 flex-wrap">
-          <button class="v-btn text-[10px] py-0.5 px-1.5" data-p-preset="identity">Identity</button>
-          <button class="v-btn text-[10px] py-0.5 px-1.5" data-p-preset="sqrt2">√2×√2×1</button>
-          <button class="v-btn text-[10px] py-0.5 px-1.5" data-p-preset="fcc2prim">Conv→Prim (F)</button>
-          <button class="v-btn text-[10px] py-0.5 px-1.5" data-p-preset="hex2ortho">Hex→Ortho</button>
+          <button class="v-btn text-xs py-0.5 px-1.5" data-p-preset="identity">Identity</button>
+          <button class="v-btn text-xs py-0.5 px-1.5" data-p-preset="sqrt2">√2×√2×1</button>
+          <button class="v-btn text-xs py-0.5 px-1.5" data-p-preset="fcc2prim">Conv→Prim (F)</button>
+          <button class="v-btn text-xs py-0.5 px-1.5" data-p-preset="hex2ortho">Hex→Ortho</button>
         </div>
         <div class="grid grid-cols-3 gap-1.5 font-mono-code">
           <input
@@ -1629,10 +1620,10 @@
 
       <!-- Slab / Vacuum & Origin Shift -->
       <div data-level-min="intermediate" class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <div class="text-[11px] font-bold text-main">Vacuum, Slab &amp; Selective Dynamics</div>
+        <div class="text-xs font-bold text-main">Vacuum, Slab &amp; Selective Dynamics</div>
         <div class="grid grid-cols-3 gap-1.5 items-end">
           <div>
-            <label class="text-[10px] text-mut block mb-0.5">Axis</label>
+            <label class="text-xs text-mut block mb-0.5">Axis</label>
             <select id="vac-axis" aria-label="Vacuum axis" class="v-input w-full">
               <option value="2" selected>c (z)</option>
               <option value="1">b (y)</option>
@@ -1640,7 +1631,7 @@
             </select>
           </div>
           <div>
-            <label class="text-[10px] text-mut block mb-0.5">Add Vac (Å)</label>
+            <label for="vac-amount" class="text-xs text-mut block mb-0.5">Add Vac (Å)</label>
             <input
               id="vac-amount"
               type="number"
@@ -1654,18 +1645,19 @@
           <button id="btn-add-vacuum" class="v-btn v-btn-primary h-[26px]">Add Vac</button>
         </div>
         <div class="flex gap-1.5">
-          <button id="btn-center-c" class="v-btn flex-1 text-[11px]">Center Along c</button>
-          <button id="btn-wrap-atoms" class="v-btn flex-1 text-[11px]">Wrap [0, 1)</button>
+          <button id="btn-center-c" class="v-btn flex-1 text-xs">Center Along c</button>
+          <button id="btn-wrap-atoms" class="v-btn flex-1 text-xs">Wrap [0, 1)</button>
         </div>
         <div class="border-t border-subtle pt-2 space-y-1.5">
           <label class="flex items-center justify-between cursor-pointer">
-            <span class="text-[11px] font-medium text-sub">Enable Selective Dynamics (POSCAR)</span>
+            <span class="text-xs font-medium text-sub">Enable Selective Dynamics (POSCAR)</span>
             <input id="chk-seldyn" type="checkbox" class="accent-blue-600" />
           </label>
           <div class="flex items-center gap-1.5">
-            <span class="text-[10.5px] text-mut shrink-0">Fix z ≤</span>
+            <span class="text-xs text-mut shrink-0">Fix z ≤</span>
             <input
               id="seldyn-zcut"
+              aria-label="Fix atoms with fractional z at or below"
               type="number"
               step="0.05"
               min="0"
@@ -1673,7 +1665,7 @@
               value="0.35"
               class="v-input w-16 font-mono-code text-center"
             />
-            <button id="btn-apply-seldyn-z" class="v-btn flex-1 text-[10.5px]">Set F F F Below</button>
+            <button id="btn-apply-seldyn-z" class="v-btn flex-1 text-xs">Set F F F Below</button>
           </div>
         </div>
       </div>
@@ -1686,10 +1678,8 @@
         aria-labelledby="ph-title"
         data-mode-only="crystal"
       >
-        <span id="ph-title" class="text-[11px] font-bold text-main block"
-          >Phases: a second structure on top</span
-        >
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <span id="ph-title" class="text-xs font-bold text-main block">Phases: a second structure on top</span>
+        <p class="text-xs text-sub leading-snug m-0">
           Open a second structure (POSCAR, CIF, VESTA). It is shown above this one, strained in-plane to this
           cell's a and b, and can be stacked into one cell for an interface. Read in this browser, never
           uploaded.
@@ -1697,10 +1687,10 @@
         <input
           id="ph-file"
           type="file"
-          class="text-[10.5px] text-sub w-full"
+          class="text-xs text-sub w-full"
           aria-label="Second phase file (POSCAR, CIF or VESTA)"
         />
-        <p id="ph-info" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
+        <p id="ph-info" class="text-xs text-sub leading-snug m-0" aria-live="polite"></p>
         <div id="ph-controls" class="space-y-1.5" hidden>
           <div class="grid grid-cols-2 gap-1.5">
             <label class="ed-cell"
@@ -1722,19 +1712,19 @@
                 class="v-input w-full font-mono-code"
             /></label>
           </div>
-          <label class="flex items-center gap-1.5 text-[10.5px] text-sub">
+          <label class="flex items-center gap-1.5 text-xs text-sub">
             <input id="ph-periodic" type="checkbox" class="accent-blue-600" />
             Periodic: no vacuum, the same gap repeats at the top
           </label>
-          <label class="flex items-center gap-1.5 text-[10.5px] text-sub">
+          <label class="flex items-center gap-1.5 text-xs text-sub">
             <input id="ph-show" type="checkbox" class="accent-blue-600" checked />
             Show the second phase in the view
           </label>
           <div class="grid grid-cols-2 gap-1">
-            <button id="ph-stack" type="button" class="v-btn v-btn-primary text-[10.5px] py-1">
+            <button id="ph-stack" type="button" class="v-btn v-btn-primary text-xs py-1">
               Stack into one cell
             </button>
-            <button id="ph-clear" type="button" class="v-btn text-[10.5px] py-1">Remove second phase</button>
+            <button id="ph-clear" type="button" class="v-btn text-xs py-1">Remove second phase</button>
           </div>
         </div>
       </section>
@@ -1745,13 +1735,13 @@
       <!-- 1. Surface Slab Cleave & Vacuum Builder -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">1. Surface Slab Builder</span>
-          <span class="text-[9.5px] text-mut">Auto-Vacuum + Fix Bottom</span>
+          <span class="text-xs font-bold text-main">1. Surface Slab Builder</span>
+          <span class="text-xs text-mut">Auto-Vacuum + Fix Bottom</span>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <div>
-            <label class="text-[9.5px] text-mut block">Facet (hkl)</label>
-            <select id="cat-facet" class="v-input w-full font-mono-code text-[10.5px]">
+            <label for="cat-facet" class="text-xs text-mut block">Facet (hkl)</label>
+            <select id="cat-facet" class="v-input w-full font-mono-code text-xs">
               <option value="001" selected>(001)</option>
               <option value="010">(010)</option>
               <option value="100">(100)</option>
@@ -1760,7 +1750,7 @@
             </select>
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Layers (c)</label>
+            <label for="cat-layers" class="text-xs text-mut block">Layers (c)</label>
             <input
               id="cat-layers"
               type="number"
@@ -1771,7 +1761,7 @@
             />
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Vacuum (Å)</label>
+            <label for="cat-vac" class="text-xs text-mut block">Vacuum (Å)</label>
             <input
               id="cat-vac"
               type="number"
@@ -1783,7 +1773,7 @@
             />
           </div>
         </div>
-        <label class="flex items-center justify-between cursor-pointer text-[10.5px] text-sub">
+        <label class="flex items-center justify-between cursor-pointer text-xs text-sub">
           <span>Auto-fix bottom 50% layers (Selective Dynamics F F F)</span>
           <input id="cat-fix-bottom" type="checkbox" checked class="accent-blue-600" />
         </label>
@@ -1793,16 +1783,16 @@
       <!-- 2. OER / HER / CO2RR Adsorbate Placer -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">2. HER / OER Adsorbate Placer</span>
-          <span id="cat-site-badge" class="text-[9.5px] font-mono-code text-blue-500">Auto top-z</span>
+          <span class="text-xs font-bold text-main">2. HER / OER Adsorbate Placer</span>
+          <span id="cat-site-badge" class="text-xs font-mono-code text-blue-500">Auto top-z</span>
         </div>
-        <p class="text-[10px] text-mut leading-snug">
+        <p class="text-xs text-mut leading-snug">
           Click 1 atom (Top), 2 atoms (Bridge), or 3 atoms (Hollow) in 3D, or leave empty to target highest-z
           metal site.
         </p>
         <div class="grid grid-cols-2 gap-1.5">
           <div>
-            <label class="text-[9.5px] text-mut block">Height h (Å)</label>
+            <label for="cat-ads-h" class="text-xs text-mut block">Height h (Å)</label>
             <input
               id="cat-ads-h"
               type="number"
@@ -1814,7 +1804,7 @@
             />
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Azimuth (°)</label>
+            <label for="cat-ads-az" class="text-xs text-mut block">Azimuth (°)</label>
             <input
               id="cat-ads-az"
               type="number"
@@ -1827,33 +1817,31 @@
           </div>
         </div>
         <div>
-          <div class="text-[9.5px] font-semibold uppercase text-mut mb-1">
-            HER &amp; 4e⁻ OER Intermediates
-          </div>
+          <div class="text-xs font-semibold uppercase text-mut mb-1">HER &amp; 4e⁻ OER Intermediates</div>
           <div class="grid grid-cols-4 gap-1">
             <button
-              class="v-btn text-[10.5px] py-1 font-mono-code font-bold"
+              class="v-btn text-xs py-1 font-mono-code font-bold"
               data-adsorbate="H"
               title="HER intermediate (*H)"
             >
               *H
             </button>
             <button
-              class="v-btn text-[10.5px] py-1 font-mono-code font-bold text-rose-500"
+              class="v-btn text-xs py-1 font-mono-code font-bold text-rose-500"
               data-adsorbate="O"
               title="OER oxo (*O)"
             >
               *O
             </button>
             <button
-              class="v-btn text-[10.5px] py-1 font-mono-code font-bold text-blue-500"
+              class="v-btn text-xs py-1 font-mono-code font-bold text-blue-500"
               data-adsorbate="OH"
               title="OER hydroxyl (*OH)"
             >
               *OH
             </button>
             <button
-              class="v-btn text-[10.5px] py-1 font-mono-code font-bold text-purple-500"
+              class="v-btn text-xs py-1 font-mono-code font-bold text-purple-500"
               data-adsorbate="OOH"
               title="OER hydroperoxo (*OOH)"
             >
@@ -1862,15 +1850,15 @@
           </div>
         </div>
         <div>
-          <div class="text-[9.5px] font-semibold uppercase text-mut mb-1">CO₂RR / NRR / Solvent</div>
+          <div class="text-xs font-semibold uppercase text-mut mb-1">CO₂RR / NRR / Solvent</div>
           <div class="grid grid-cols-3 gap-1">
-            <button class="v-btn text-[10.5px] py-1 font-mono-code" data-adsorbate="CO">*CO</button>
-            <button class="v-btn text-[10.5px] py-1 font-mono-code" data-adsorbate="H2O">*H₂O</button>
-            <button class="v-btn text-[10.5px] py-1 font-mono-code" data-adsorbate="N2">*N₂</button>
+            <button class="v-btn text-xs py-1 font-mono-code" data-adsorbate="CO">*CO</button>
+            <button class="v-btn text-xs py-1 font-mono-code" data-adsorbate="H2O">*H₂O</button>
+            <button class="v-btn text-xs py-1 font-mono-code" data-adsorbate="N2">*N₂</button>
           </div>
         </div>
         <div
-          class="rounded border border-subtle p-1.5 text-[9.5px] font-mono-code text-sub leading-snug"
+          class="rounded border border-subtle p-1.5 text-xs font-mono-code text-sub leading-snug"
           style="background: var(--st-console-bg)"
         >
           <div><b>OER:</b> * → *OH → *O → *OOH → O₂ (η = max ΔGᵢ/e − 1.23 V)</div>
@@ -1884,17 +1872,17 @@
       <!-- 3. Heterostructure / Interface Stacker -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">3. Heterostructure Stacker</span>
+          <span class="text-xs font-bold text-main">3. Heterostructure Stacker</span>
           <span
             id="het-mismatch-badge"
-            class="text-[9.5px] font-mono-code text-emerald-600 dark:text-emerald-400"
+            class="text-xs font-mono-code text-emerald-600 dark:text-emerald-400"
           ></span>
         </div>
         <div>
-          <label class="text-[9.5px] text-mut block mb-0.5"
+          <label for="het-top-layer" class="text-xs text-mut block mb-0.5"
             >Top Overlayer (stacked onto current cell along c)</label
           >
-          <select id="het-top-layer" class="v-input w-full text-[10.5px]">
+          <select id="het-top-layer" class="v-input w-full text-xs">
             <option value="graphene">Graphene (2D C honeycomb)</option>
             <option value="mos2">MoS₂ Monolayer (2H)</option>
             <option value="nio_layer">NiO (001) Monolayer</option>
@@ -1904,13 +1892,14 @@
         </div>
         <textarea
           id="het-custom-poscar"
+          aria-label="Custom overlayer POSCAR"
           rows="4"
           placeholder="Paste 2nd POSCAR here for custom heterostructure..."
           class="code-area w-full hidden"
         ></textarea>
         <div class="grid grid-cols-2 gap-1.5">
           <div>
-            <label class="text-[9.5px] text-mut block">Interlayer d (Å)</label>
+            <label for="het-dint" class="text-xs text-mut block">Interlayer d (Å)</label>
             <input
               id="het-dint"
               type="number"
@@ -1922,7 +1911,7 @@
             />
           </div>
           <div>
-            <label class="text-[9.5px] text-mut block">Top Vacuum (Å)</label>
+            <label for="het-vac" class="text-xs text-mut block">Top Vacuum (Å)</label>
             <input
               id="het-vac"
               type="number"
@@ -1943,12 +1932,12 @@
     <!-- RIGHT TAB 2: SYMMETRY & CONTCAR STRUCTURAL ANALYSIS -->
     <div id="right-tab-symmetry" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
-        <div class="text-[11px] font-bold text-main">Utilities</div>
+        <div class="text-xs font-bold text-main">Utilities</div>
         <div class="grid grid-cols-2 gap-1">
           <button
             id="btn-util-xrd"
             type="button"
-            class="v-btn text-[10.5px] py-1"
+            class="v-btn text-xs py-1"
             title="Simulated powder X-ray pattern, Cu K-alpha1"
           >
             Powder XRD pattern
@@ -1956,7 +1945,7 @@
           <button
             id="btn-util-niggli"
             type="button"
-            class="v-btn text-[10.5px] py-1"
+            class="v-btn text-xs py-1"
             data-level-min="pro"
             title="Re-express the structure in its Niggli-reduced cell (same crystal, same atoms)"
           >
@@ -1971,14 +1960,14 @@
         aria-labelledby="asu-title"
         data-mode-only="crystal"
       >
-        <span id="asu-title" class="text-[11px] font-bold text-main block">Asymmetric unit</span>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <span id="asu-title" class="text-xs font-bold text-main block">Asymmetric unit</span>
+        <p class="text-xs text-sub leading-snug m-0">
           The symmetry-unique atoms, with their Wyckoff positions and site symmetry, found by the moyo
           symmetry library in this browser. The rest of the cell follows from them by the space-group
           operations.
         </p>
         <div class="flex items-center gap-1.5">
-          <label for="asu-prec" class="text-[10px] text-mut">Tolerance (Å)</label>
+          <label for="asu-prec" class="text-xs text-mut">Tolerance (Å)</label>
           <input
             id="asu-prec"
             type="number"
@@ -1988,11 +1977,11 @@
             value="0.001"
             class="v-input w-20 font-mono-code text-center"
           />
-          <button id="asu-run" type="button" class="v-btn v-btn-primary flex-1 text-[10.5px] py-1">
+          <button id="asu-run" type="button" class="v-btn v-btn-primary flex-1 text-xs py-1">
             Find the asymmetric unit
           </button>
         </div>
-        <p id="asu-out" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
+        <p id="asu-out" class="text-xs text-sub leading-snug m-0" aria-live="polite"></p>
         <div
           id="asu-table"
           class="ed-sites"
@@ -2002,19 +1991,19 @@
           hidden
         ></div>
         <div id="asu-actions" class="space-y-1.5" hidden>
-          <label class="flex items-center gap-1.5 text-[10.5px] text-sub">
+          <label class="flex items-center gap-1.5 text-xs text-sub">
             <input id="asu-only" type="checkbox" class="accent-blue-600" />
             Show only the asymmetric unit in the view
           </label>
-          <button id="asu-cif" type="button" class="v-btn w-full text-[10.5px] py-1">
+          <button id="asu-cif" type="button" class="v-btn w-full text-xs py-1">
             Download CIF with symmetry (standard cell, unique atoms only)
           </button>
-          <span class="text-[10.5px] font-semibold text-main block pt-1">Standardize the cell (D-147)</span>
+          <span class="text-xs font-semibold text-main block pt-1">Standardize the cell (D-147)</span>
           <div class="grid grid-cols-2 gap-1">
             <button
               id="std-conv"
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               title="The cell the space-group symbol and Wyckoff positions refer to"
             >
               Standard conventional
@@ -2022,14 +2011,14 @@
             <button
               id="std-prim"
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               title="The smallest cell, in the setting k-paths use"
             >
               Standard primitive
             </button>
           </div>
         </div>
-        <div id="std-out" class="text-[10.5px] text-sub leading-snug space-y-1" aria-live="polite"></div>
+        <div id="std-out" class="text-xs text-sub leading-snug space-y-1" aria-live="polite"></div>
       </section>
       <!-- Analysis (D-152): analysis.ts loaded on the first visit to this tab -->
       <section
@@ -2038,8 +2027,8 @@
         aria-labelledby="an-title"
         data-mode-only="crystal"
       >
-        <span id="an-title" class="text-[11px] font-bold text-main block">Structure factors and maps</span>
-        <div class="flex items-center gap-1.5 text-[11px]">
+        <span id="an-title" class="text-xs font-bold text-main block">Structure factors and maps</span>
+        <div class="flex items-center gap-1.5 text-xs">
           <label for="an-dmin" class="text-sub">d<sub>min</sub> (&Aring;)</label>
           <input
             id="an-dmin"
@@ -2050,17 +2039,15 @@
             value="1.0"
             class="v-input py-0.5 w-16 font-mono-code"
           />
-          <button id="an-sf-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Structure factors</button>
-          <button id="an-sf-csv" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>CSV</button>
+          <button id="an-sf-go" type="button" class="v-btn text-xs py-0.5 px-2">Structure factors</button>
+          <button id="an-sf-csv" type="button" class="v-btn text-xs py-0.5 px-2" disabled>CSV</button>
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button id="an-fourier" type="button" class="v-btn justify-center text-[11px]">Fourier map</button>
-          <button id="an-patterson" type="button" class="v-btn justify-center text-[11px]">
-            Patterson map
-          </button>
+          <button id="an-fourier" type="button" class="v-btn justify-center text-xs">Fourier map</button>
+          <button id="an-patterson" type="button" class="v-btn justify-center text-xs">Patterson map</button>
         </div>
-        <div id="an-sf-out" class="text-[10.5px] text-sub leading-snug space-y-1" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="an-sf-out" class="text-xs text-sub leading-snug space-y-1" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           X-ray structure factors F(hkl) of this structure (no temperature factor, full occupancy). The
           Fourier map sums them back into the electron density; the Patterson map uses |F|&sup2; alone, so its
           peaks sit at the vectors between atoms, as an experiment without phases would see. Both open in the
@@ -2074,29 +2061,25 @@
         data-mode-only="crystal"
       >
         <div class="flex items-center justify-between gap-2">
-          <span id="an-ew-title" class="text-[11px] font-bold text-main block">Madelung energy</span>
+          <span id="an-ew-title" class="text-xs font-bold text-main block">Madelung energy</span>
           <span
             class="heur-badge"
             title="The charges are formal oxidation states, a first guess you can change"
             >Heuristic</span
           >
         </div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <p class="text-xs text-mut leading-snug m-0">
           Ewald sum of point charges, one per element. The charges start as common oxidation states that make
           the cell neutral; change them if they are wrong.
         </p>
         <div id="an-q-list" class="flex flex-wrap gap-x-3 gap-y-1"></div>
         <div class="flex gap-1">
-          <button id="an-ew-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Calculate</button>
-          <button id="an-q-guess" type="button" class="v-btn text-[11px] py-0.5 px-2">
+          <button id="an-ew-go" type="button" class="v-btn text-xs py-0.5 px-2">Calculate</button>
+          <button id="an-q-guess" type="button" class="v-btn text-xs py-0.5 px-2">
             Guess the charges again
           </button>
         </div>
-        <div
-          id="an-ew-out"
-          class="text-[10.5px] text-sub font-mono-code leading-snug"
-          aria-live="polite"
-        ></div>
+        <div id="an-ew-out" class="text-xs text-sub font-mono-code leading-snug" aria-live="polite"></div>
       </section>
       <section
         id="cmp-card"
@@ -2104,10 +2087,10 @@
         aria-labelledby="cmp-title"
         data-mode-only="crystal"
       >
-        <span id="cmp-title" class="text-[11px] font-bold text-main block"
+        <span id="cmp-title" class="text-xs font-bold text-main block"
           >Compare with a reference structure</span
         >
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <p class="text-xs text-mut leading-snug m-0">
           Open the structure before the change (the POSCAR of a relaxation whose CONTCAR is open here). Each
           atom's displacement from its place there is drawn as an arrow and listed. The atoms must be the same
           and in the same order; a cell that changed is mapped onto this one first, so only the motion inside
@@ -2116,10 +2099,10 @@
         <input
           id="cmp-file"
           type="file"
-          class="text-[10.5px] text-sub w-full"
+          class="text-xs text-sub w-full"
           aria-label="Reference structure (POSCAR, CONTCAR, CIF or XYZ)"
         />
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <label class="flex items-center gap-1 text-sub"
             ><input id="cmp-arrows" type="checkbox" checked /> Draw the displacement arrows</label
           >
@@ -2134,15 +2117,15 @@
               value="5"
               class="v-input w-14 font-mono-code text-center"
           /></label>
-          <button id="cmp-clear" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>Clear</button>
+          <button id="cmp-clear" type="button" class="v-btn text-xs py-0.5 px-2" disabled>Clear</button>
         </div>
-        <div id="cmp-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <div id="cmp-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
         <div id="cmp-table"></div>
-        <button id="cmp-ws-go" type="button" class="v-btn text-[11px] py-0.5 px-2">
+        <button id="cmp-ws-go" type="button" class="v-btn text-xs py-0.5 px-2">
           Find vacancies and interstitials
         </button>
-        <div id="cmp-ws-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="cmp-ws-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           Wigner-Seitz analysis: with the perfect crystal as the reference, each atom here goes to its nearest
           reference site. An empty site is a vacancy, a second atom in a site an interstitial, and a lone atom
           of another element an antisite. The atom counts may differ; the reference cell is mapped onto this
@@ -2155,19 +2138,19 @@
         aria-labelledby="traj-title"
         data-mode-only="crystal"
       >
-        <span id="traj-title" class="text-[11px] font-bold text-main block">Trajectory (XDATCAR)</span>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <span id="traj-title" class="text-xs font-bold text-main block">Trajectory (XDATCAR)</span>
+        <p class="text-xs text-mut leading-snug m-0">
           Open the XDATCAR of a relaxation or a molecular dynamics run to step through its frames in the view.
           The first frame opens as the structure (one undo step); the others move its atoms without new undo
           steps. Atoms are drawn inside the cell as the file stores them, so an atom that leaves through one
           face comes back through the opposite one.
         </p>
-        <input id="traj-file" type="file" class="text-[10.5px] text-sub w-full" aria-label="XDATCAR file" />
-        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+        <input id="traj-file" type="file" class="text-xs text-sub w-full" aria-label="XDATCAR file" />
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-xs">
           <button
             id="traj-play"
             type="button"
-            class="v-btn text-[11px] py-0.5 px-2"
+            class="v-btn text-xs py-0.5 px-2"
             aria-pressed="false"
             disabled
           >
@@ -2185,7 +2168,7 @@
           />
           <span id="traj-pos" class="font-mono-code text-sub">0 / 0</span>
         </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <label class="flex items-center gap-1 text-sub"
             >Frames per second
             <input
@@ -2200,11 +2183,11 @@
           <label class="flex items-center gap-1 text-sub"
             ><input id="traj-loop" type="checkbox" checked /> Loop</label
           >
-          <button id="traj-ref" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>
+          <button id="traj-ref" type="button" class="v-btn text-xs py-0.5 px-2" disabled>
             Displacements from frame 1
           </button>
         </div>
-        <div id="traj-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <div id="traj-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
       </section>
       <section
         id="pd-card"
@@ -2213,21 +2196,21 @@
         data-mode-only="crystal"
       >
         <div class="flex items-center justify-between gap-2">
-          <span id="pd-title" class="text-[11px] font-bold text-main block">Polyhedron distortion</span>
+          <span id="pd-title" class="text-xs font-bold text-main block">Polyhedron distortion</span>
           <span
             class="heur-badge"
             title="The ligands are the atoms within a tolerance of the shortest distance"
             >Heuristic</span
           >
         </div>
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <label class="flex items-center gap-1 text-sub"
             >Centre
-            <select id="pd-centre" class="v-input py-0.5 text-[11px]"></select
+            <select id="pd-centre" class="v-input py-0.5 text-xs"></select
           ></label>
           <label class="flex items-center gap-1 text-sub"
             >Ligands
-            <select id="pd-ligand" class="v-input py-0.5 text-[11px]"></select
+            <select id="pd-ligand" class="v-input py-0.5 text-xs"></select
           ></label>
           <label class="flex items-center gap-1 text-sub"
             >Within
@@ -2242,10 +2225,10 @@
             />
             of the shortest</label
           >
-          <button id="pd-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Calculate</button>
+          <button id="pd-go" type="button" class="v-btn text-xs py-0.5 px-2">Calculate</button>
         </div>
-        <div id="pd-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="pd-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           For each centre atom, its ligands are the atoms within the set fraction of its shortest distance
           (0.2 means up to 1.2 times). D is Baur's distortion index (spread of the bond lengths), &lambda; the
           quadratic elongation and &sigma;&sup2; the bond-angle variance (both for tetrahedra and octahedra: 1
@@ -2258,23 +2241,23 @@
         aria-labelledby="ds-title"
         data-mode-only="crystal"
       >
-        <span id="ds-title" class="text-[11px] font-bold text-main block">Distributions</span>
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-          <select id="ds-kind" class="v-input py-0.5 text-[11px]" aria-label="Distribution">
+        <span id="ds-title" class="text-xs font-bold text-main block">Distributions</span>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <select id="ds-kind" class="v-input py-0.5 text-xs" aria-label="Distribution">
             <option value="rdf" selected>Radial distribution g(r)</option>
             <option value="len">Bond lengths</option>
             <option value="ang">Bond angles</option>
           </select>
           <label class="flex items-center gap-1 text-sub"
             ><span id="ds-a-label">From</span>
-            <select id="ds-a" class="v-input py-0.5 text-[11px]"></select
+            <select id="ds-a" class="v-input py-0.5 text-xs"></select
           ></label>
           <label class="flex items-center gap-1 text-sub"
             ><span id="ds-b-label">to</span>
-            <select id="ds-b" class="v-input py-0.5 text-[11px]"></select
+            <select id="ds-b" class="v-input py-0.5 text-xs"></select
           ></label>
         </div>
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <label class="flex items-center gap-1 text-sub"
             >Up to
             <input
@@ -2299,11 +2282,11 @@
               value="0.05"
               class="v-input w-14 font-mono-code text-center"
           /></label>
-          <button id="ds-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Plot</button>
+          <button id="ds-go" type="button" class="v-btn text-xs py-0.5 px-2">Plot</button>
         </div>
-        <div id="ds-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <div id="ds-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
         <div id="ds-plot" class="vol-plot"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <p class="text-xs text-mut leading-snug m-0">
           g(r) counts the atoms at each distance from the first element's atoms, over the periodic images, per
           unit of shell volume and of the second element's density: a crystal gives sharp peaks at its
           neighbour shells, a liquid tends to 1. Bond lengths count each pair once up to the distance; bond
@@ -2316,12 +2299,12 @@
         aria-labelledby="cna-title"
         data-mode-only="crystal"
       >
-        <span id="cna-title" class="text-[11px] font-bold text-main block"
+        <span id="cna-title" class="text-xs font-bold text-main block"
           >Local structure (common neighbours)</span
         >
-        <button id="cna-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Classify the atoms</button>
-        <div id="cna-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <button id="cna-go" type="button" class="v-btn text-xs py-0.5 px-2">Classify the atoms</button>
+        <div id="cna-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           Adaptive common neighbour analysis, as in OVITO: each atom is FCC, HCP, BCC or icosahedral when the
           bonds among its nearest neighbours have that lattice's pattern, else Other. Useful for metals, grain
           boundaries, stacking faults and clusters; atoms of ionic or covalent crystals (rock salt, diamond)
@@ -2334,28 +2317,23 @@
         aria-labelledby="shape-title"
         data-mode-only="crystal"
       >
-        <span id="shape-title" class="text-[11px] font-bold text-main block">Crystal shape (from faces)</span>
-        <label class="block text-[11px] text-sub" for="shape-faces"
+        <span id="shape-title" class="text-xs font-bold text-main block">Crystal shape (from faces)</span>
+        <label class="block text-xs text-sub" for="shape-faces"
           >Faces: h k l and the central distance, one per line</label
         >
-        <textarea
-          id="shape-faces"
-          rows="3"
-          class="v-input w-full font-mono-code text-[11px]"
-          spellcheck="false"
-        >
+        <textarea id="shape-faces" rows="3" class="v-input w-full font-mono-code text-xs" spellcheck="false">
 1 0 0 1
 1 1 1 1.1</textarea>
-        <label class="flex items-center gap-2 text-[11px] text-sub cursor-pointer">
+        <label class="flex items-center gap-2 text-xs text-sub cursor-pointer">
           <input id="shape-sym" type="checkbox" checked class="accent-blue-600" />
           Add the faces that the structure's symmetry makes equivalent
         </label>
         <div class="flex flex-wrap gap-1.5">
-          <button id="shape-go" type="button" class="v-btn text-[11px] py-0.5 px-2">Draw the shape</button>
-          <button id="shape-clear" type="button" class="v-btn text-[11px] py-0.5 px-2">Clear</button>
+          <button id="shape-go" type="button" class="v-btn text-xs py-0.5 px-2">Draw the shape</button>
+          <button id="shape-clear" type="button" class="v-btn text-xs py-0.5 px-2">Clear</button>
         </div>
-        <div id="shape-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="shape-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           Each face (hkl) is the plane normal to the reciprocal lattice vector of (hkl) at the given distance
           from the centre, and the shape is what lies inside every plane, as VESTA draws crystal shapes. With
           the distances in proportion to surface energies from slab calculations (eV/Å² or J/m²), it is the
@@ -2368,22 +2346,22 @@
         aria-labelledby="ell-title"
         data-mode-only="crystal"
       >
-        <span id="ell-title" class="text-[11px] font-bold text-main block">Thermal ellipsoids</span>
-        <label class="flex items-center gap-2 text-[11px] text-sub cursor-pointer">
+        <span id="ell-title" class="text-xs font-bold text-main block">Thermal ellipsoids</span>
+        <label class="flex items-center gap-2 text-xs text-sub cursor-pointer">
           <input id="ell-show" type="checkbox" class="accent-blue-600" />
           Draw atoms with displacement parameters as ellipsoids
         </label>
-        <label class="flex items-center gap-2 text-[11px] text-sub" for="ell-prob"
+        <label class="flex items-center gap-2 text-xs text-sub" for="ell-prob"
           >Probability
-          <select id="ell-prob" class="v-input py-0.5 text-[11px]">
+          <select id="ell-prob" class="v-input py-0.5 text-xs">
             <option value="0.3">30%</option>
             <option value="0.5" selected>50%</option>
             <option value="0.9">90%</option>
             <option value="0.99">99%</option>
           </select>
         </label>
-        <div id="ell-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="ell-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           Each ellipsoid holds its atom with the chosen probability, from the anisotropic (U or B) or
           isotropic displacement parameters of a CIF, as ORTEP and VESTA draw them. VASP writes no
           displacement parameters, so this is for CIFs from diffraction or from a phonon calculation.
@@ -2393,11 +2371,11 @@
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <div class="text-[11px] font-bold text-main">Space Group &amp; CONTCAR Analysis</div>
-            <div class="text-[10px] text-mut">IT #1–230, Wyckoff, ECoN, Bonds &amp; XRD</div>
+            <div class="text-xs font-bold text-main">Space Group &amp; CONTCAR Analysis</div>
+            <div class="text-xs text-mut">Space group from moyo, sites, ECoN, bonds &amp; XRD</div>
           </div>
           <div class="flex items-center gap-1">
-            <span class="text-[10px] text-mut">tol</span>
+            <span class="text-xs text-mut">tol</span>
             <input
               id="sym-tol"
               aria-label="Symmetry tolerance"
@@ -2423,7 +2401,7 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-2 gap-y-1 text-[11px] pt-1 border-t border-subtle">
+        <div class="grid grid-cols-2 gap-y-1 text-xs pt-1 border-t border-subtle">
           <span class="text-mut">Space Group (IT)</span
           ><span id="sym-sg" class="font-mono-code font-bold text-right text-blue-500">-</span>
           <span class="text-mut">Crystal System</span
@@ -2441,7 +2419,7 @@
         <!-- Multi-Tolerance Symmetry Breaking Detector (spglib / pymatgen style) -->
         <div
           id="sym-breaking-box"
-          class="hidden rounded border border-amber-500/50 bg-amber-500/10 p-1.5 text-[10px] leading-snug space-y-0.5"
+          class="hidden rounded border border-amber-500/50 bg-amber-500/10 p-1.5 text-xs leading-snug space-y-0.5"
         >
           <div class="font-bold text-amber-600 dark:text-amber-400">
             Symmetry Breaking Detected (symprec scan)
@@ -2449,47 +2427,65 @@
           <div id="sym-breaking-text" class="font-mono-code text-main"></div>
         </div>
         <div class="pt-1 border-t border-subtle">
-          <div class="text-[9.5px] text-mut mb-1">symprec Tolerance Scan (click to switch):</div>
-          <div id="sym-tol-ladder" class="grid grid-cols-3 gap-1 font-mono-code text-[9.5px]"></div>
+          <div class="text-xs text-mut mb-1">symprec Tolerance Scan (click to switch):</div>
+          <div id="sym-tol-ladder" class="grid grid-cols-3 gap-1 font-mono-code text-xs"></div>
         </div>
       </div>
 
-      <!-- Wyckoff Positions & Coordinates -->
+      <!-- Equivalent sites (grouping from the Builder's own operation search; Wyckoff letters are in the asymmetric unit tool) -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Wyckoff Coordinates</span>
-          <span id="sym-orbit-count" class="text-[10px] font-mono-code text-mut">0 sites</span>
+          <span class="text-xs font-bold text-main"
+            >Equivalent sites <span class="heur-badge">Heuristic</span></span
+          >
+          <span id="sym-orbit-count" class="text-xs font-mono-code text-mut">0 sites</span>
         </div>
-        <div id="sym-orbits-list" class="space-y-1 max-h-36 overflow-y-auto text-[10px]"></div>
+        <p class="text-xs text-mut m-0">
+          Atoms grouped by the Builder's own operation search, for the coordination analysis below. The
+          Wyckoff letters are in the asymmetric unit above.
+        </p>
+        <div
+          id="sym-orbits-list"
+          class="space-y-1 max-h-36 overflow-y-auto text-xs"
+          role="region"
+          aria-label="Symmetry sites"
+          tabindex="0"
+        ></div>
       </div>
 
       <!-- Effective Coordination Number (ECoN) & Local Distortion -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Fractional CN (Hoppe ECoN) &amp; Bonds</span>
-          <span class="text-[9.5px] text-mut">per Wyckoff site</span>
+          <span class="text-xs font-bold text-main">Fractional CN (Hoppe ECoN) &amp; Bonds</span>
+          <span class="text-xs text-mut">per site</span>
         </div>
-        <div id="econ-list" class="space-y-1 max-h-40 overflow-y-auto text-[10px] font-mono-code"></div>
+        <div
+          id="econ-list"
+          class="space-y-1 max-h-40 overflow-y-auto text-xs font-mono-code"
+          role="region"
+          aria-label="Coordination number and bonds per site"
+          tabindex="0"
+        ></div>
       </div>
 
       <!-- Pairwise NN Bond Distances -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
-        <div class="text-[11px] font-bold text-main">Nearest-Neighbor Pair Distances (PBC)</div>
+        <div class="text-xs font-bold text-main">Nearest-Neighbor Pair Distances (PBC)</div>
         <div
           id="nn-pairs-list"
-          class="space-y-0.5 max-h-28 overflow-y-auto text-[10px] font-mono-code text-sub"
+          class="space-y-0.5 max-h-28 overflow-y-auto text-xs font-mono-code text-sub"
         ></div>
       </div>
 
       <!-- Band k-path: computed by the site's k-path tool on the standardized cell (D-108) -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
-        <span class="text-[11px] font-bold text-main">Band structure k-path</span>
-        <p class="text-[10px] leading-snug text-sub">
+        <span class="text-xs font-bold text-main">Band structure k-path</span>
+        <p class="text-xs leading-snug text-sub">
           A band path is only right for the standardized cell it was made for. The k-path tool standardizes
           this structure, gives the HPKOT or Setyawan-Curtarolo path (tested on 39 structures) and writes the
           matching POSCAR and KPOINTS.
         </p>
-        <button type="button" id="btn-send-kpath" class="v-btn w-full text-[10.5px] py-1">
+        <button type="button" id="btn-send-kpath" class="v-btn w-full text-xs py-1">
           Get the band path in the k-path tool
         </button>
       </div>
@@ -2499,15 +2495,15 @@
     <div id="right-tab-magnetic" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">VASP Magnetism Mode</span>
+          <span class="text-xs font-bold text-main">VASP Magnetism Mode</span>
           <div class="flex rounded overflow-hidden border border-theme">
             <button
               id="btn-mag-col"
-              class="px-2 py-0.5 text-[10.5px] font-semibold bg-blue-600 text-on-accent cursor-pointer"
+              class="px-2 py-0.5 text-xs font-semibold bg-blue-600 text-on-accent cursor-pointer"
             >
               Collinear
             </button>
-            <button id="btn-mag-ncol" class="px-2 py-0.5 text-[10.5px] font-semibold text-sub cursor-pointer">
+            <button id="btn-mag-ncol" class="px-2 py-0.5 text-xs font-semibold text-sub cursor-pointer">
               Non-Collinear
             </button>
           </div>
@@ -2516,14 +2512,14 @@
         <!-- Orderings (FM, A, C, G, rock-salt II) are built here on the 3D cell, with the site's tested ordering code (D-127) -->
         <div id="mag-order-card" class="space-y-1.5" data-mode-only="crystal">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] font-semibold uppercase text-mut">Magnetic ordering</span>
+            <span class="text-xs font-semibold uppercase text-mut">Magnetic ordering</span>
             <a
-              class="text-[10px] text-blue-500 hover:underline"
+              class="text-xs text-blue-500 hover:underline"
               href="/handbook/05-practical-choices/magnetic-orderings/"
               >What FM, A, C, G mean</a
             >
           </div>
-          <div class="text-[9.5px] text-mut">Same ordering on every ticked element:</div>
+          <div class="text-xs text-mut">Same ordering on every ticked element:</div>
           <div
             class="grid grid-cols-5 gap-1"
             role="group"
@@ -2531,7 +2527,7 @@
           >
             <button
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               data-order="FM"
               title="Ferromagnetic: every magnetic site up"
             >
@@ -2539,7 +2535,7 @@
             </button>
             <button
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               data-order="A"
               title="A-type: ferromagnetic planes, stacked up, down, up along one axis"
             >
@@ -2547,7 +2543,7 @@
             </button>
             <button
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               data-order="C"
               title="C-type: ferromagnetic chains along one axis, antiparallel to their neighbours"
             >
@@ -2555,7 +2551,7 @@
             </button>
             <button
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               data-order="G"
               title="G-type: every nearest magnetic neighbour antiparallel"
             >
@@ -2563,7 +2559,7 @@
             </button>
             <button
               type="button"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               data-order="RS2"
               title="Rock-salt type II: ferromagnetic (111) planes stacked antiparallel, as in NiO and MnO"
             >
@@ -2571,9 +2567,9 @@
             </button>
           </div>
           <div class="grid grid-cols-2 gap-1.5">
-            <label class="text-[9.5px] text-mut block"
+            <label class="text-xs text-mut block"
               >Cell
-              <select id="mag-order-cell" class="v-input w-full text-[10.5px]">
+              <select id="mag-order-cell" class="v-input w-full text-xs">
                 <option value="minimal">Smallest</option>
                 <option value="common" title="One cell that holds FM, A, C and G, so their energies compare">
                   Shared FM/A/C/G
@@ -2581,9 +2577,9 @@
                 <option value="as-given">Keep this cell</option>
               </select></label
             >
-            <label class="text-[9.5px] text-mut block"
+            <label class="text-xs text-mut block"
               >A / C axis
-              <select id="mag-order-axis" class="v-input w-full text-[10.5px]">
+              <select id="mag-order-axis" class="v-input w-full text-xs">
                 <option value="auto">Automatic</option>
                 <option value="0">First grid axis</option>
                 <option value="1">Second grid axis</option>
@@ -2592,42 +2588,33 @@
             >
           </div>
           <div>
-            <div class="text-[9.5px] text-mut">
+            <div class="text-xs text-mut">
               Or one ordering per element (for example G on Cu and G on Nd). A negative moment flips that
               element's sublattice.
             </div>
-            <div class="grid grid-cols-[1fr_4.5rem_4rem] gap-1 text-[9px] text-mut pt-0.5" aria-hidden="true">
+            <div class="grid grid-cols-[1fr_4.5rem_4rem] gap-1 text-xs text-mut pt-0.5" aria-hidden="true">
               <span>Element</span><span>Ordering</span><span>Moment (μB)</span>
             </div>
             <div id="mag-order-els" class="space-y-1"></div>
-            <button
-              type="button"
-              id="mag-order-build"
-              class="v-btn v-btn-primary w-full text-[10.5px] py-1 mt-1"
-            >
+            <button type="button" id="mag-order-build" class="v-btn v-btn-primary w-full text-xs py-1 mt-1">
               Build these orderings
             </button>
-            <button type="button" id="mag-order-mp" class="text-[10px] text-blue-500 hover:underline">
+            <button type="button" id="mag-order-mp" class="text-xs text-blue-500 hover:underline">
               Fill Materials Project starting moments
             </button>
           </div>
-          <p
-            id="mag-order-status"
-            class="text-[10px] leading-snug text-sub"
-            role="status"
-            aria-live="polite"
-          ></p>
-          <details id="mag-order-notes" class="text-[10px] text-sub leading-snug" hidden>
+          <p id="mag-order-status" class="text-xs leading-snug text-sub" role="status" aria-live="polite"></p>
+          <details id="mag-order-notes" class="text-xs text-sub leading-snug" hidden>
             <summary class="cursor-pointer text-mut">Notes on this ordering</summary>
             <ul class="list-disc pl-4 space-y-0.5 pt-0.5"></ul>
           </details>
-          <button type="button" id="mag-order-parent" class="v-btn w-full text-[10.5px] py-1" hidden>
+          <button type="button" id="mag-order-parent" class="v-btn w-full text-xs py-1" hidden>
             Back to the parent cell
           </button>
           <button
             type="button"
             id="btn-mag-to-tool"
-            class="text-[10px] text-blue-500 hover:underline text-left"
+            class="text-xs text-blue-500 hover:underline text-left"
             title="Enumerate every distinct ordering, analyse finished runs and fit exchange constants in the Magnetic tool"
           >
             Enumerate all orderings or fit J in the Magnetic tool
@@ -2636,12 +2623,12 @@
             <button
               type="button"
               id="btn-mag-120"
-              class="v-btn text-[10.5px] py-1"
+              class="v-btn text-xs py-1"
               title="Heuristic: rotates the moments of the magnetic atoms by 0, 120 and 240 degrees in the xy plane, in atom order. Uses the length of the vector below."
             >
               120° in-plane start
             </button>
-            <button type="button" id="btn-mag-zero" class="v-btn text-[10.5px] py-1 text-red-500">
+            <button type="button" id="btn-mag-zero" class="v-btn text-xs py-1 text-red-500">
               Zero all moments
             </button>
           </div>
@@ -2649,23 +2636,23 @@
 
         <!-- Assign to Species or Selected -->
         <div class="border-t border-subtle pt-2 space-y-1.5">
-          <div class="text-[10px] font-semibold uppercase text-mut">Assign Vector (μB)</div>
+          <div class="text-xs font-semibold uppercase text-mut">Assign Vector (μB)</div>
           <div class="flex gap-1.5">
-            <select id="mag-target" class="v-input flex-1 text-[11px]">
+            <select id="mag-target" aria-label="Assign the moment to" class="v-input flex-1 text-xs">
               <option value="selected">Selected Atoms</option>
             </select>
           </div>
           <div class="grid grid-cols-3 gap-1.5 font-mono-code">
             <div>
-              <label class="text-[9.5px] text-mut block">mx</label>
+              <label for="mag-mx" class="text-xs text-mut block">mx</label>
               <input id="mag-mx" type="number" step="0.5" value="0" class="v-input w-full text-center" />
             </div>
             <div>
-              <label class="text-[9.5px] text-mut block">my</label>
+              <label for="mag-my" class="text-xs text-mut block">my</label>
               <input id="mag-my" type="number" step="0.5" value="0" class="v-input w-full text-center" />
             </div>
             <div>
-              <label class="text-[9.5px] text-mut block">mz</label>
+              <label for="mag-mz" class="text-xs text-mut block">mz</label>
               <input id="mag-mz" type="number" step="0.5" value="3.0" class="v-input w-full text-center" />
             </div>
           </div>
@@ -2676,9 +2663,9 @@
       <!-- 3D Vector Appearance -->
       <div class="card-bg border border-subtle rounded-md p-2 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-semibold uppercase text-mut">3D Vector Style</span>
+          <span class="text-xs font-semibold uppercase text-mut">3D Vector Style</span>
           <div class="flex items-center gap-2">
-            <label class="flex items-center gap-1 text-[10px] text-sub"
+            <label class="flex items-center gap-1 text-xs text-sub"
               >Up
               <input
                 id="col-mag-up"
@@ -2686,7 +2673,7 @@
                 value="#e11d48"
                 class="w-4 h-4 border-0 bg-transparent cursor-pointer"
             /></label>
-            <label class="flex items-center gap-1 text-[10px] text-sub"
+            <label class="flex items-center gap-1 text-xs text-sub"
               >Dn
               <input
                 id="col-mag-dn"
@@ -2698,7 +2685,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2 items-center">
           <div>
-            <div class="flex justify-between text-[10px]">
+            <div class="flex justify-between text-xs">
               <span class="text-sub">Length Scale</span
               ><span id="val-vec-scale" class="font-mono-code text-mut">0.95</span>
             </div>
@@ -2714,7 +2701,7 @@
             />
           </div>
           <div>
-            <div class="flex justify-between text-[10px]">
+            <div class="flex justify-between text-xs">
               <span class="text-sub">Visual Tilt</span
               ><span id="val-vec-tilt" class="font-mono-code text-blue-500 font-semibold">45°</span>
             </div>
@@ -2730,11 +2717,11 @@
             />
           </div>
         </div>
-        <div class="text-[9.5px] text-mut leading-tight">
+        <div class="text-xs text-mut leading-tight">
           45° visual tilt keeps collinear arrows clear of vertical [001] bonds while preserving exact VASP
           MAGMOM values.
         </div>
-        <label class="flex items-center justify-between gap-2 text-[10px] text-sub cursor-pointer">
+        <label class="flex items-center justify-between gap-2 text-xs text-sub cursor-pointer">
           <span>Arrow length follows |m| (off: every arrow the same size)</span>
           <input id="chk-vec-by-moment" type="checkbox" class="accent-blue-600" />
         </label>
@@ -2743,26 +2730,23 @@
       <!-- Atom Spin Quick Flip List -->
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1">
         <div class="flex justify-between items-center">
-          <span class="text-[10px] font-semibold uppercase text-mut">Atom Spins (Click ± to Flip)</span>
-          <span id="mag-total-net" class="font-mono-code text-[10px] text-blue-500">Net: 0.0 μB</span>
+          <span class="text-xs font-semibold uppercase text-mut">Atom Spins (Click ± to Flip)</span>
+          <span id="mag-total-net" class="font-mono-code text-xs text-blue-500">Net: 0.0 μB</span>
         </div>
-        <div
-          id="mag-atom-list"
-          class="max-h-32 overflow-y-auto space-y-0.5 text-[10.5px] font-mono-code"
-        ></div>
+        <div id="mag-atom-list" class="max-h-32 overflow-y-auto space-y-0.5 text-xs font-mono-code"></div>
       </div>
 
       <!-- Generated MAGMOM Tag -->
       <div class="card-bg border border-subtle rounded-md p-2 space-y-1">
         <div class="flex items-center justify-between">
-          <span class="text-[10.5px] font-bold text-main">VASP INCAR MAGMOM</span>
+          <span class="text-xs font-bold text-main">VASP INCAR MAGMOM</span>
           <span class="flex gap-1">
-            <button id="btn-copy-magmom" class="v-btn py-0.5 px-2 text-[10px]">
+            <button id="btn-copy-magmom" class="v-btn py-0.5 px-2 text-xs">
               <i data-lucide="copy" class="w-3 h-3"></i> Copy
             </button>
             <button
               id="btn-mcif-magnetic"
-              class="v-btn py-0.5 px-2 text-[10px]"
+              class="v-btn py-0.5 px-2 text-xs"
               title="Magnetic CIF with the moments, opens in VESTA with arrows"
             >
               <i data-lucide="download" class="w-3 h-3"></i> For VESTA (.mcif)
@@ -2789,10 +2773,10 @@
         aria-labelledby="ed-title"
       >
         <div class="flex items-center justify-between">
-          <span id="ed-title" class="text-[11px] font-bold text-main">Structure parameters</span>
-          <span id="ed-mode" class="text-[10px] text-mut"></span>
+          <span id="ed-title" class="text-xs font-bold text-main">Structure parameters</span>
+          <span id="ed-mode" class="text-xs text-mut"></span>
         </div>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <p class="text-xs text-sub leading-snug m-0">
           Type a value and press Enter. Each change is one undo step (Ctrl+Z). With Linked on, a row is a
           whole symmetry site and its equivalent atoms follow; with P1, a row is one atom.
         </p>
@@ -2834,12 +2818,7 @@
               class="v-input w-full font-mono-code"
           /></label>
         </div>
-        <button
-          id="ed-cell-apply"
-          type="button"
-          class="v-btn w-full text-[10.5px] py-1"
-          data-mode-only="crystal"
-        >
+        <button id="ed-cell-apply" type="button" class="v-btn w-full text-xs py-1" data-mode-only="crystal">
           Apply cell (atoms keep their fractional positions)
         </button>
         <input
@@ -2847,23 +2826,22 @@
           type="text"
           placeholder="Filter sites (e.g. O)"
           aria-label="Filter the sites by element or label"
-          class="v-input w-full py-0.5 text-[10.5px]"
+          class="v-input w-full py-0.5 text-xs"
         />
         <div id="ed-sites" class="ed-sites" role="region" aria-label="Sites" tabindex="0"></div>
-        <p id="ed-occ-note" class="text-[10.5px] text-amber-600 leading-snug m-0 hidden"></p>
+        <p id="ed-occ-note" class="text-xs text-amber-600 leading-snug m-0 hidden"></p>
       </section>
 
       <!-- Edit Selected -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Defect / Substitution Editor</span>
-          <button id="btn-sort-species" class="text-[10.5px] text-blue-500 hover:underline">
-            Sort by Species
-          </button>
+          <span class="text-xs font-bold text-main">Defect / Substitution Editor</span>
+          <button id="btn-sort-species" class="text-xs text-blue-500 hover:underline">Sort by Species</button>
         </div>
         <div class="flex gap-1.5">
           <input
             id="edit-el-input"
+            aria-label="New element for the selected atoms"
             type="text"
             placeholder="Element (e.g. Co)"
             class="v-input flex-1 font-mono-code"
@@ -2878,7 +2856,7 @@
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
         </div>
-        <p id="delete-hint" class="text-[10px] text-mut leading-snug">
+        <p id="delete-hint" class="text-xs text-mut leading-snug">
           Click an atom in the view, or drag a box with the region tool. With Linked (bottom bar) Delete, a
           new element and Move act on the whole symmetry site (its other atoms show a faint ring), as in
           VESTA; switch to P1 to edit one atom on its own. Ctrl+Z undoes any edit.
@@ -2921,15 +2899,127 @@
         </div>
       </div>
 
+      <!-- Build and transform (buildTools.ts, D-176): bonded atom, rotate, mirror, snap, duplicate. -->
+      <section
+        id="build-card"
+        class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
+        aria-labelledby="build-card-title"
+      >
+        <div id="build-card-title" class="text-xs font-bold text-main">Build and transform</div>
+        <p class="text-xs text-mut leading-snug m-0">
+          These act on the selected atoms only, also with Linked on, and each is one undo step. Right-click
+          the view (or press the Menu key on it) for the same actions; Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+D
+          select all, copy, paste and duplicate, and Ctrl+arrows move the selection in the screen plane (0.1
+          Å, with Shift 0.5 Å).
+        </p>
+        <div class="space-y-1" role="group" aria-label="Add an atom bonded to the selected atom">
+          <div class="text-xs text-mut">
+            Add an atom bonded to the selected atom, on its open side
+            <span class="heur-badge">Heuristic</span>
+          </div>
+          <div class="flex gap-1.5 font-mono-code">
+            <input
+              id="bt-bond-el"
+              type="text"
+              placeholder="O"
+              class="v-input w-14"
+              aria-label="Element of the new atom"
+            />
+            <input
+              id="bt-bond-len"
+              type="number"
+              step="0.01"
+              min="0.1"
+              max="9.99"
+              class="v-input flex-1"
+              aria-label="Bond length (Å)"
+              title="Bond length in Å; filled from the covalent radii (Cordero), a rule of thumb"
+            />
+            <button
+              id="bt-bond-auto"
+              type="button"
+              class="v-btn"
+              title="Fill the length from the covalent radii again"
+            >
+              Auto
+            </button>
+            <button id="bt-bond-add" type="button" class="v-btn v-btn-primary">Add</button>
+          </div>
+          <p class="text-xs text-mut leading-snug m-0">
+            The length starts as the sum of covalent radii, a single-bond guess; relax the structure in VASP.
+          </p>
+        </div>
+        <div class="grid grid-cols-4 gap-1 items-center" role="group" aria-label="Rotate the selection">
+          <span class="text-xs text-mut">Rotate</span>
+          <select id="bt-rot-axis" class="v-input py-0.5 px-1 text-xs" aria-label="Rotation axis">
+            <option value="x">about x</option>
+            <option value="y">about y</option>
+            <option value="z" selected>about z</option>
+            <option value="a">about a</option>
+            <option value="b">about b</option>
+            <option value="c">about c</option>
+            <option value="view">about the view axis</option>
+          </select>
+          <input
+            id="bt-rot-angle"
+            type="number"
+            step="15"
+            value="90"
+            class="v-input font-mono-code"
+            aria-label="Rotation angle in degrees"
+          />
+          <button id="bt-rotate" type="button" class="v-btn">Rotate</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1 items-center" role="group" aria-label="Mirror the selection">
+          <span class="text-xs text-mut">Mirror</span>
+          <select
+            id="bt-mir-axis"
+            class="v-input py-0.5 px-1 text-xs col-span-2"
+            aria-label="Normal of the mirror plane"
+          >
+            <option value="x">plane normal to x</option>
+            <option value="y">plane normal to y</option>
+            <option value="z" selected>plane normal to z</option>
+            <option value="view">plane facing the view</option>
+          </select>
+          <button id="bt-mirror" type="button" class="v-btn">Mirror</button>
+        </div>
+        <div
+          class="grid grid-cols-4 gap-1 items-center"
+          role="group"
+          aria-label="Snap the selection to a grid"
+        >
+          <span class="text-xs text-mut">Snap</span>
+          <select
+            id="bt-snap"
+            class="v-input py-0.5 px-1 text-xs col-span-2"
+            aria-label="Grid of fractional coordinates"
+          >
+            <option value="2">to halves</option>
+            <option value="4">to quarters</option>
+            <option value="8">to eighths</option>
+            <option value="12" selected>to twelfths</option>
+            <option value="24">to 1/24</option>
+          </select>
+          <button id="bt-snap-run" type="button" class="v-btn">Snap</button>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-mut">Copies sit beside the originals, along the screen's right.</span>
+          <button id="bt-duplicate" type="button" class="v-btn" title="Duplicate the selected atoms (Ctrl+D)">
+            Duplicate
+          </button>
+        </div>
+      </section>
+
       <!-- Design a new material (D-129): doping, strain, rattle. Geometry only; relax the result in VASP. -->
       <div
         data-level-min="intermediate"
         class="card-bg border border-subtle rounded-md p-2.5 space-y-2"
         id="design-card"
       >
-        <div class="text-[11px] font-bold text-main">Design: dope, strain, rattle</div>
+        <div class="text-xs font-bold text-main">Design: dope, strain, rattle</div>
         <div class="space-y-1">
-          <div class="text-[9.5px] text-mut">
+          <div class="text-xs text-mut">
             Replace some sites of one element (random, reproducible with the seed)
           </div>
           <div class="grid grid-cols-4 gap-1 font-mono-code">
@@ -2965,12 +3055,10 @@
               aria-label="Random seed"
             />
           </div>
-          <button type="button" id="btn-dope" class="v-btn w-full text-[10.5px] py-1">Dope</button>
+          <button type="button" id="btn-dope" class="v-btn w-full text-xs py-1">Dope</button>
         </div>
         <div class="space-y-1">
-          <div class="text-[9.5px] text-mut">
-            Strain a, b, c (%; positive stretches, atoms follow the cell)
-          </div>
+          <div class="text-xs text-mut">Strain a, b, c (%; positive stretches, atoms follow the cell)</div>
           <div class="grid grid-cols-3 gap-1 font-mono-code">
             <input
               id="strain-a"
@@ -2997,10 +3085,10 @@
               aria-label="Strain along c in percent"
             />
           </div>
-          <button type="button" id="btn-strain" class="v-btn w-full text-[10.5px] py-1">Apply strain</button>
+          <button type="button" id="btn-strain" class="v-btn w-full text-xs py-1">Apply strain</button>
         </div>
         <div class="space-y-1">
-          <div class="text-[9.5px] text-mut">
+          <div class="text-xs text-mut">
             Rattle: move every atom randomly by up to (Å), to break symmetry before a relaxation
           </div>
           <div class="grid grid-cols-3 gap-1 font-mono-code">
@@ -3022,15 +3110,15 @@
               class="v-input text-center"
               aria-label="Random seed"
             />
-            <button type="button" id="btn-rattle" class="v-btn text-[10.5px] py-1">Rattle</button>
+            <button type="button" id="btn-rattle" class="v-btn text-xs py-1">Rattle</button>
           </div>
         </div>
-        <p id="design-status" class="text-[10px] text-sub leading-snug" role="status" aria-live="polite"></p>
+        <p id="design-status" class="text-xs text-sub leading-snug" role="status" aria-live="polite"></p>
       </div>
 
       <!-- Add Interstitial Atom -->
       <div data-level-min="intermediate" class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
-        <div class="text-[11px] font-bold text-main">Add Atom / Interstitial (Fractional)</div>
+        <div class="text-xs font-bold text-main">Add Atom / Interstitial (Fractional)</div>
         <div class="grid grid-cols-4 gap-1 font-mono-code">
           <input
             id="add-el"
@@ -3071,17 +3159,18 @@
       <!-- Atom Table -->
       <div class="card-bg border border-subtle rounded-md p-2 flex flex-col min-h-0">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[10.5px] font-semibold uppercase text-mut">Atom Table</span>
+          <span class="text-xs font-semibold uppercase text-mut">Atom Table</span>
           <input
             id="atom-filter"
+            aria-label="Filter the atom table"
             type="text"
             placeholder="Filter (e.g. Ni)"
-            class="v-input w-24 py-0.5 text-[10.5px]"
+            class="v-input w-24 py-0.5 text-xs"
           />
         </div>
         <div
           id="atoms-table-body"
-          class="max-h-64 overflow-y-auto divide-y divide-[var(--st-border-subtle)] font-mono-code text-[10.5px]"
+          class="max-h-64 overflow-y-auto divide-y divide-[var(--st-border-subtle)] font-mono-code text-xs"
         ></div>
       </div>
     </div>
@@ -3089,8 +3178,8 @@
     <!-- RIGHT TAB 4b: VOLUME (CHGCAR, PARCHG, AECCAR, ELFCAR, LOCPOT: isosurfaces, slices, profiles, integrals; volume.ts, D-144) -->
     <div id="right-tab-volume" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">Open a volumetric file</span>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <span class="text-xs font-bold text-main block">Open a volumetric file</span>
+        <p class="text-xs text-sub leading-snug m-0">
           CHGCAR, CHG, PARCHG or AECCAR (charge), ELFCAR (electron localization) or LOCPOT (potential). The
           file is read in this browser and never uploaded. Its structure replaces the one in the view (Ctrl+Z
           brings the old one back).
@@ -3099,24 +3188,24 @@
           <input
             id="vol-file"
             type="file"
-            class="text-[10.5px] text-sub w-full"
+            class="text-xs text-sub w-full"
             aria-label="Volumetric file (CHGCAR, PARCHG, ELFCAR or LOCPOT)"
           />
-          <select id="vol-kind" class="v-input py-0.5 text-[11px]" aria-label="What the file holds">
+          <select id="vol-kind" class="v-input py-0.5 text-xs" aria-label="What the file holds">
             <option value="auto">Type from name</option>
             <option value="charge">Charge density</option>
             <option value="elf">ELF</option>
             <option value="potential">Potential (eV)</option>
           </select>
         </div>
-        <div id="vol-info" class="text-[10.5px] text-sub font-mono-code leading-snug" aria-live="polite">
+        <div id="vol-info" class="text-xs text-sub font-mono-code leading-snug" aria-live="polite">
           No file open.
         </div>
-        <label class="flex items-center justify-between gap-2 text-[11px] text-sub"
+        <label class="flex items-center justify-between gap-2 text-xs text-sub"
           >Field
           <select
             id="vol-field"
-            class="v-input py-0.5 text-[11px] w-48"
+            class="v-input py-0.5 text-xs w-48"
             aria-label="Field to show"
             disabled
           ></select
@@ -3124,8 +3213,8 @@
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-op-card">
-        <span class="text-[11px] font-bold text-main block">Subtract or add a second file</span>
-        <p class="text-[10.5px] text-sub leading-snug m-0">
+        <span class="text-xs font-bold text-main block">Subtract or add a second file</span>
+        <p class="text-xs text-sub leading-snug m-0">
           A charge density difference: open CHGCAR of the whole system, then subtract the CHGCAR of each part
           (same cell, same FFT grid, atoms in the same places). The shown field of the second file is
           subtracted from the shown field here, point by point; the result replaces it and can be subtracted
@@ -3135,13 +3224,13 @@
           <input
             id="vol-file2"
             type="file"
-            class="text-[10.5px] text-sub w-full"
+            class="text-xs text-sub w-full"
             aria-label="Second volumetric file of the same kind"
             disabled
           />
           <select
             id="vol-op"
-            class="v-input py-0.5 text-[11px]"
+            class="v-input py-0.5 text-xs"
             aria-label="Operation with the second file"
             disabled
           >
@@ -3149,31 +3238,29 @@
             <option value="1">Add it</option>
           </select>
         </div>
-        <div id="vol-op-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
+        <div id="vol-op-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-save-card">
-        <span class="text-[11px] font-bold text-main block">Save the shown field</span>
-        <div class="flex items-center gap-1.5 text-[11px]">
-          <select id="vol-save-fmt" class="v-input py-0.5 text-[11px]" aria-label="File format" disabled>
+        <span class="text-xs font-bold text-main block">Save the shown field</span>
+        <div class="flex items-center gap-1.5 text-xs">
+          <select id="vol-save-fmt" class="v-input py-0.5 text-xs" aria-label="File format" disabled>
             <option value="vasp" selected>VASP (CHGCAR layout)</option>
             <option value="cube">Gaussian cube</option>
           </select>
-          <button id="vol-save-go" class="v-btn justify-center text-[11px]" type="button" disabled>
-            Save
-          </button>
+          <button id="vol-save-go" class="v-btn justify-center text-xs" type="button" disabled>Save</button>
         </div>
-        <p id="vol-save-out" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <p id="vol-save-out" class="text-xs text-sub leading-snug m-0" aria-live="polite"></p>
+        <p class="text-xs text-mut leading-snug m-0">
           Writes the field shown now, such as a charge density difference, on the full grid. The VASP layout
           stores a density times the cell volume, as CHGCAR does; the cube file is in atomic units
           (e/Bohr&sup3;, Hartree). VESTA and most viewers open both.
         </p>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-iso-card">
-        <label class="flex items-center gap-2 text-[11px] font-bold text-main"
+        <label class="flex items-center gap-2 text-xs font-bold text-main"
           ><input id="vol-iso-on" type="checkbox" checked disabled /> Isosurface</label
         >
-        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-xs">
           <span class="text-sub">Level</span>
           <input
             id="vol-level-range"
@@ -3190,12 +3277,12 @@
             id="vol-level"
             type="number"
             step="any"
-            class="v-input py-0.5 text-[11px] w-24 font-mono-code"
+            class="v-input py-0.5 text-xs w-24 font-mono-code"
             aria-label="Isosurface level, in the field's unit"
             disabled
           />
         </div>
-        <div class="grid grid-cols-[auto_1fr] gap-1.5 items-center text-[11px]">
+        <div class="grid grid-cols-[auto_1fr] gap-1.5 items-center text-xs">
           <span class="text-sub">Opacity</span>
           <input
             id="vol-opacity"
@@ -3209,32 +3296,32 @@
             disabled
           />
         </div>
-        <p id="vol-iso-note" class="text-[10.5px] text-mut leading-snug m-0"></p>
+        <p id="vol-iso-note" class="text-xs text-mut leading-snug m-0"></p>
         <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
           <input
             id="vol-tint-file"
             type="file"
-            class="text-[10.5px] text-sub w-full"
+            class="text-xs text-sub w-full"
             aria-label="Colour the surface by a second file (LOCPOT, CHGCAR or ELFCAR)"
             disabled
           />
-          <button id="vol-tint-clear" type="button" class="v-btn text-[11px] py-0.5 px-2" disabled>
+          <button id="vol-tint-clear" type="button" class="v-btn text-xs py-0.5 px-2" disabled>
             Plain colour
           </button>
         </div>
-        <p id="vol-tint-out" class="text-[10.5px] text-sub leading-snug m-0" aria-live="polite"></p>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <p id="vol-tint-out" class="text-xs text-sub leading-snug m-0" aria-live="polite"></p>
+        <p class="text-xs text-mut leading-snug m-0">
           Colour the surface by a second file of the same cell, such as the LOCPOT on a density surface (an
           electrostatic potential map). The colours span the values on the surface.
         </p>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <label class="flex items-center gap-2 text-[11px] font-bold text-main"
+        <label class="flex items-center gap-2 text-xs font-bold text-main"
           ><input id="vol-slice-on" type="checkbox" disabled /> Slice through a lattice plane</label
         >
-        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
-          <select id="vol-slice-axis" class="v-input py-0.5 text-[11px]" aria-label="Lattice plane" disabled>
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-xs">
+          <select id="vol-slice-axis" class="v-input py-0.5 text-xs" aria-label="Lattice plane" disabled>
             <option value="2">(001)</option>
             <option value="1">(010)</option>
             <option value="0">(100)</option>
@@ -3260,12 +3347,12 @@
           role="img"
           aria-label="Map of the field in the chosen plane"
         ></canvas>
-        <div id="vol-slice-scale" class="vol-scale text-[10px] font-mono-code text-mut"></div>
+        <div id="vol-slice-scale" class="vol-scale text-xs font-mono-code text-mut"></div>
       </div>
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main block">Line profile and planar average</span>
-        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <span class="text-xs font-bold text-main block">Line profile and planar average</span>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
           <label class="text-sub"
             >From (fractional)
             <input
@@ -3283,25 +3370,23 @@
               aria-describedby="vol-line-help"
           /></label>
         </div>
-        <p id="vol-line-help" class="text-[10px] text-mut m-0">
+        <p id="vol-line-help" class="text-xs text-mut m-0">
           Three numbers each, as fractions of a, b and c. With two atoms selected, "Between atoms" uses them.
         </p>
         <div class="grid grid-cols-3 gap-1.5">
-          <button id="vol-line-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+          <button id="vol-line-go" class="v-btn justify-center text-xs" type="button" disabled>
             Profile
           </button>
-          <button id="vol-line-atoms" class="v-btn justify-center text-[11px]" type="button" disabled>
+          <button id="vol-line-atoms" class="v-btn justify-center text-xs" type="button" disabled>
             Between atoms
           </button>
-          <button id="vol-avg-go" class="v-btn justify-center text-[11px]" type="button" disabled>
-            Average
-          </button>
+          <button id="vol-avg-go" class="v-btn justify-center text-xs" type="button" disabled>Average</button>
         </div>
-        <label class="flex items-center justify-between gap-2 text-[11px] text-sub"
+        <label class="flex items-center justify-between gap-2 text-xs text-sub"
           >Planar average along
           <select
             id="vol-avg-axis"
-            class="v-input py-0.5 text-[11px] w-20"
+            class="v-input py-0.5 text-xs w-20"
             aria-label="Axis of the planar average"
             disabled
           >
@@ -3315,11 +3400,11 @@
 
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-main">Integrate</span>
+          <span class="text-xs font-bold text-main">Integrate</span>
           <span class="heur-badge" title="A sphere sum depends on the radius you choose">Heuristic</span>
         </div>
-        <div id="vol-total" class="text-[10.5px] text-sub font-mono-code leading-snug"></div>
-        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-[11px]">
+        <div id="vol-total" class="text-xs text-sub font-mono-code leading-snug"></div>
+        <div class="grid grid-cols-[auto_1fr_auto] gap-1.5 items-center text-xs">
           <span class="text-sub">Sphere r (Å)</span>
           <input
             id="vol-r"
@@ -3332,23 +3417,19 @@
             aria-label="Sphere radius in Angstrom"
             disabled
           />
-          <button id="vol-int-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+          <button id="vol-int-go" class="v-btn justify-center text-xs" type="button" disabled>
             Selected atoms
           </button>
         </div>
-        <div
-          id="vol-int-out"
-          class="text-[10.5px] text-sub font-mono-code leading-snug"
-          aria-live="polite"
-        ></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="vol-int-out" class="text-xs text-sub font-mono-code leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           A sphere sum counts the grid points within r of the atom. It changes with r and is not an atomic
           charge: CHGCAR has no core electrons, and Bader charges use AECCAR0 plus AECCAR2 instead.
         </p>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2">
-        <span class="text-[11px] font-bold text-main">Peak search</span>
-        <div class="flex items-center gap-1.5 text-[11px]">
+        <span class="text-xs font-bold text-main">Peak search</span>
+        <div class="flex items-center gap-1.5 text-xs">
           <label for="vol-peaks-n" class="text-sub">Highest</label>
           <input
             id="vol-peaks-n"
@@ -3360,34 +3441,30 @@
             class="v-input py-0.5 w-14 font-mono-code"
             disabled
           />
-          <button id="vol-peaks-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+          <button id="vol-peaks-go" class="v-btn justify-center text-xs" type="button" disabled>
             Find peaks
           </button>
         </div>
-        <div
-          id="vol-peaks-out"
-          class="text-[10.5px] text-sub font-mono-code leading-snug"
-          aria-live="polite"
-        ></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="vol-peaks-out" class="text-xs text-sub font-mono-code leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           Local maxima of the shown field on its grid (each above its 26 neighbours and above 5% of the
           highest), placed between grid points by a parabola, with the nearest atom. Useful on a Fourier or
           Patterson map, or to find where electrons or a spin density gather.
         </p>
       </div>
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-2" id="vol-part-card">
-        <span class="text-[11px] font-bold text-main block">Charge per atom</span>
-        <div class="flex items-center gap-1.5 text-[11px]">
-          <select id="vol-part-method" class="v-input py-0.5 text-[11px]" aria-label="Partition" disabled>
+        <span class="text-xs font-bold text-main block">Charge per atom</span>
+        <div class="flex items-center gap-1.5 text-xs">
+          <select id="vol-part-method" class="v-input py-0.5 text-xs" aria-label="Partition" disabled>
             <option value="bader" selected>Bader (zero-flux basins)</option>
             <option value="voronoi">Voronoi (nearest atom)</option>
           </select>
-          <button id="vol-part-go" class="v-btn justify-center text-[11px]" type="button" disabled>
+          <button id="vol-part-go" class="v-btn justify-center text-xs" type="button" disabled>
             Calculate
           </button>
         </div>
-        <div id="vol-part-out" class="text-[10.5px] text-sub leading-snug" aria-live="polite"></div>
-        <p class="text-[10px] text-mut leading-snug m-0">
+        <div id="vol-part-out" class="text-xs text-sub leading-snug" aria-live="polite"></div>
+        <p class="text-xs text-mut leading-snug m-0">
           Shares the shown field among the file's atoms and integrates each part. Bader climbs from each grid
           point to the neighbour of steepest rise until it reaches a maximum, and each maximum goes to its
           nearest atom; Voronoi gives each point to its nearest atom. On a CHGCAR the result has no core
@@ -3401,7 +3478,7 @@
     <!-- RIGHT TAB 5: VASP FILES (POSCAR, KPOINTS, INCAR) -->
     <div id="right-tab-vasp" class="p-2.5 overflow-y-auto flex-1 space-y-2.5 hidden">
       <div class="flex gap-1">
-        <button class="v-btn v-btn-active flex-1 text-[11px]" data-vasp-file="POSCAR">POSCAR</button>
+        <button class="v-btn v-btn-active flex-1 text-xs" data-vasp-file="POSCAR">POSCAR</button>
       </div>
 
       <!-- POSCAR Options -->
@@ -3409,17 +3486,17 @@
         id="vasp-opt-POSCAR"
         class="card-bg border border-subtle rounded-md p-2 flex items-center justify-between gap-2"
       >
-        <label class="flex items-center gap-1.5 text-[11px] text-sub">
+        <label class="flex items-center gap-1.5 text-xs text-sub">
           Coord:
-          <select id="poscar-coord-mode" class="v-input py-0.5 text-[11px]">
+          <select id="poscar-coord-mode" class="v-input py-0.5 text-xs">
             <option value="Direct" selected>Direct (Fractional)</option>
             <option value="Cartesian">Cartesian (Å)</option>
           </select>
         </label>
-        <button id="btn-export-cif" class="v-btn text-[10.5px] py-0.5">Export .CIF</button>
+        <button id="btn-export-cif" class="v-btn text-xs py-0.5">Export .CIF</button>
         <button
           id="btn-export-mcif"
-          class="v-btn text-[10.5px] py-0.5"
+          class="v-btn text-xs py-0.5"
           title="Magnetic CIF with the moments, opens in VESTA with arrows"
         >
           Export .mcif (VESTA)
@@ -3431,19 +3508,19 @@
           >INCAR, KPOINTS and the job script are made in the <b>Input Builder</b> (step 4), with this
           structure, its spins and your POTCAR choices.</span
         >
-        <button class="v-btn v-btn-primary text-[11px]" onclick="window.Studio.go('inputs')">
+        <button class="v-btn v-btn-primary text-xs" onclick="window.Studio.go('inputs')">
           Go to step 4: Input files
         </button>
       </div>
 
       <!-- Live File Preview -->
       <div class="flex items-center justify-between">
-        <span id="vasp-file-label" class="text-[11px] font-bold font-mono-code text-main">POSCAR</span>
+        <span id="vasp-file-label" class="text-xs font-bold font-mono-code text-main">POSCAR</span>
         <div class="flex gap-1">
-          <button id="btn-copy-vasp" class="v-btn py-0.5 px-2 text-[10.5px]">
+          <button id="btn-copy-vasp" class="v-btn py-0.5 px-2 text-xs">
             <i data-lucide="copy" class="w-3 h-3"></i> Copy
           </button>
-          <button id="btn-download-vasp" class="v-btn v-btn-primary py-0.5 px-2 text-[10.5px]">
+          <button id="btn-download-vasp" class="v-btn v-btn-primary py-0.5 px-2 text-xs">
             <i data-lucide="download" class="w-3 h-3"></i> Download
           </button>
         </div>
@@ -3476,25 +3553,23 @@
         <span class="font-bold text-xs text-main">Relaxed CONTCAR / POSCAR Full Structural Report</span>
       </div>
       <div class="flex items-center gap-1.5">
-        <button id="btn-copy-report-md" class="v-btn py-0.5 px-2 text-[10.5px]">Copy Summary</button>
-        <button id="btn-copy-report-latex" class="v-btn py-0.5 px-2 text-[10.5px]">Copy LaTeX</button>
-        <button id="btn-dl-report-txt" class="v-btn v-btn-primary py-0.5 px-2 text-[10.5px]">
-          Download .TXT
-        </button>
-        <button id="btn-close-report" class="v-btn px-1.5 py-0.5">
+        <button id="btn-copy-report-md" class="v-btn py-0.5 px-2 text-xs">Copy Summary</button>
+        <button id="btn-copy-report-latex" class="v-btn py-0.5 px-2 text-xs">Copy LaTeX</button>
+        <button id="btn-dl-report-txt" class="v-btn v-btn-primary py-0.5 px-2 text-xs">Download .TXT</button>
+        <button id="btn-close-report" class="v-btn px-1.5 py-0.5" aria-label="Close">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       </div>
     </div>
 
     <div class="flex border-b border-theme header-bg px-3 shrink-0">
-      <button class="tab-btn active" data-rep-tab="overview">Cell &amp; Wyckoff</button>
+      <button class="tab-btn active" data-rep-tab="overview">Cell &amp; sites</button>
       <button class="tab-btn" data-rep-tab="econ">ECoN &amp; Bonding</button>
       <button class="tab-btn" data-rep-tab="xrd">Powder XRD (Cu Kα)</button>
       <button class="tab-btn" data-rep-tab="symops">Symmetry Ops (x,y,z)</button>
     </div>
 
-    <div class="p-4 overflow-y-auto flex-1 text-[11px] selectable-text">
+    <div class="p-4 overflow-y-auto flex-1 text-xs selectable-text">
       <div id="rep-tab-overview" class="space-y-3"></div>
       <div id="rep-tab-econ" class="space-y-3 hidden"></div>
       <div id="rep-tab-xrd" class="space-y-3 hidden"></div>
@@ -3520,7 +3595,7 @@
         <i data-lucide="x" class="w-3.5 h-3.5"></i>
       </button>
     </div>
-    <div class="p-4 space-y-2 text-[11.5px] text-sub">
+    <div class="p-4 space-y-2 text-xs text-sub">
       <ul id="gate-list" class="list-disc pl-5 space-y-0.5"></ul>
       <p class="m-0">
         Fix them in the Checks tab, or say why you export anyway. The reason is written into the POSCAR
@@ -3551,19 +3626,20 @@
   >
     <div class="header-bg border-b border-theme px-4 py-2.5 flex items-center justify-between">
       <span class="font-bold text-xs text-main">Paste Structure (VASP POSCAR/CONTCAR, CIF, or XYZ)</span>
-      <button id="btn-close-paste" class="v-btn px-1.5 py-0.5">
+      <button id="btn-close-paste" class="v-btn px-1.5 py-0.5" aria-label="Close">
         <i data-lucide="x" class="w-3.5 h-3.5"></i>
       </button>
     </div>
     <div class="p-4 space-y-3">
       <textarea
         id="paste-textarea"
+        aria-label="Structure file text"
         rows="13"
         placeholder="Paste your POSCAR, CONTCAR, CIF, or XYZ file text here..."
         class="code-area w-full"
       ></textarea>
       <div class="flex items-center justify-between">
-        <span class="text-[11px] text-mut">Format is auto-detected (POSCAR, CIF, XYZ).</span>
+        <span class="text-xs text-mut">Format is auto-detected (POSCAR, CIF, XYZ).</span>
         <div class="flex gap-2">
           <button id="btn-cancel-paste" class="v-btn">Cancel</button>
           <button id="btn-load-paste" class="v-btn v-btn-primary">Load Structure</button>
@@ -3600,7 +3676,7 @@
         aria-label="Search structures"
       />
       <select id="lib-cat" class="v-input" aria-label="Category"></select>
-      <span id="lib-count" class="text-[11px] text-mut self-center whitespace-nowrap"></span>
+      <span id="lib-count" class="text-xs text-mut self-center whitespace-nowrap"></span>
     </div>
     <div id="lib-list" class="overflow-y-auto flex-1"></div>
   </div>

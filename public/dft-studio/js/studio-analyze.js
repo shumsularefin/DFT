@@ -35,46 +35,12 @@
   }
   const upBtn = (id, label, primary) => `<label class="v-btn ${primary ? 'v-btn-primary' : ''} cursor-pointer">${label}<input id="${id}" type="file" class="hidden"/></label>`;
 
-  // ------------------------------------------------------------- parsers
-  function parseDoscar(text) {
-    const lines = text.replace(/\r/g, '').split('\n');
-    const hdr = lines[5].trim().split(/\s+/).map(Number);
-    const nedos = hdr[2], ef = hdr[3];
-    if (!Number.isFinite(nedos) || !Number.isFinite(ef)) throw new Error('Not a DOSCAR (line 6 should be EMAX EMIN NEDOS EFERMI weight)');
-    const rows = lines.slice(6, 6 + nedos).map((l) => l.trim().split(/\s+/).map(Number));
-    const spin = rows[0].length >= 5;
-    return { ef, spin, e: rows.map((r) => r[0] - ef), up: rows.map((r) => r[1]), dn: spin ? rows.map((r) => r[2]) : null };
-  }
-  function parseEigenval(text) {
-    const lines = text.replace(/\r/g, '').split('\n');
-    const ispin = Number(lines[0].trim().split(/\s+/)[3]) || 1;
-    const [nelect, nkpts, nbands] = lines[5].trim().split(/\s+/).map(Number);
-    if (!nkpts || !nbands) throw new Error('Not an EIGENVAL file');
-    let i = 6;
-    const kpts = [], E = [[], []], occ = [[], []];
-    for (let k = 0; k < nkpts; k++) {
-      while (i < lines.length && !lines[i].trim()) i++;
-      kpts.push(lines[i].trim().split(/\s+/).slice(0, 3).map(Number)); i++;
-      const eu = [], ed = [], ou = [], od = [];
-      for (let b = 0; b < nbands; b++, i++) {
-        const p = lines[i].trim().split(/\s+/).map(Number);
-        if (ispin === 2) { eu.push(p[1]); ed.push(p[2]); ou.push(p[3]); od.push(p[4]); } else { eu.push(p[1]); ou.push(p.length > 2 ? p[2] : NaN); }
-      }
-      E[0].push(eu); occ[0].push(ou); if (ispin === 2) { E[1].push(ed); occ[1].push(od); }
-    }
-    return { ispin, nelect, nkpts, nbands, kpts, E, occ };
-  }
-  function bandGap(eig) {
-    let vbm = -Infinity, cbm = Infinity, vk = 0, ck = 0, haveOcc = false;
-    for (let s = 0; s < eig.ispin; s++) eig.E[s].forEach((row, k) => row.forEach((e, b) => {
-      const o = eig.occ[s][k][b];
-      if (!Number.isFinite(o)) return;
-      haveOcc = true;
-      if (o > 0.5 && e > vbm) { vbm = e; vk = k; }
-      if (o <= 0.5 && e < cbm) { cbm = e; ck = k; }
-    }));
-    if (!haveOcc || !Number.isFinite(vbm) || !Number.isFinite(cbm)) return null;
-    return { vbm, cbm, gap: Math.max(0, cbm - vbm), direct: vk === ck, vk, ck };
+  // ------------------------------------------------------------- readers
+  // DOSCAR, EIGENVAL (with the band gap) and the E(V) fit come from the site's tested code (D-173):
+  // src/components/studio/outputs.ts, through SiteBridge.outputs().
+  async function outputs() {
+    if (!window.SiteBridge || !window.SiteBridge.outputs) throw new Error('The readers are still loading. Try again in a moment.');
+    return window.SiteBridge.outputs();
   }
   function kDistances(kpts) {
     const R = V().getReciprocal();
@@ -88,34 +54,6 @@
     }
     return { d, breaks };
   }
-  function fitEos(pairs) {
-    const Vv = pairs.map((p) => p[0]), E = pairs.map((p) => p[1]);
-    const deg = pairs.length >= 5 ? 3 : 2;
-    const x = Vv.map((v) => Math.pow(v, -2 / 3));
-    const n = deg + 1;
-    const M = Array.from({ length: n }, () => Array(n + 1).fill(0));
-    x.forEach((xi, i) => { for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) M[r][c] += xi ** (r + c); M[r][n] += xi ** r * E[i]; } });
-    for (let c = 0; c < n; c++) {
-      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-      [M[c], M[p]] = [M[p], M[c]];
-      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
-    }
-    const a = M.map((row, i) => row[n] / row[i]);
-    const Ef = (v) => a.reduce((s, ai, i) => s + ai * Math.pow(v, -2 * i / 3), 0);
-    // minimum on a fine grid, then refine
-    const lo = Math.min(...Vv) * 0.9, hi = Math.max(...Vv) * 1.1;
-    let v0 = lo, best = Infinity;
-    for (let i = 0; i <= 4000; i++) { const v = lo + (hi - lo) * i / 4000; const e = Ef(v); if (e < best) { best = e; v0 = v; } }
-    const h = v0 * 1e-3;
-    const d2 = (Ef(v0 + h) - 2 * Ef(v0) + Ef(v0 - h)) / (h * h);
-    const d3 = (Ef(v0 + 2 * h) - 2 * Ef(v0 + h) + 2 * Ef(v0 - h) - Ef(v0 - 2 * h)) / (2 * h ** 3);
-    const B0 = v0 * d2 * 160.21766;
-    const B0p = deg === 3 ? -1 - (v0 * d3) / d2 : 4;
-    const rms = Math.sqrt(Vv.reduce((s, v, i) => s + (Ef(v) - E[i]) ** 2, 0) / Vv.length);
-    const inRange = v0 > Math.min(...Vv) && v0 < Math.max(...Vv);
-    return { deg, Ef, v0, e0: Ef(v0), B0, B0p, rms, inRange, Vv, E };
-  }
-
   // ------------------------------------------------------------- tabs
   const R = {};
   R.elec = () => `
@@ -139,11 +77,11 @@ phonopy -f disp-*/vasprun.xml                 # writes FORCE_SETS</pre>
       <div class="sp-row wrap"><button id="an-ph-pos" class="v-btn">Download unit cell POSCAR</button><button id="an-ph-inc" class="v-btn">Make the force INCAR in the Input Builder</button></div>
       <div class="sp-note">KPOINTS for the supercell: scale the converged unit-cell mesh down by DIM in each direction.</div></div>
     <div class="sp-card"><div class="sp-card-title">2. Dispersion and thermal properties (WebAssembly phonopy)</div>
-      <div class="sp-row wrap">${upBtn('an-fs', 'Open FORCE_SETS', true)}<span class="text-mut text-[10.5px]">Uses the structure in the viewer as the unit cell and DIM above.</span></div>
+      <div class="sp-row wrap">${upBtn('an-fs', 'Open FORCE_SETS', true)}<span class="text-mut text-xs">Uses the structure in the viewer as the unit cell and DIM above.</span></div>
       <div id="res-ph"></div></div>`;
   };
   R.mech = () => `
-    <div class="sp-card"><div class="sp-card-title">Equation of state (Birch-Murnaghan) ${helpBtn('EOS fit', 'Fit of E(V) as a polynomial in V^(-2/3). With 5 or more points this is the 3rd-order Birch-Murnaghan form and gives B0 and B0\'. With 3 or 4 points it is the 2nd-order form (B0\' fixed to 4). Use volumes spread about +-5 % around the minimum.')}</div>
+    <div class="sp-card"><div class="sp-card-title">Equation of state (Birch-Murnaghan) ${helpBtn('EOS fit', 'Third-order Birch-Murnaghan fit of E(V), the same fit as the Equation of state tool. It finds E0, V0, B0 and B0\', so it needs at least 4 points. Use volumes spread about +-5 % around the minimum.')}</div>
       <label class="sp-field"><span>Volume (A^3) and energy (eV), one pair per line</span><textarea id="an-eos" class="code-area w-full" rows="5">${esc(A.eos)}</textarea></label>
       <div class="sp-row wrap"><button id="an-eos-fit" class="v-btn v-btn-primary">Fit EOS</button><label class="v-btn cursor-pointer">Read E-V from OSZICAR files<input id="an-eos-files" type="file" multiple class="hidden"/></label></div>
       <div id="res-eos"></div></div>
@@ -180,16 +118,16 @@ phonopy -f disp-*/vasprun.xml                 # writes FORCE_SETS</pre>
   const bind = {};
   bind.elec = () => {
     $('an-ef').onchange = (e) => { A.ef = e.target.value.trim(); };
-    onFile('an-dos', 'dos', (text) => {
-      const d = parseDoscar(text);
+    onFile('an-dos', 'dos', async (text) => {
+      const d = (await outputs()).studioDoscar(text);
       A.ef = String(d.ef); $('an-ef').value = A.ef;
       const tr = [{ x: d.e, y: d.up, mode: 'lines', name: d.spin ? 'spin up' : 'total', line: { width: 1.4 } }];
       if (d.spin) tr.push({ x: d.e, y: d.dn.map((v) => -v), mode: 'lines', name: 'spin down', line: { width: 1.4 } });
       setOut('dos', badge(`E_F = ${d.ef.toFixed(4)} eV`, 'ok') + badge(d.spin ? 'spin-polarized' : 'non-spin-polarized'), [{ traces: tr, layout: { title: { text: 'Total DOS', font: { size: 12 } }, xaxis: { title: 'E - E_F (eV)', range: [-8, 6] }, yaxis: { title: 'states/eV' } } }]);
     });
-    onFile('an-eig', 'eig', (text) => {
-      const g = parseEigenval(text);
-      const gap = bandGap(g);
+    onFile('an-eig', 'eig', async (text) => {
+      const g = (await outputs()).studioEigenval(text);
+      const gap = g.gap;
       const ef = A.ef !== '' && Number.isFinite(Number(A.ef)) ? Number(A.ef) : gap && gap.gap > 0.01 ? gap.vbm : null;
       const shift = ef ?? 0;
       const { d, breaks } = kDistances(g.kpts);
@@ -236,16 +174,19 @@ phonopy -f disp-*/vasprun.xml                 # writes FORCE_SETS</pre>
     });
   };
   bind.mech = () => {
-    const runEos = () => {
+    const runEos = async () => {
       A.eos = $('an-eos').value;
       const pairs = A.eos.trim().split(/\n/).map((l) => l.trim().split(/[\s,]+/).map(Number)).filter((p) => p.length >= 2 && p.every(Number.isFinite));
-      if (pairs.length < 3) { err('eos', 'Need at least 3 volume-energy pairs.'); return; }
-      const f = fitEos(pairs);
-      const lo = Math.min(...f.Vv) * 0.97, hi = Math.max(...f.Vv) * 1.03;
+      // Four parameters (E0, V0, B0, B0'), so at least four points, as in the EOS tool (S-061).
+      if (pairs.length < 4) { err('eos', 'Need at least 4 volume-energy pairs.'); return; }
+      let f;
+      try { f = (await outputs()).studioEos(pairs); } catch (e) { err('eos', e); return; }
+      const lo = Math.min(...f.volumes) * 0.97, hi = Math.max(...f.volumes) * 1.03;
       const vf = Array.from({ length: 80 }, (_, i) => lo + (hi - lo) * i / 79);
-      setOut('eos', badge(`V0 = ${f.v0.toFixed(3)} A^3`, 'ok') + badge(`E0 = ${f.e0.toFixed(5)} eV`) + badge(`B0 = ${f.B0.toFixed(1)} GPa`, 'ok') + badge(`B0' = ${f.B0p.toFixed(2)}${f.deg === 2 ? ' (fixed)' : ''}`) + badge(`${f.deg === 3 ? '3rd' : '2nd'}-order BM, rms ${(f.rms * 1000).toFixed(2)} meV`)
-        + (f.inRange ? '' : badge('Minimum outside the data range: add volumes', 'warn')),
-        [{ traces: [{ x: f.Vv, y: f.E, mode: 'markers', name: 'DFT' }, { x: vf, y: vf.map(f.Ef), mode: 'lines', name: 'BM fit' }], layout: { title: { text: 'E(V)', font: { size: 12 } }, xaxis: { title: 'V (A^3)' }, yaxis: { title: 'E (eV)' } } }]);
+      setOut('eos', badge(`V0 = ${f.v0.toFixed(3)} A^3`, 'ok') + badge(`E0 = ${f.e0.toFixed(5)} eV`) + badge(`B0 = ${f.b0.toFixed(1)} GPa`, 'ok') + badge(`B0' = ${f.b0p.toFixed(2)}`) + badge(`3rd-order Birch-Murnaghan, rms ${(f.rms * 1000).toFixed(2)} meV`)
+        + (f.inRange ? '' : badge('Minimum outside the data range: add volumes', 'warn'))
+        + f.warnings.map((w) => badge(`${w.heuristic ? 'Heuristic: ' : ''}${esc(w.message)}`, 'warn')).join(''),
+        [{ traces: [{ x: f.volumes, y: f.energies, mode: 'markers', name: 'DFT' }, { x: vf, y: vf.map(f.curve), mode: 'lines', name: 'BM fit' }], layout: { title: { text: 'E(V)', font: { size: 12 } }, xaxis: { title: 'V (A^3)' }, yaxis: { title: 'E (eV)' } } }]);
     };
     $('an-eos-fit').onclick = runEos;
     $('an-eos-files').onchange = async (e) => {

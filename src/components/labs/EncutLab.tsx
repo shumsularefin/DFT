@@ -21,6 +21,7 @@ import { energyView } from '../../lib/vasp/convergenceView';
 import type { SceneController } from '../../lib/three/SceneController';
 import type { EncutScene } from '../../lib/three/EncutScene';
 import '../ui/button.css';
+import { SERIES } from '../../lib/visual/colors';
 
 const load = (): Promise<SceneModule> => import('../../lib/three/EncutScene');
 const isEncutScene = (c: SceneController | null): c is EncutScene =>
@@ -76,12 +77,13 @@ function SliceView({ set, cell }: { set: PlaneWaveSet; cell: Mat3 }) {
           cx={S / 2}
           cy={S / 2}
           r={set.gCut * k}
-          fill="rgba(25,113,194,0.1)"
-          stroke="#1971c2"
+          fill={SERIES.blue}
+          fillOpacity={0.1}
+          stroke={SERIES.blue}
           strokeWidth="1.5"
         />
         {pts.map((p, i) => (
-          <circle key={i} cx={S / 2 + p.x * k} cy={S / 2 - p.y * k} r={2.5} fill="#e8590c" />
+          <circle key={i} cx={S / 2 + p.x * k} cy={S / 2 - p.y * k} r={2.5} fill={SERIES.vermillion} />
         ))}
       </svg>
       <figcaption>

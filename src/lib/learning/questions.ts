@@ -73,8 +73,8 @@ export const questionSchema = z.discriminatedUnion('type', [
   z.object({
     ...common,
     type: z.literal('numeric'),
-    answer: z.number().finite(),
-    tolerance: z.number().nonnegative().finite(),
+    answer: z.number(), // Zod 4 numbers reject Infinity and NaN by default (.finite() is deprecated)
+    tolerance: z.number().nonnegative(),
     unit: z.string().optional(),
   }),
   z.object({

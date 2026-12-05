@@ -513,7 +513,7 @@ export class StageApp {
   }
 
   /**
-   * Lend the live view to an animated explainer (M17.3, D-171; one canvas per page, D-058). The stage hides its own
+   * Lend the live view to an animated explainer (M17.3, D-177; one canvas per page, D-058). The stage hides its own
    * states and controls, stops following the scroll, and gives the explainer the viewer and two empty slots (above and
    * below the view). `release()` hands everything back and restores the stage's current state.
    */

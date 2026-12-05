@@ -1,4 +1,4 @@
-// E20: the ENCUT sphere grows (M17.4, D-171). The reciprocal lattice vectors G of a cubic cell are dots; the plane waves a
+// E20: the ENCUT sphere grows (M17.4, D-177). The reciprocal lattice vectors G of a cubic cell are dots; the plane waves a
 // calculation keeps are the dots inside the sphere (hbar^2/2m)|G|^2 <= ENCUT (at k = 0). Raising ENCUT grows the sphere and
 // the count follows V k_c^3 / (6 pi^2), so it rises as ENCUT^{3/2}; a bigger cell packs the dots closer and holds more.
 // @source S-049 (Martin: plane-wave cutoff and basis size), S-031 (hbar^2/2m), S-040 (VASP wiki: ENCUT)

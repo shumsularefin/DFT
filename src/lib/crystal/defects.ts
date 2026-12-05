@@ -10,7 +10,7 @@ import { det3, vecMat } from './linalg';
 import { niggliReduce } from './niggli';
 import { speciesCounts } from './structure';
 import type { IntMat3 } from './reduction';
-import { buildSupercell, hermiteNormalForms } from './supercell';
+import { hermiteNormalForms } from './supercell';
 import { analyzeWith, type MoyoApi } from './symmetry';
 import type { Mat3, Structure, Vec3 } from './types';
 
@@ -264,10 +264,6 @@ export function suggestSupercell(
     ],
   };
 }
-
-/** Build the suggested supercell (convenience). */
-export const defectSupercell = (s: Structure, minDistance = DEFAULT_IMAGE_DISTANCE): Structure =>
-  buildSupercell(s, suggestSupercell(s, minDistance).matrix).structure;
 
 export interface Exchange {
   element: string;

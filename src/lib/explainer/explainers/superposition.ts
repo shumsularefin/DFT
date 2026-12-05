@@ -1,4 +1,4 @@
-// E9: superposition builds a wave packet (M17.4, D-171). Plane waves e^{ikx} with Gaussian weights c_k are added one at a
+// E9: superposition builds a wave packet (M17.4, D-177). Plane waves e^{ikx} with Gaussian weights c_k are added one at a
 // time, from the middle k outward. One wave is everywhere at once; two make beats; many cancel away from x = 0 and leave
 // one lump. Spreading the k values narrows the lump: for Gaussian weights sigma_x sigma_k = 1/2.
 // @source S-047 (Griffiths and Schroeter: superposition of plane waves, the Gaussian wave packet, the uncertainty product)

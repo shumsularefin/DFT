@@ -1,4 +1,4 @@
-// Animated explainers (M17.3, D-171): the card is readable before JavaScript (equation, still, steps); Play borrows the
+// Animated explainers (M17.3, D-177): the card is readable before JavaScript (equation, still, steps); Play borrows the
 // page's live stage, runs the beats on one clock, lights a term's shapes, steps and scrubs from the keyboard, honours
 // reduced motion, falls back to plots and text without WebGL, and hands the stage back on Close. Axe and CSP stay clean.
 import { expect, test, type Page } from '@playwright/test';

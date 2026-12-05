@@ -1,4 +1,4 @@
-// 2D panels of an explainer (M17.1, D-171): a radial function with its moving marker, a convergence curve, a coefficient
+// 2D panels of an explainer (M17.1, D-177): a radial function with its moving marker, a convergence curve, a coefficient
 // list as bars. Pure: data in, an SVG string out, so the server draws the poster and the browser redraws each frame with
 // the same function. Theme tones become classes (the page's CSS picks light or dark); literal and atom colours stay fixed.
 import { resolveColor } from '../viewer3d/palette3d';

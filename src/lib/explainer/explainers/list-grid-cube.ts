@@ -1,4 +1,4 @@
-// E1: a list, a grid, a cube (M17.4, D-171; the author's first reference). A column of numbers (one index) is copied
+// E1: a list, a grid, a cube (M17.4, D-177; the author's first reference). A column of numbers (one index) is copied
 // sideways into a grid (two indices), and grids are stacked into a cube (three indices). Then each shape is named where
 // DFT uses it: the plane-wave coefficients of an orbital, the Hamiltonian matrix, the density on the FFT grid. The
 // numbers are made up to show the shapes, so the badge says illustrative.

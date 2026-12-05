@@ -1,4 +1,4 @@
-// M17 (D-171): every animated explainer is registered, tested and referenced correctly.
+// M17 (D-177): every animated explainer is registered, tested and referenced correctly.
 //  * each file in src/lib/explainer/explainers/ has a sibling .test.ts with reference values;
 //  * every <Explainer id="..."> in handbook, workflow or learn content names an existing explainer file.
 // The deep rule checks (beats move physics, terms bind to drawn groups, narration, sources) run in vitest:

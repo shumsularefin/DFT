@@ -12,24 +12,6 @@
   gap: var(--space-2);
 }
 
-.tf-preset-btn {
-  min-height: var(--target);
-  padding: 0 var(--space-3);
-  font: inherit;
-  font-family: var(--font-mono);
-  font-size: var(--step--1);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.tf-preset-btn:hover {
-  border-color: var(--accent);
-  background: var(--surface-2);
-}
-
 .tf-sites {
   display: grid;
   gap: var(--space-4);
@@ -93,17 +75,11 @@
   border-radius: var(--radius);
 }
 
+/* An element button: the site's primary button (.btn .btn-primary) with a monospace symbol. */
 .tf-el-btn {
-  min-height: var(--target);
   min-width: 4.5rem;
-  padding: 0 var(--space-3);
   font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--accent-contrast);
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  cursor: pointer;
 }
 
 .tf-source-line {
@@ -245,7 +221,4 @@
 }
 .tf-honesty {
   margin: 0;
-}
-.tf-root .tf-preset-btn {
-  font-family: var(--font-sans);
 }

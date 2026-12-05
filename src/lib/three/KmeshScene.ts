@@ -11,10 +11,11 @@ import {
   SphereGeometry,
 } from 'three';
 import type { Mat3 } from '../crystal/types';
+import { SERIES } from '../visual/colors';
 import { cellEdges, toScene } from './cellEdges';
 import { SceneController, disposeObject, type ControllerOptions } from './SceneController';
 
-export const GAMMA_COLOR = '#d6336c';
+export const GAMMA_COLOR = SERIES.purple;
 
 export class KmeshScene extends SceneController {
   private points: Points | undefined;

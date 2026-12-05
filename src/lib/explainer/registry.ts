@@ -1,4 +1,4 @@
-// The explainer registry (M17.1, D-171). An explainer id is the file name in `explainers/`; each file is its own lazy
+// The explainer registry (M17.1, D-177). An explainer id is the file name in `explainers/`; each file is its own lazy
 // chunk on the client, loaded only when the reader presses Play, so a page never downloads another explainer's code.
 import type { ExplainerDef, ExplainerModule } from './types';
 

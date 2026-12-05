@@ -82,7 +82,7 @@ export function initStructureStats(): { refresh(): void } | null {
       out.textContent = 'Pick a centre element.';
       return;
     }
-    out.innerHTML = `<div class="ed-sites" role="region" aria-label="Polyhedron distortion table" tabindex="0"><table class="ed-table"><thead><tr><th scope="col">Atom</th><th scope="col">Ligands</th><th scope="col">Mean bond (Å)</th><th scope="col">D</th><th scope="col">λ</th><th scope="col">σ² (deg²)</th><th scope="col">V (Å³)</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="text-[10px] text-mut m-0">n/a: λ and σ² are defined for 4 or 6 ligands; V needs the ligands to enclose the centre.</p>`;
+    out.innerHTML = `<div class="ed-sites" role="region" aria-label="Polyhedron distortion table" tabindex="0"><table class="ed-table"><thead><tr><th scope="col">Atom</th><th scope="col">Ligands</th><th scope="col">Mean bond (Å)</th><th scope="col">D</th><th scope="col">λ</th><th scope="col">σ² (deg²)</th><th scope="col">V (Å³)</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="text-xs text-mut m-0">n/a: λ and σ² are defined for 4 or 6 ligands; V needs the ligands to enclose the centre.</p>`;
   });
 
   // Distributions (D-162)
@@ -157,7 +157,7 @@ export function initStructureStats(): { refresh(): void } | null {
     out.innerHTML = `<p class="m-0">${kinds.map((k) => `${k} ${counts[k]}`).join(', ')} of ${types.length} atoms.</p><div class="flex flex-wrap gap-1 mt-1">${kinds
       .map(
         (k) =>
-          `<button type="button" class="v-btn text-[11px] py-0.5 px-2" data-cna-select="${k}">Select the ${k} atoms</button>`,
+          `<button type="button" class="v-btn text-xs py-0.5 px-2" data-cna-select="${k}">Select the ${k} atoms</button>`,
       )
       .join('')}</div>`;
   });

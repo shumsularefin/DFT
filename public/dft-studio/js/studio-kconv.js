@@ -7,7 +7,7 @@
   'use strict';
   const K = window.KConv;
   const T = window.StudioKit;
-  const { S, V, $, esc, helpBtn, filePreview, bindFileButtons, readFileText, plot } = T;
+  const { V, $, esc, helpBtn, filePreview, bindFileButtons, readFileText, plot } = T;
 
   const C = {
     preset: '10,50', lMin: 10, lMax: 50, step: 5, custom: '', cmd: 'mpirun -np 12 vasp',

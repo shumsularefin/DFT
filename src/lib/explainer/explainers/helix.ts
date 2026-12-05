@@ -1,4 +1,4 @@
-// E8: the complex wavefunction as a helix (M17.4, D-171). psi(x, t) = A exp(i (k x - omega t)) is drawn as its arrow in the
+// E8: the complex wavefunction as a helix (M17.4, D-177). psi(x, t) = A exp(i (k x - omega t)) is drawn as its arrow in the
 // plane of Re psi and Im psi at every x: the tips trace a helix around the x axis. Its shadow on the floor is Re psi and
 // on the back wall Im psi; |psi|^2 = A^2 is the same everywhere and at every time, which the plot shows as a flat band.
 // @source S-047 (free particle e^{i(kx - omega t)}, |psi|^2, lambda = 2 pi / k)

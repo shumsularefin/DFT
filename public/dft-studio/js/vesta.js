@@ -546,61 +546,20 @@
   // =========================================================================
   // 5. FILE PARSERS (POSCAR/CONTCAR, CIF, XYZ) & EXPORTERS
   // =========================================================================
+  // POSCAR, CONTCAR and XYZ come from the site's readers (D-173, SiteBridge.readPoscarOrXyz), so the Builder and the
+  // rest of the site read a file the same way; the CIF reader below stays here for partial occupancy and ADPs.
+  // The caller has already chosen the format, so the reader is told it by the name it is given.
+  function readSiteStructure(text, kind) {
+    if (!window.SiteBridge || !window.SiteBridge.readPoscarOrXyz) throw new Error('The file reader is still loading. Try again in a moment.');
+    const r = window.SiteBridge.readPoscarOrXyz(kind === 'xyz' ? 'structure.xyz' : 'POSCAR', text);
+    r.warnings.forEach((w) => logConsole(w, 'warn'));
+    const L = r.lattice.map((row) => [...row]);
+    const atoms = r.species.map((el, i) => ({ el, frac: r.frac[i].map(wrap01), mag: [0, 0, 0], sel: r.selective ? [...r.selective[i]] : [true, true, true] }));
+    return { L, atoms, selDyn: !!r.selective, comment: r.comment };
+  }
   function parsePOSCAR(text, fallbackName) {
-    const rawLines = text.replace(/\r/g,'').split('\n').map(l => l.trim());
-    const lines = rawLines.filter((l, i) => i === 0 || l.length > 0);
-    if (lines.length < 8) throw new Error('POSCAR too short');
-    const name = lines[0] || fallbackName || 'Imported POSCAR';
-    const scale = parseFloat(lines[1]);
-    if (isNaN(scale)) throw new Error('Invalid POSCAR scale factor');
-    let L = [2,3,4].map(i => lines[i].split(/\s+/).slice(0,3).map(Number));
-    if (scale < 0) {
-      const vol = Math.abs(matDet3(L));
-      const f = Math.cbrt(Math.abs(scale) / (vol || 1));
-      L = L.map(r => r.map(x => x * f));
-    } else {
-      L = L.map(r => r.map(x => x * scale));
-    }
-    let idx = 5;
-    let species = [];
-    let counts = [];
-    const tokens5 = lines[idx].split(/\s+/);
-    const cleanElToken = (tok) => {
-      const base = String(tok || '').trim().split(/[\/_.-]/)[0];
-      const m = base.match(/^([A-Za-z]{1,2})/);
-      if (!m) return 'X';
-      return m[1][0].toUpperCase() + (m[1][1] ? m[1][1].toLowerCase() : '');
-    };
-    if (isNaN(Number(tokens5[0]))) {
-      species = tokens5.map(cleanElToken);
-      idx++;
-      counts = lines[idx].split(/\s+/).map(Number);
-      idx++;
-    } else {
-      counts = tokens5.map(Number);
-      species = counts.map((_, i) => ['Fe','O','Si','Ni','Ti','C'][i % 6]);
-      idx++;
-    }
-    let selDyn = false;
-    if (/^[sS]/.test(lines[idx])) { selDyn = true; idx++; }
-    const isCart = /^[cCkK]/.test(lines[idx]);
-    idx++;
-    const atoms = [];
-    let total = counts.reduce((a,b) => a+b, 0);
-    let spIdx = 0, spCount = 0;
-    for (let i=0; i<total && idx < lines.length; i++, idx++) {
-      while (spCount >= counts[spIdx] && spIdx < counts.length - 1) { spIdx++; spCount = 0; }
-      const parts = lines[idx].split(/\s+/);
-      let coord = [parseFloat(parts[0]), parseFloat(parts[1]), parseFloat(parts[2])];
-      let frac = isCart ? cartToFrac(scale > 0 ? vScale(coord, scale) : coord, L) : coord;
-      frac = frac.map(wrap01);
-      let sel = [true, true, true];
-      if (selDyn && parts.length >= 6) {
-        sel = [parts[3].toUpperCase().startsWith('T'), parts[4].toUpperCase().startsWith('T'), parts[5].toUpperCase().startsWith('T')];
-      }
-      atoms.push({ el: species[spIdx], frac, mag:[0,0,0], sel });
-      spCount++;
-    }
+    const { L, atoms, selDyn, comment } = readSiteStructure(text, 'poscar');
+    const name = comment || fallbackName || 'Imported POSCAR';
     // A POSCAR written by this Builder keeps the moments in its comment line: "name | MAGMOM = ..." (D-132).
     // VASP ignores the comment line; MAGMOM itself belongs in INCAR.
     let fileName = name, magFromFile = null;
@@ -622,32 +581,10 @@
   }
 
   function parseXYZ(text, fallbackName) {
-    const lines = text.replace(/\r/g,'').split('\n').map(l => l.trim()).filter(l => l.length > 0);
-    const n = parseInt(lines[0], 10);
-    if (isNaN(n) || lines.length < n + 2) throw new Error('Invalid XYZ format');
-    const comment = lines[1];
-    let L = null;
-    const latMatch = comment.match(/Lattice="([^"]+)"/i);
-    if (latMatch) {
-      const nums = latMatch[1].trim().split(/\s+/).map(Number);
-      if (nums.length >= 9) L = [nums.slice(0,3), nums.slice(3,6), nums.slice(6,9)];
-    }
-    const rawAtoms = [];
-    for (let i=0; i<n; i++) {
-      const p = lines[i+2].split(/\s+/);
-      rawAtoms.push({ el: p[0], cart: [parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])] });
-    }
-    if (!L) {
-      let min=[1e9,1e9,1e9], max=[-1e9,-1e9,-1e9];
-      rawAtoms.forEach(a => { for(let k=0;k<3;k++){ min[k]=Math.min(min[k],a.cart[k]); max[k]=Math.max(max[k],a.cart[k]); } });
-      const pad = 8.0;
-      L = [[Math.max(10, max[0]-min[0]+pad),0,0],[0,Math.max(10, max[1]-min[1]+pad),0],[0,0,Math.max(10, max[2]-min[2]+pad)]];
-      const shift = [-(min[0]-pad/2), -(min[1]-pad/2), -(min[2]-pad/2)];
-      rawAtoms.forEach(a => a.cart = vAdd(a.cart, shift));
-    }
-    const atoms = rawAtoms.map(a => ({ el: a.el, frac: cartToFrac(a.cart, L).map(wrap01), mag:[0,0,0], sel:[true,true,true] }));
-    return { name: fallbackName || 'Imported XYZ', cifSG: null, lattice: L, selectiveDynamics: false, polyCenters: [], atoms };
+    const { L, atoms, comment } = readSiteStructure(text, 'xyz');
+    return { name: fallbackName || comment || 'Imported XYZ', cifSG: null, lattice: L, selectiveDynamics: false, polyCenters: [], atoms };
   }
+
 
   function parseCIF(text, fallbackName) {
     const cleanNum = (s) => parseFloat(String(s).replace(/\([^)]*\)/g, ''));
@@ -844,7 +781,9 @@
   function generateCIF() {
     const s = state.structure;
     const p = getLatticeParams(s.lattice);
+    // Every atom is listed, so the file is P1 (as the site's writeCif); a space group read from a CIF is kept as a note.
     const lines = [
+      `# written by DFT Handbook Material Builder (P1: every atom is listed)${s.cifSG ? `; space group in the source file: ${s.cifSG}` : ''}`,
       'data_vesta_web_vasp',
       `_cell_length_a   ${p.a.toFixed(6)}`,
       `_cell_length_b   ${p.b.toFixed(6)}`,
@@ -852,7 +791,11 @@
       `_cell_angle_alpha ${p.alpha.toFixed(4)}`,
       `_cell_angle_beta  ${p.beta.toFixed(4)}`,
       `_cell_angle_gamma ${p.gamma.toFixed(4)}`,
-      `_space_group_name_H-M_alt '${s.cifSG || 'P 1'}'`,
+      "_space_group_name_H-M_alt 'P 1'",
+      '_space_group_IT_number 1',
+      'loop_',
+      '_space_group_symop_operation_xyz',
+      "'x, y, z'",
       'loop_',
       '_atom_site_label',
       '_atom_site_type_symbol',
@@ -964,9 +907,9 @@
 
     // 2. Test translations for each lattice rotation R
     const spMap = getSpeciesOrder(s.atoms);
-    let minSp = null, minList = null;
-    for (const [el, list] of spMap.entries()) {
-      if (!minList || list.length < minList.length) { minSp = el; minList = list; }
+    let minList = null;
+    for (const list of spMap.values()) {
+      if (!minList || list.length < minList.length) minList = list;
     }
     const refAtom = minList[0];
     const verifiedOps = [];
@@ -1093,133 +1036,18 @@
       orbits.push({ el: ai.el, mult: members.size, repIdx: i, repFrac: ai.frac, indices: Array.from(members) });
     }
 
-    // k-path key
-    let kpathKey = system;
-    if (system === 'Cubic') kpathKey = centering === 'F' ? 'Cubic-F' : (centering === 'I' ? 'Cubic-I' : 'Cubic-P');
-    else if (system === 'Trigonal') kpathKey = 'Hexagonal';
-
-    // Detect nonsymmorphic screw/glide & map to International Tables Space Group (#1-230)
-    const isFracShift = (v) => v.some(c => {
-      const m = wrap01(c);
-      return m > 0.05 && m < 0.95;
-    });
-    const hasQuarter = verifiedOps.some(op => op.t.some(c => Math.abs(wrap01(c) - 0.25) < 0.04 || Math.abs(wrap01(c) - 0.75) < 0.04));
-    const hasHalfZ = verifiedOps.some(op => {
-      const key = op.R.flat().join(',');
-      return key !== '1,0,0,0,1,0,0,0,1' && Math.abs(wrap01(op.t[2]) - 0.5) < 0.04;
-    });
-    const hasNonSymm = verifiedOps.some(op => {
-      const key = op.R.flat().join(',');
-      if (key === '1,0,0,0,1,0,0,0,1') return false;
-      // Check if t differs from every pure lattice translation
-      return !pureTranslations.some(pt => Math.hypot(wrap01(op.t[0]-pt[0]), wrap01(op.t[1]-pt[1]), wrap01(op.t[2]-pt[2])) < 0.06);
-    });
-
-    const SG_TABLE = {
-      'P|1': 'P1 (#1)', 'P|-1': 'P-1 (#2)',
-      'P|2': 'P2 (#3)', 'C|2': 'C2 (#5)', 'P|m': 'Pm (#6)', 'C|m': 'Cm (#8)',
-      'P|2/m': 'P2/m (#10)', 'C|2/m': 'C2/m (#12)',
-      'P|222': 'P222 (#16)', 'C|222': 'C222 (#21)', 'F|222': 'F222 (#22)', 'I|222': 'I222 (#23)',
-      'P|mm2': 'Pmm2 (#25)', 'C|mm2': 'Cmm2 (#35)', 'F|mm2': 'Fmm2 (#42)', 'I|mm2': 'Imm2 (#44)',
-      'P|mmm': 'Pmmm (#47)', 'C|mmm': 'Cmmm (#65)', 'F|mmm': 'Fmmm (#69)', 'I|mmm': 'Immm (#71)',
-      'P|4': 'P4 (#75)', 'I|4': 'I4 (#79)', 'P|-4': 'P-4 (#81)', 'I|-4': 'I-4 (#82)',
-      'P|4/m': 'P4/m (#83)', 'I|4/m': 'I4/m (#87)', 'P|422': 'P422 (#89)', 'I|422': 'I422 (#97)',
-      'P|4mm': 'P4mm (#99)', 'I|4mm': 'I4mm (#107)', 'P|-42m': 'P-42m (#111)', 'I|-42m': 'I-42m (#121)',
-      'P|4/mmm': 'P4/mmm (#123)', 'I|4/mmm': 'I4/mmm (#139)',
-      'P|3': 'P3 (#143)', 'R|3': 'R3 (#146)', 'P|-3': 'P-3 (#147)', 'R|-3': 'R-3 (#148)',
-      'P|32': 'P321 (#150)', 'R|32': 'R32 (#155)', 'P|3m': 'P3m1 (#156)', 'R|3m': 'R3m (#160)',
-      'P|-3m': 'P-3m1 (#164)', 'R|-3m': 'R-3m (#166)',
-      'P|6': 'P6 (#168)', 'P|-6': 'P-6 (#174)', 'P|6/m': 'P6/m (#175)', 'P|622': 'P622 (#177)',
-      'P|6mm': 'P6mm (#183)', 'P|-6m2': 'P-6m2 (#187)', 'P|6/mmm': 'P6/mmm (#191)',
-      'P|23': 'P23 (#195)', 'F|23': 'F23 (#196)', 'I|23': 'I23 (#197)',
-      'P|m-3': 'Pm-3 (#200)', 'F|m-3': 'Fm-3 (#202)', 'I|m-3': 'Im-3 (#204)',
-      'P|432': 'P432 (#207)', 'F|432': 'F432 (#209)', 'I|432': 'I432 (#211)',
-      'P|-43m': 'P-43m (#215)', 'F|-43m': 'F-43m (#216)', 'I|-43m': 'I-43m (#217)',
-      'P|m-3m': 'Pm-3m (#221)', 'F|m-3m': 'Fm-3m (#225)', 'I|m-3m': 'Im-3m (#229)'
-    };
-
-    let autoSG = SG_TABLE[`${centering}|${pg}`] || `${centering}${pg}`;
-    // Classify nonsymmorphic glide/screw signatures accurately (e.g. Pna2_1 #33 vs Pnma #62)
-    const hasHalf = (x) => Math.abs(wrap01(x) - 0.5) < 0.05;
-    if (hasNonSymm) {
-      if (centering === 'F' && pg === 'm-3m' && hasQuarter) autoSG = 'Fd-3m (#227)';
-      else if (centering === 'I' && pg === '4/mmm' && hasQuarter) autoSG = 'I4_1/amd (#141)';
-      else if (centering === 'P' && pg === '6/mmm' && hasHalfZ) autoSG = 'P6_3/mmc (#194)';
-      else if (centering === 'R' && pg === '-3m' && hasHalfZ) autoSG = 'R-3c (#167)';
-      else if (centering === 'P' && pg === 'mm2') {
-        // Inspect the 2-fold rotation axis and the two mirror/glide planes
-        const rot2 = verifiedOps.find(op => matDet3(op.R) === 1 && (op.R[0][0]+op.R[1][1]+op.R[2][2]) === -1);
-        const mirrors = verifiedOps.filter(op => matDet3(op.R) === -1 && (op.R[0][0]+op.R[1][1]+op.R[2][2]) === 1);
-        const polarAxis = rot2 ? [0,1,2].find(k => rot2.R[k][k] === 1) : 2;
-        const isScrew21 = rot2 && polarAxis !== undefined && hasHalf(rot2.t[polarAxis]);
-        // Count how many axes have 0.5 glide shifts in the two mirror planes
-        const glideTypes = mirrors.map(m => {
-          const normAx = [0,1,2].find(k => m.R[k][k] === -1);
-          const inPlaneAxes = [0,1,2].filter(k => k !== normAx);
-          const shifted = inPlaneAxes.filter(k => hasHalf(m.t[k]));
-          if (shifted.length === 2) return 'n';
-          if (shifted.length === 1) return ['a','b','c'][shifted[0]];
-          return 'm';
-        });
-        const hasN = glideTypes.includes('n');
-        const hasAxialGlide = glideTypes.some(g => ['a','b','c'].includes(g));
-        const hasPureM = glideTypes.includes('m');
-        if (isScrew21 && hasN && hasAxialGlide) autoSG = 'Pna2₁ (#33)';
-        else if (isScrew21 && hasN && hasPureM) autoSG = 'Pmn2₁ (#31)';
-        else if (isScrew21 && glideTypes.filter(g => ['a','b','c'].includes(g)).length === 2) autoSG = 'Pca2₁ (#29)';
-        else if (isScrew21 && hasPureM && hasAxialGlide) autoSG = 'Pmc2₁ (#26)';
-        else if (!isScrew21 && hasAxialGlide) autoSG = 'Pba2 (#32)';
-        else if (isScrew21) autoSG = 'Pna2₁ (#33)';
-      } else if (centering === 'P' && pg === 'mmm') {
-        const mirrors = verifiedOps.filter(op => matDet3(op.R) === -1 && (op.R[0][0]+op.R[1][1]+op.R[2][2]) === 1);
-        const gTypes = mirrors.map(m => {
-          const normAx = [0,1,2].find(k => m.R[k][k] === -1);
-          const inPlane = [0,1,2].filter(k => k !== normAx);
-          const shifted = inPlane.filter(k => hasHalf(m.t[k]));
-          return shifted.length === 2 ? 'n' : (shifted.length === 1 ? 'g' : 'm');
-        });
-        if (gTypes.filter(g => g === 'g').length === 3) autoSG = 'Pbca (#61)';
-        else if (gTypes.filter(g => g === 'n').length === 2) autoSG = 'Pnnm (#58)';
-        else autoSG = 'Pnma (#62)';
-      } else if (centering === 'P' && pg === '222') {
-        autoSG = 'P2₁2₁2₁ (#19)';
-      } else if (centering === 'C' && pg === 'mmm' && hasHalfZ) autoSG = 'Cmcm (#63)';
-      else if (centering === 'P' && pg === '2/m') autoSG = 'P2₁/c (#14)';
-      else if (centering === 'C' && pg === '2/m') autoSG = 'C2/c (#15)';
-    }
-
-    // Format symmetry operations in Jones faithful (x, y, z) notation
-    const fmtFracNum = (v) => {
-      const m = wrap01(v);
-      const fracs = [[0,''],[1/6,'+1/6'],[1/4,'+1/4'],[1/3,'+1/3'],[1/2,'+1/2'],[2/3,'+2/3'],[3/4,'+3/4'],[5/6,'+5/6']];
-      for (const [val, str] of fracs) if (Math.abs(m - val) < 0.03) return str;
-      return '+' + m.toFixed(3);
-    };
-    const fmtOp = ({ R, t }) => {
-      const vars = ['x','y','z'];
-      return [0,1,2].map(col => {
-        let expr = '';
-        for (let row=0; row<3; row++) {
-          const c = R[row][col];
-          if (c === 1) expr += (expr ? '+' : '') + vars[row];
-          else if (c === -1) expr += '-' + vars[row];
-        }
-        return (expr || '0') + fmtFracNum(t[col]);
-      }).join(', ');
-    };
-    const jonesOps = verifiedOps.map(fmtOp);
-
-    // Enrich orbits with site-symmetry order & Wyckoff letter
+    // Name each group of equivalent sites (these are not Wyckoff letters: those come from moyo, spaceGroup.ts)
     orbits.forEach((o, idx) => {
       o.wyckoff = `${o.mult}× (${o.el}${idx + 1})`;
       o.siteSymOrder = Math.max(1, Math.round(verifiedOps.length / o.mult));
       o.repCart = fracToCart(o.repFrac, L);
     });
 
-    const estSG = s.cifSG ? s.cifSG : autoSG;
+    // The space group itself is moyo's (spaceGroup.ts, D-171); this finder only groups equivalent sites for the
+    // coordination analysis, so its system and point group stay internal.
     state.symmetryResult = {
-      system, centering, pg, estSG, nOps: verifiedOps.length,
-      nPg: pgOps.length, hasInversion, orbits, kpathKey, jonesOps
+      system, centering, pg, nOps: verifiedOps.length,
+      nPg: pgOps.length, hasInversion, orbits
     };
     return state.symmetryResult;
   }
@@ -1366,6 +1194,16 @@
       .map((p) => ({ twoTheta: p.twoTheta, d: p.d, relI: p.intensity, h: p.families[0].hkl[0], k: p.families[0].hkl[1], l: p.families[0].hkl[2], mult: p.families.reduce((a, f) => a + f.multiplicity, 0) }));
   }
 
+  // The space group the reports show is moyo's, the same one the Info panel shows (spaceGroup.ts, D-171).
+  function verifiedSG() {
+    const g = window.SiteSpaceGroup;
+    const r = g ? g.current() : null;
+    if (!r) return null;
+    return { label: g.label(), pg: r.type ? r.type.pointGroup : '-', system: r.type ? r.type.crystalSystem : '-',
+      bravais: r.type ? r.type.bravaisClass : '', nOps: r.operations.length, ops: g.jonesOps() || [] };
+  }
+  const SG_PENDING = 'not found yet (press Analyze in the Symmetry tab)';
+
   function buildFullContcarReportText(format = 'md') {
     const s = state.structure;
     const p = getLatticeParams(s.lattice);
@@ -1384,10 +1222,10 @@
       return [
         `${bs}begin{table}[h]`,
         `${bs}centering`,
-        `${bs}caption{Relaxed VASP structural parameters for ${formula} (${sym.estSG}, $a=${p.a.toFixed(3)}$~${bs}AA, $b=${p.b.toFixed(3)}$~${bs}AA, $c=${p.c.toFixed(3)}$~${bs}AA, $V=${p.vol.toFixed(2)}$~${bs}AA$^3$).}`,
+        `${bs}caption{Relaxed VASP structural parameters for ${formula} (${verifiedSG() ? verifiedSG().label : 'space group not determined'}, $a=${p.a.toFixed(3)}$~${bs}AA, $b=${p.b.toFixed(3)}$~${bs}AA, $c=${p.c.toFixed(3)}$~${bs}AA, $V=${p.vol.toFixed(2)}$~${bs}AA$^3$).}`,
         `${bs}begin{tabular}{lcccccc}`,
         `${bs}hline`,
-        `Atom & Wyckoff & $x$ & $y$ & $z$ & ECoN & $${bs}bar{l}$ (${bs}AA) ${bs}${bs}`,
+        `Atom & Site & $x$ & $y$ & $z$ & ECoN & $${bs}bar{l}$ (${bs}AA) ${bs}${bs}`,
         `${bs}hline`,
         rows,
         `${bs}hline`,
@@ -1400,12 +1238,17 @@
       `=== VESTA-Web Relaxed CONTCAR Structural Report ===`,
       `Structure:       ${s.name}`,
       `Formula:         ${formula} (${s.atoms.length} atoms)`,
-      `Space Group:     ${sym.estSG}  |  Point Group: ${sym.pg}  |  System: ${sym.system} (${sym.centering})`,
-      `Symmetry Ops:    ${sym.nOps} (${sym.hasInversion ? 'Centrosymmetric' : 'Non-centrosymmetric'})`,
+      ...(() => {
+        const v = verifiedSG();
+        return v
+          ? [`Space Group:     ${v.label}  |  Point Group: ${v.pg}  |  System: ${v.system} (${v.bravais})  [moyo]`,
+             `Symmetry Ops:    ${v.nOps}`]
+          : [`Space Group:     ${SG_PENDING}`];
+      })(),
       `Lattice (Å, °):  a=${p.a.toFixed(4)}, b=${p.b.toFixed(4)}, c=${p.c.toFixed(4)}, α=${p.alpha.toFixed(2)}, β=${p.beta.toFixed(2)}, γ=${p.gamma.toFixed(2)}`,
       `Volume / Density: V=${p.vol.toFixed(3)} Å³ (${(p.vol/s.atoms.length).toFixed(3)} Å³/atom), ρ=${density.toFixed(3)} g/cm³, c/a=${(p.c/p.a).toFixed(4)}`,
       '',
-      '--- Wyckoff Positions & Hoppe Effective Coordination Number (ECoN) ---',
+      '--- Equivalent sites & Hoppe Effective Coordination Number (ECoN) ---',
       'Site   El   Frac (x, y, z)                 ECoN   CN   l_avg(Å)  Distort(D)  V_poly(Å³)'
     ];
     econRows.forEach(({ o, ec }) => {
@@ -1771,7 +1614,6 @@
       const nD = displayedAtoms.length;
       for (let i=0; i<nD; i++) {
         const ai = displayedAtoms[i];
-        const ri = getElInfo(ai.el).r;
         for (let j=i+1; j<nD; j++) {
           const aj = displayedAtoms[j];
           const dv = vSub(aj.cart, ai.cart);
@@ -1981,7 +1823,7 @@
       const p = projectPt(qa.cart);
       if (!p) return;
       const pinBadge = document.createElement('div');
-      pinBadge.className = 'absolute text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow ring-2 ring-white';
+      pinBadge.className = 'absolute text-xs font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow ring-2 ring-white';
       pinBadge.style.left = `${p.x}px`;
       pinBadge.style.top = `${p.y - 18}px`;
       pinBadge.style.transform = 'translate(-50%, -50%)';
@@ -2253,7 +2095,7 @@
       const p = projectPt(mid);
       if (!p) return;
       const badge = document.createElement('div');
-      badge.className = 'absolute text-[10.5px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow';
+      badge.className = 'absolute text-xs font-mono-code font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shadow';
       badge.style.left = `${p.x}px`;
       badge.style.top = `${p.y}px`;
       badge.style.transform = 'translate(-50%, -50%)';
@@ -2700,10 +2542,10 @@
         <div class="flex items-center gap-1.5">
           <input type="color" value="${cfg.color}" class="w-4 h-4 border-0 bg-transparent cursor-pointer sp-col" data-el="${el}" aria-label="Colour of ${el}" />
           <span class="font-mono-code font-bold text-main">${el}</span>
-          <span class="text-[10px] text-mut">(${list.length})</span>
+          <span class="text-xs text-mut">(${list.length})</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <label class="flex items-center gap-0.5 text-[10px] text-sub cursor-pointer" title="Use as Polyhedra Center">
+          <label class="flex items-center gap-0.5 text-xs text-sub cursor-pointer" title="Use as Polyhedra Center">
             <input type="checkbox" ${cfg.polyCenter ? 'checked' : ''} class="sp-poly accent-blue-600" data-el="${el}" /> Poly
           </label>
           <input type="checkbox" ${cfg.visible ? 'checked' : ''} class="sp-vis accent-blue-600" data-el="${el}" title="Show/Hide ${el}" />
@@ -2779,15 +2621,10 @@
   function renderSymmetryUI(sym) {
     const p = getLatticeParams(state.structure.lattice);
     const vPerAtom = p.vol / Math.max(1, state.structure.atoms.length);
-    document.getElementById('info-sg').textContent = sym.estSG;
-    document.getElementById('sym-system').textContent = sym.system;
-    document.getElementById('sym-centering').textContent = sym.centering;
-    document.getElementById('sym-pg').textContent = `${sym.centering} · ${sym.pg}`;
-    document.getElementById('sym-sg').textContent = sym.estSG;
-    document.getElementById('sym-nops').textContent = `${sym.nOps} (${sym.nPg} PG)`;
-    document.getElementById('sym-inv').textContent = sym.hasInversion ? 'Yes (Centrosym.)' : 'No (Non-centrosym.)';
+    // Space group, crystal system, point group and the tolerance scan come from moyo (spaceGroup.ts, D-171).
+    if (window.SiteSpaceGroup) window.SiteSpaceGroup.refresh();
     document.getElementById('sym-bulk-meta').textContent = `${vPerAtom.toFixed(2)} Å³ · ${(p.c/(p.a||1)).toFixed(3)}`;
-    document.getElementById('sym-orbit-count').textContent = `${sym.orbits.length} Wyckoff`;
+    document.getElementById('sym-orbit-count').textContent = `${sym.orbits.length} sites`;
 
     const orbEl = document.getElementById('sym-orbits-list');
     const econEl = document.getElementById('econ-list');
@@ -2805,7 +2642,7 @@
         state.selectedAtomIndices = [...o.indices];
         syncSelectionUI();
         rebuildScene();
-        logConsole(`Wyckoff ${o.wyckoff} (${o.el}): frac=(${o.repFrac.map(x=>x.toFixed(4)).join(', ')}), ${o.indices.length} sites`);
+        logConsole(`Site ${o.wyckoff} (${o.el}): frac=(${o.repFrac.map(x=>x.toFixed(4)).join(', ')}), ${o.indices.length} sites`);
       });
       orbEl.appendChild(d);
 
@@ -2817,11 +2654,11 @@
           <span class="font-bold text-main">${o.wyckoff} (${o.el})</span>
           <span class="text-blue-500 font-bold">ECoN = ${ec.econ.toFixed(2)} <span class="text-mut font-normal">(CN ${ec.cn})</span></span>
         </div>
-        <div class="flex justify-between text-[9.5px] text-sub">
+        <div class="flex justify-between text-xs text-sub">
           <span>l̄ = ${ec.lAvg.toFixed(3)} Å [${ec.lMin.toFixed(2)}–${ec.lMax.toFixed(2)}]</span>
           <span>D = ${ec.distortion.toFixed(4)}${ec.polyVol > 0.01 ? ` · Vp=${ec.polyVol.toFixed(2)} Å³` : ''}</span>
         </div>
-        ${ec.bvs ? `<div class="text-[9.5px] text-emerald-600 dark:text-emerald-400">BVS: ${ec.bvs.map(b => `${b.label} = ${b.val.toFixed(2)} v.u.`).join(' | ')}</div>` : ''}
+        ${ec.bvs ? `<div class="text-xs text-emerald-600 dark:text-emerald-400">BVS: ${ec.bvs.map(b => `${b.label} = ${b.val.toFixed(2)} v.u.`).join(' | ')}</div>` : ''}
       `;
       econEl.appendChild(erow);
     });
@@ -2832,44 +2669,6 @@
       `<div class="flex justify-between px-1 py-0.5 rounded hover:bg-[var(--st-bg-hover)]"><span class="font-semibold text-main">${x.pair}</span><span>${x.d.toFixed(4)} Å</span></div>`
     ).join('') || '<div class="text-mut">No pairs within range</div>';
 
-    // Multi-Tolerance Symmetry Breaking Scan (like spglib/pymatgen symprec scan)
-    const curTol = parseFloat(document.getElementById('sym-tol').value) || 0.001;
-    const savedSym = state.symmetryResult;
-    const scanTols = [0.0005, 0.001, 0.005, 0.01, 0.05, 0.1];
-    const scanResults = scanTols.map(t => {
-      const r = analyzeSymmetry(t);
-      return { tol: t, sg: r.estSG, pg: r.pg, nOps: r.nOps };
-    });
-    state.symmetryResult = savedSym; // restore active tolerance result
-
-    const ladderEl = document.getElementById('sym-tol-ladder');
-    ladderEl.innerHTML = scanResults.map(r => {
-      const active = Math.abs(r.tol - curTol) < 1e-6;
-      return `<button class="v-btn py-0.5 px-1 flex-col leading-tight ${active ? 'v-btn-active' : ''}" data-scan-tol="${r.tol}">
-        <span class="text-[8.5px] text-mut">${r.tol} Å</span>
-        <span class="font-bold text-[9.5px] truncate max-w-full">${r.sg.split(' ')[0]}</span>
-      </button>`;
-    }).join('');
-    ladderEl.querySelectorAll('[data-scan-tol]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const t = parseFloat(btn.dataset.scanTol);
-        document.getElementById('sym-tol').value = t;
-        const symNew = analyzeSymmetry(t);
-        renderSymmetryUI(symNew);
-        logConsole(`symprec=${t} Å → ${symNew.estSG} (PG ${symNew.pg}, ${symNew.nOps} ops)`, 'accent');
-      });
-    });
-
-    const tightSG = scanResults[0];
-    const looseSG = scanResults[scanResults.length - 1];
-    const brkBox = document.getElementById('sym-breaking-box');
-    if (tightSG.sg !== looseSG.sg || tightSG.nOps !== looseSG.nOps) {
-      brkBox.classList.remove('hidden');
-      document.getElementById('sym-breaking-text').textContent =
-        `${looseSG.sg} (${looseSG.nOps} ops, parent) → ${tightSG.sg} (${tightSG.nOps} ops, relaxed)`;
-    } else {
-      brkBox.classList.add('hidden');
-    }
 
   }
 
@@ -2891,11 +2690,11 @@
       const colorCls = a.mag[2] > 0.05 ? 'text-rose-500 font-semibold' : (a.mag[2] < -0.05 ? 'text-sky-500 font-semibold' : 'text-mut');
       const val = ncol
         ? `<span class="${colorCls}">${a.mag.map(x=>x.toFixed(1)).join(',')}</span>`
-        : `<input type="number" step="0.1" value="${Number(a.mag[2].toFixed(3))}" class="v-input w-16 py-0 text-center font-mono-code text-[10px] ${colorCls} mag-atom-val" data-idx="${i}" aria-label="Moment of atom ${i+1} (${a.el}) in Bohr magnetons" />`;
+        : `<input type="number" step="0.1" value="${Number(a.mag[2].toFixed(3))}" class="v-input w-16 py-0 text-center font-mono-code text-xs ${colorCls} mag-atom-val" data-idx="${i}" aria-label="Moment of atom ${i+1} (${a.el}) in Bohr magnetons" />`;
       row.innerHTML = `
         <span class="flex-1">#${i+1} <b>${a.el}</b></span>
         ${val}
-        <button class="v-btn py-0 px-1.5 text-[10px] flip-spin-btn" data-idx="${i}" title="Flip spin" aria-label="Flip the spin of atom ${i+1}">±</button>
+        <button class="v-btn py-0 px-1.5 text-xs flip-spin-btn" data-idx="${i}" title="Flip spin" aria-label="Flip the spin of atom ${i+1}">±</button>
       `;
       listEl.appendChild(row);
     });
@@ -2943,7 +2742,7 @@
       row.innerHTML = `
         <span class="w-12">#${i+1} <b>${a.el}</b></span>
         <span class="flex-1 text-sub">${a.frac.map(x=>x.toFixed(3)).join(' ')}</span>
-        <span class="text-[9.5px] px-1 rounded ${a.sel.every(Boolean) ? 'text-green-600' : 'text-amber-500'}">${a.sel.map(b=>b?'T':'F').join('')}</span>
+        <span class="text-xs px-1 rounded ${a.sel.every(Boolean) ? 'text-green-600' : 'text-amber-500'}">${a.sel.map(b=>b?'T':'F').join('')}</span>
       `;
       row.addEventListener('click', (e) => {
         applyPick(e, [i], true);
@@ -3375,8 +3174,8 @@
   function renderPlaneList() {
     const box = document.getElementById('plane-list');
     if (!box) return;
-    const rows = state.planes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${p.color}"></span> (${p.hkl.join(' ')})</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="${i}" aria-label="Remove the (${p.hkl.join(' ')}) planes">Remove</button></div>`);
-    if (state.fitPlane) rows.push(`<div class="flex items-center justify-between text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${state.fitPlane.color}"></span> Best plane, ${state.fitPlane.n} atoms</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-plane-del="fit" aria-label="Remove the best plane">Remove</button></div>`);
+    const rows = state.planes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${p.color}"></span> (${p.hkl.join(' ')})</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-plane-del="${i}" aria-label="Remove the (${p.hkl.join(' ')}) planes">Remove</button></div>`);
+    if (state.fitPlane) rows.push(`<div class="flex items-center justify-between text-xs"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${state.fitPlane.color}"></span> Best plane, ${state.fitPlane.n} atoms</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-plane-del="fit" aria-label="Remove the best plane">Remove</button></div>`);
     box.innerHTML = rows.join('');
     box.querySelectorAll('[data-plane-del]').forEach((b) => b.addEventListener('click', () => {
       if (b.dataset.planeDel === 'fit') state.fitPlane = null; else state.planes.splice(Number(b.dataset.planeDel), 1);
@@ -3414,8 +3213,8 @@
     const box = document.getElementById('vec-list');
     if (!box) return;
     box.innerHTML = state.vectors.length
-      ? state.vectors.map((v, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${v.color}"></span> [${v.label}] on ${v.atoms.length} atom${v.atoms.length === 1 ? '' : 's'}</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-vec-del="${i}" aria-label="Remove the vector ${v.label}">Remove</button></div>`).join('')
-      : '<div class="text-[10px] text-mut">No vectors.</div>';
+      ? state.vectors.map((v, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span><span class="inline-block w-2.5 h-2.5 rounded-sm align-middle" style="background:${v.color}"></span> [${v.label}] on ${v.atoms.length} atom${v.atoms.length === 1 ? '' : 's'}</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-vec-del="${i}" aria-label="Remove the vector ${v.label}">Remove</button></div>`).join('')
+      : '<div class="text-xs text-mut">No vectors.</div>';
     box.querySelectorAll('[data-vec-del]').forEach((b) => b.addEventListener('click', () => { state.vectors.splice(Number(b.dataset.vecDel), 1); renderVectorList(); rebuildScene(); }));
   }
   document.getElementById('btn-vec-add')?.addEventListener('click', () => {
@@ -3563,8 +3362,8 @@
     const box = document.getElementById('cut-planes');
     if (!box) return;
     box.innerHTML = state.cutPlanes.length
-      ? state.cutPlanes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>(${p.h} ${p.k} ${p.l}) at ${p.dist.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-cut-del="${i}" aria-label="Remove the (${p.h} ${p.k} ${p.l}) cutoff plane">Remove</button></div>`).join('')
-      : '<div class="text-[10px] text-mut">No cutoff planes.</div>';
+      ? state.cutPlanes.map((p, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span>(${p.h} ${p.k} ${p.l}) at ${p.dist.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-cut-del="${i}" aria-label="Remove the (${p.h} ${p.k} ${p.l}) cutoff plane">Remove</button></div>`).join('')
+      : '<div class="text-xs text-mut">No cutoff planes.</div>';
     box.querySelectorAll('[data-cut-del]').forEach((b) => b.addEventListener('click', () => { state.cutPlanes.splice(Number(b.dataset.cutDel), 1); renderCutPlanes(); rebuildScene(); }));
   }
   document.getElementById('btn-cut-add')?.addEventListener('click', () => {
@@ -3683,8 +3482,8 @@
     const box = document.getElementById('bond-rules');
     if (!box) return;
     box.innerHTML = state.bondRules.length
-      ? state.bondRules.map((r, i) => `<div class="flex items-center justify-between font-mono-code text-[10.5px]"><span>${r.a}-${r.b}: ${r.min.toFixed(2)} to ${r.max.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-[10px]" data-bond-del="${i}" aria-label="Remove the ${r.a}-${r.b} rule">Remove</button></div>`).join('')
-      : '<div class="text-[10px] text-mut">No rules: atoms bond within (r<sub>A</sub> + r<sub>B</sub>) &times; the cutoff factor.</div>';
+      ? state.bondRules.map((r, i) => `<div class="flex items-center justify-between font-mono-code text-xs"><span>${r.a}-${r.b}: ${r.min.toFixed(2)} to ${r.max.toFixed(2)} &Aring;</span><button type="button" class="v-btn py-0 px-1.5 text-xs" data-bond-del="${i}" aria-label="Remove the ${r.a}-${r.b} rule">Remove</button></div>`).join('')
+      : '<div class="text-xs text-mut">No rules: atoms bond within (r<sub>A</sub> + r<sub>B</sub>) &times; the cutoff factor.</div>';
     box.querySelectorAll('[data-bond-del]').forEach((b) => b.addEventListener('click', () => { state.bondRules.splice(Number(b.dataset.bondDel), 1); renderBondRules(); rebuildScene(); }));
   }
   function fillBondSelects() {
@@ -3806,8 +3605,9 @@
     const tol = parseFloat(document.getElementById('sym-tol').value) || 0.001;
     const sym = analyzeSymmetry(tol);
     renderSymmetryUI(sym);
-    logConsole(`Symmetry: ${sym.system} | Centering: ${sym.centering} | PG: ${sym.pg} | ${sym.nOps} ops | ${sym.orbits.length} orbits`, 'accent');
-    showToast(`Detected ${sym.system} (${sym.pg})`);
+    // moyo answers in the console once it has the space group (spaceGroup.ts)
+    if (window.SiteSpaceGroup) window.SiteSpaceGroup.refresh({ announce: true });
+    showToast(`${sym.orbits.length} groups of equivalent sites at ${tol} Å`);
   });
   // Full CONTCAR Structural Report Modal
   const repModal = document.getElementById('contcar-report-modal');
@@ -3839,20 +3639,20 @@
     // Tab 1: Cell & Wyckoff
     document.getElementById('rep-tab-overview').innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Space Group</div><div class="font-mono-code font-bold text-blue-500">${sym.estSG}</div></div>
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Formula / Atoms</div><div class="font-mono-code font-bold text-main">${formula} (${s.atoms.length})</div></div>
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Volume / V per Atom</div><div class="font-mono-code font-bold text-main">${p.vol.toFixed(2)} Å³ (${(p.vol/s.atoms.length).toFixed(2)})</div></div>
-        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-[9.5px] text-mut">Density · APF</div><div class="font-mono-code font-bold text-main">${density.toFixed(2)} g/cm³ · ${apf.toFixed(1)}%</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Space Group</div><div class="font-mono-code font-bold text-blue-500">${verifiedSG() ? verifiedSG().label : 'Not found yet'}</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Formula / Atoms</div><div class="font-mono-code font-bold text-main">${formula} (${s.atoms.length})</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Volume / V per Atom</div><div class="font-mono-code font-bold text-main">${p.vol.toFixed(2)} Å³ (${(p.vol/s.atoms.length).toFixed(2)})</div></div>
+        <div class="border border-subtle rounded p-2" style="background:var(--st-console-bg);"><div class="text-xs text-mut">Density · APF</div><div class="font-mono-code font-bold text-main">${density.toFixed(2)} g/cm³ · ${apf.toFixed(1)}%</div></div>
       </div>
-      <div class="border border-subtle rounded p-2.5 font-mono-code text-[10.5px] grid grid-cols-3 gap-1.5">
+      <div class="border border-subtle rounded p-2.5 font-mono-code text-xs grid grid-cols-3 gap-1.5">
         <span>a = ${p.a.toFixed(5)} Å</span><span>b = ${p.b.toFixed(5)} Å</span><span>c = ${p.c.toFixed(5)} Å</span>
         <span>α = ${p.alpha.toFixed(3)}°</span><span>β = ${p.beta.toFixed(3)}°</span><span>γ = ${p.gamma.toFixed(3)}°</span>
-        <span>b/a = ${(p.b/(p.a||1)).toFixed(4)}</span><span>c/a = ${(p.c/(p.a||1)).toFixed(4)}</span><span>PG: ${sym.pg} (${sym.system})</span>
+        <span>b/a = ${(p.b/(p.a||1)).toFixed(4)}</span><span>c/a = ${(p.c/(p.a||1)).toFixed(4)}</span><span>PG: ${verifiedSG() ? `${verifiedSG().pg} (${verifiedSG().system})` : '-'}</span>
       </div>
       <div>
-        <div class="font-bold text-main mb-1">Wyckoff Coordinates Table</div>
-        <table class="w-full font-mono-code text-[10.5px] border-collapse">
-          <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">Wyckoff</th><th>El</th><th>Site Sym</th><th>Fractional (x, y, z)</th><th>Cartesian (Å)</th></tr></thead>
+        <div class="font-bold text-main mb-1">Equivalent sites <span class="heur-badge">Heuristic</span></div>
+        <table class="w-full font-mono-code text-xs border-collapse">
+          <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">Site</th><th>El</th><th>Site Sym</th><th>Fractional (x, y, z)</th><th>Cartesian (Å)</th></tr></thead>
           <tbody>
             ${sym.orbits.map(o => `
               <tr class="border-b border-subtle">
@@ -3873,7 +3673,7 @@
     document.getElementById('rep-tab-econ').innerHTML = `
       <div>
         <div class="font-bold text-main mb-1">Hoppe ECoN, Bond Valence Sums (Brown–Altermatt, B = 0.37 Å) &amp; Distortion</div>
-        <table class="w-full font-mono-code text-[10.5px] border-collapse">
+        <table class="w-full font-mono-code text-xs border-collapse">
           <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">Site</th><th>ECoN</th><th>CN</th><th>l_avg (Å)</th><th>Distortion D</th><th>V_poly (Å³)</th><th>BVS (v.u.)</th></tr></thead>
           <tbody>
             ${econRows.map(({ o, ec }) => `
@@ -3891,7 +3691,7 @@
       </div>
       <div>
         <div class="font-bold text-main mb-1">Shortest Periodic Pair Distances</div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 font-mono-code text-[10.5px]">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 font-mono-code text-xs">
           ${nnPairs.map(x => `<div class="border border-subtle rounded px-2 py-1 flex justify-between"><b>${x.pair}</b><span>${x.d.toFixed(4)} Å</span></div>`).join('')}
         </div>
       </div>
@@ -3928,7 +3728,7 @@
     document.getElementById('rep-tab-xrd').innerHTML = `
       <div class="text-sub mb-1">${xrdError ? `Not computed: ${xrdError}` : 'Cu Kα1 (λ = 1.54056 Å), 2θ = 5° to 80°, no temperature factor, full occupancy; tested against pymatgen. Peak shapes are drawn for reading only (Illustrative); positions and heights are computed.'}</div>
       ${xrdSvg}
-      <table class="w-full font-mono-code text-[10.5px] border-collapse">
+      <table class="w-full font-mono-code text-xs border-collapse">
         <thead><tr class="border-b border-theme text-left text-mut"><th class="py-1">2θ (°)</th><th>d_hkl (Å)</th><th>(h k l)</th><th>Mult</th><th>Rel. Intensity</th></tr></thead>
         <tbody>
           ${xrd.map(pk => `
@@ -3950,9 +3750,9 @@
 
     // Tab 4: Symmetry Operations (Jones Faithful)
     document.getElementById('rep-tab-symops').innerHTML = `
-      <div class="text-sub">Detected <b>${sym.nOps}</b> space-group operations (${sym.estSG}) in Jones faithful notation:</div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-1 font-mono-code text-[10px]">
-        ${(sym.jonesOps || []).map((op, i) => `<div class="border border-subtle rounded px-1.5 py-0.5"><span class="text-mut mr-1">${i+1}.</span>${op}</div>`).join('')}
+      <div class="text-sub">${verifiedSG() ? `The <b>${verifiedSG().nOps}</b> operations of ${verifiedSG().label} in this cell, found by moyo, as x′, y′, z′ in terms of x, y, z:` : `The space group is ${SG_PENDING}.`}</div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-1 font-mono-code text-xs">
+        ${(verifiedSG() ? verifiedSG().ops : []).map((op, i) => `<div class="border border-subtle rounded px-1.5 py-0.5"><span class="text-mut mr-1">${i+1}.</span>${op}</div>`).join('')}
       </div>
     `;
   }
@@ -3990,8 +3790,8 @@
   // Magnetic Controls
   const updateMagModeBtns = () => {
     const isCol = state.magMode === 'collinear';
-    document.getElementById('btn-mag-col').className = `px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer ${isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
-    document.getElementById('btn-mag-ncol').className = `px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer ${!isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
+    document.getElementById('btn-mag-col').className = `px-2 py-0.5 text-xs font-semibold cursor-pointer ${isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
+    document.getElementById('btn-mag-ncol').className = `px-2 py-0.5 text-xs font-semibold cursor-pointer ${!isCol ? 'bg-blue-600 text-on-accent' : 'text-sub'}`;
     renderMagneticUI();
     refreshVaspPreview();
   };
@@ -4289,7 +4089,6 @@
     // Add vacuum along c, keep slab anchored near bottom (z_min ≈ 0.08) for adsorbates on top
     const s = state.structure;
     const carts = s.atoms.map(a => fracToCart(a.frac, s.lattice));
-    const cLen = vNorm(s.lattice[2]);
     const cUnit = vUnit(s.lattice[2]);
     const zProjs = carts.map(r => vDot(r, cUnit));
     const zMin = Math.min(...zProjs), zMax = Math.max(...zProjs);
@@ -4734,6 +4533,27 @@
     // Name of the ordering just built (e.g. "AFM-A"), used for the .mcif file name and title (D-137).
     setMagTag: (tag) => { magTag = tag ? { tag: String(tag), sig: momentSig() } : null; },
     isDark: () => state.dark,
+    // The building tools (buildTools.ts, D-176): what is under a point of the view, the view element, and the
+    // camera's right, up and towards-viewer directions (scene coordinates are Cartesian Angstrom).
+    viewport: () => renderer.domElement,
+    pickAt: (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(mouse, activeCam);
+      const hits = raycaster.intersectObjects(atomMeshes, false);
+      // The point where the ray meets the plane through the view centre that faces the viewer.
+      const n = new THREE.Vector3(0, 0, 1).applyQuaternion(activeCam.quaternion);
+      const r = raycaster.ray;
+      const den = r.direction.dot(n);
+      const t = Math.abs(den) > 1e-9 ? camState.target.clone().sub(r.origin).dot(n) / den : 0;
+      const p = r.origin.clone().add(r.direction.clone().multiplyScalar(t));
+      return { atom: hits.length ? hits[0].object.userData.origIdx : null, plane: [p.x, p.y, p.z] };
+    },
+    cameraAxes: () => {
+      const q = activeCam.quaternion;
+      const v = (x, y, z) => { const w = new THREE.Vector3(x, y, z).applyQuaternion(q); return [w.x, w.y, w.z]; };
+      return { right: v(1, 0, 0), up: v(0, 1, 0), toViewer: v(0, 0, 1) };
+    },
     refresh: () => refreshVaspPreview()
   };
 

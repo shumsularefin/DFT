@@ -3,8 +3,9 @@ import LabShell from './LabShell';
 import MiniPlot from './MiniPlot';
 import Slider from '../ui/Slider';
 import { SMEARINGS, TOY_DOS, delta, occupation, toyMetal, type SmearingId } from '../../lib/physics/smearing';
+import { SERIES } from '../../lib/visual/colors';
 
-const COLORS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#6c6c00'];
+const COLORS = [SERIES.blue, SERIES.vermillion, SERIES.green, SERIES.purple, '#6c6c00'];
 const DASHES = [undefined, '6 3', '2 3', '8 3 2 3', '1 4'];
 const xs = Array.from({ length: 301 }, (_, i) => -5 + (i * 10) / 300);
 const es = Array.from({ length: 241 }, (_, i) => -1.2 + (i * 2.4) / 240);

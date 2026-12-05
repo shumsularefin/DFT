@@ -1,4 +1,4 @@
-// Every registered explainer obeys the rules of docs/milestones/M17-animated-explainers.md section 1 (M17.1, D-171).
+// Every registered explainer obeys the rules of docs/milestones/M17-animated-explainers.md section 1 (M17.1, D-177).
 import { describe, expect, it } from 'vitest';
 import sources from '../../data/sources.json';
 import { checkExplainer, termsInTex } from './bindings';

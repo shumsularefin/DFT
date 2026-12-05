@@ -1,4 +1,4 @@
-// The live equation of an explainer (M17.3, D-171). The site renders math at build time as MathML only (no KaTeX CSS or
+// The live equation of an explainer (M17.3, D-177). The site renders math at build time as MathML only (no KaTeX CSS or
 // fonts, astro.config.mjs), and KaTeX's MathML output drops \htmlData. So each tagged term is swapped for a sentinel
 // \textcolor, rendered, and the sentinel colour is turned back into data-term on the <mstyle> that KaTeX emits. The result
 // is plain MathML whose terms the player can light and the reader can hover (a title gives the meaning; the keyboard

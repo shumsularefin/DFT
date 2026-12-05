@@ -1,4 +1,4 @@
-// The explainer timeline (M17.1, D-171): time in, one parameter set out. Pure, deterministic and the only clock every
+// The explainer timeline (M17.1, D-177): time in, one parameter set out. Pure, deterministic and the only clock every
 // panel reads, so a moving marker is at the same value in the plot, the cross-section and the 3D view at every frame.
 // Beat i tweens from the end values of beat i - 1 (beat -1 is the parameter defaults) to its own end values, then holds.
 // Numbers glide; integer steps advance one at a time so each new term of a sum is seen; choices switch when a beat starts.

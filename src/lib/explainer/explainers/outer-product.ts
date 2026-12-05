@@ -1,4 +1,4 @@
-// E2: the outer product as stacked layers (M17.4, D-171; the author's first reference). Three lists of numbers u, v, w lie
+// E2: the outer product as stacked layers (M17.4, D-177; the author's first reference). Three lists of numbers u, v, w lie
 // along the x, y and z axes; T_ijk = u_i v_j w_k fills a cube of numbers one layer at a time: every layer is the same
 // grid u_i v_j, scaled by one w_k. Then the same product builds the particle in a 3D box, psi = X(x) Y(y) Z(z).
 // @source S-047 (separation of variables; the 3D infinite well, E = E_x + E_y + E_z), S-031 (hbar^2/2m)

@@ -1,4 +1,4 @@
-// E18: building a function from plane waves (M17.4, D-171). A sharp bump repeated in every cell (like the density near an
+// E18: building a function from plane waves (M17.4, D-177). A sharp bump repeated in every cell (like the density near an
 // atom) is rebuilt from plane waves e^{iGx}, G = 2 pi n / a, smallest |G| first. The coefficients of a periodic Gaussian
 // are exact: c_G = (w sqrt(2 pi) / a) exp(-G^2 w^2 / 2). Stopping at |G| <= G_max is the plane-wave cutoff, ENCUT.
 // @source S-049 (Martin: periodic functions as sums of plane waves e^{iG.r}; the cutoff), S-031 (hbar^2/2m)

@@ -8,7 +8,7 @@ import { asymmetricUnit, type AsuRow } from '../../lib/crystal/asymmetricUnit';
 import { cifFromStandardCell } from '../../lib/crystal/export';
 import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
 import { describeConventional, describeStandardization } from '../../lib/crystal/standardize';
-import { SymmetryClient } from '../../lib/crystal/symmetry-client';
+import { sharedSymmetryClient } from './spaceGroup';
 import type { SymmetryResult } from '../../lib/crystal/symmetry';
 import type { Structure } from '../../lib/crystal/types';
 
@@ -44,7 +44,7 @@ export function initSymmetryTools(): { analyze(): Promise<void> } | null {
   const found = (window as unknown as { VESTA?: Vesta }).VESTA;
   if (!found || !$('asu-card') || typeof found.setAtomFilter !== 'function') return null;
   const V: Vesta = found;
-  const client = new SymmetryClient();
+  const client = sharedSymmetryClient();
   let done: Done | null = null;
   let busy = false;
   const out = $('asu-out')!;

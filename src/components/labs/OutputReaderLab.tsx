@@ -15,6 +15,7 @@ import {
 } from '../../lib/vasp/outputReader';
 import { OUTPUT_SAMPLES } from '../../lib/vasp/outputSamples';
 import './OutputReaderLab.css';
+import { SERIES } from '../../lib/visual/colors';
 
 const MAX_BYTES = 30 * 1024 * 1024;
 const STATE_WORD: Record<CheckState, string> = {
@@ -242,7 +243,7 @@ export default function OutputReaderLab() {
             yMax={hi}
             hlines={[Math.log10(settings.ediff)]}
             curves={[
-              { xs: electronic.map((_, i) => i + 1), ys: logs, label: 'log10 |dE|', color: '#0072B2' },
+              { xs: electronic.map((_, i) => i + 1), ys: logs, label: 'log10 |dE|', color: SERIES.blue },
             ]}
           />
         )}
@@ -256,7 +257,12 @@ export default function OutputReaderLab() {
             yMin={fLo - fPad}
             yMax={fHi + fPad}
             curves={[
-              { xs: ionic.map((i) => i.step), ys: ionic.map((i) => i.f), label: 'F', color: '#D55E00' },
+              {
+                xs: ionic.map((i) => i.step),
+                ys: ionic.map((i) => i.f),
+                label: 'F',
+                color: SERIES.vermillion,
+              },
             ]}
           />
         )}

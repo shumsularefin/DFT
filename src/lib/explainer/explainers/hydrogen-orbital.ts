@@ -1,4 +1,4 @@
-// E11: hydrogen orbitals as linked panels (M17.4, D-171; the author's reference picture). psi_nlm = R_nl(r) Y_lm(theta, phi):
+// E11: hydrogen orbitals as linked panels (M17.4, D-177; the author's reference picture). psi_nlm = R_nl(r) Y_lm(theta, phi):
 // one radius r moves through every panel at once: the marker on the radial plot, the circle on the cross-section and the
 // shell around the cut-away orbital. Beside it, the angular part Y_lm is drawn on its own, as a polar surface.
 // @source S-047 (hydrogen atom: R_nl, real Y_lm, radial nodes), S-031 (Bohr radius)

@@ -74,6 +74,22 @@ async function boot() {
   }
   // Crystal | Molecule: the Molecule tab, and the switch between the two modes of this one workspace.
   initMolecule();
+  // The space group of the Info panel and the Symmetry tab, from moyo (D-171). Its worker starts once the page is idle.
+  const idle = (fn: () => void) =>
+    'requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1500);
+  idle(
+    () =>
+      void import('./spaceGroup').then((m) => {
+        w.SiteSpaceGroup = m.initSpaceGroup();
+      }),
+  );
+  // Building tools (D-176): the right-click menu, Ctrl+A/C/V/D, Ctrl+arrows and the Build and transform card.
+  idle(
+    () =>
+      void import('./buildTools').then((m) => {
+        if (m.initBuildTools()) document.documentElement.dataset.buildTools = 'ready';
+      }),
+  );
   // Volume tab: CHGCAR, ELFCAR, LOCPOT isosurfaces, slices, profiles and integrals (D-144). Its code loads on first
   // use (the tab, its file box, or a volumetric file opened or dropped), so the page starts as fast as before.
   let volume: Promise<{

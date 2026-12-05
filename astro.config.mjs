@@ -28,14 +28,49 @@ function studioVersion(dir = 'public/dft-studio') {
   return hash.digest('hex').slice(0, 12);
 }
 
+/**
+ * RDKit's Emscripten build calls require('node:fs') and require('node:crypto') only when it runs under Node. In the
+ * browser worker those branches never run, so they resolve to an empty module instead of Vite's warning about
+ * externalized Node modules.
+ */
+function rdkitNodeStub() {
+  const id = '\0rdkit-node-stub';
+  return {
+    name: 'rdkit-node-stub',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if ((source === 'node:fs' || source === 'node:crypto') && importer && importer.includes('@rdkit/rdkit'))
+        return id;
+      return null;
+    },
+    load(loaded) {
+      return loaded === id ? 'export default {};' : null;
+    },
+  };
+}
+
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL ?? 'https://example.invalid',
   trailingSlash: 'always',
   // D-131: fetch a page when the pointer rests on its link, so the next page opens at once
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   build: { format: 'directory' },
-  integrations: [react(), mdx(), sitemap({ filter: (page) => !/\/(design|offline)\/$/.test(page) })],
-  vite: { define: { __STUDIO_VERSION__: JSON.stringify(studioVersion()) } },
+  // Demo pages (/design/ and everything under it), the offline fallback and the /dft-studio/ redirect stub stay out
+  // of the sitemap; the old pattern only matched /design/ itself, so the nine demo pages under it were listed.
+  integrations: [
+    react(),
+    mdx(),
+    sitemap({ filter: (page) => !/\/(design|offline|dft-studio)\//.test(new URL(page).pathname) }),
+  ],
+  vite: {
+    define: { __STUDIO_VERSION__: JSON.stringify(studioVersion()) },
+    plugins: [rdkitNodeStub()],
+    worker: { plugins: () => [rdkitNodeStub()] },
+    // three.js is one lazily loaded chunk of about 550 kB (140 kB gzipped); the page budgets in
+    // scripts/build/budgets.json, checked by `npm run size`, are the real limit, so Vite's generic warning is moved
+    // just above it.
+    build: { chunkSizeWarningLimit: 600 },
+  },
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],

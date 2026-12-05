@@ -1,4 +1,4 @@
-// The explainer's clock and frame governor (M17.3, D-171). Pure: the player feeds it timestamps, so play, pause, seek,
+// The explainer's clock and frame governor (M17.3, D-177). Pure: the player feeds it timestamps, so play, pause, seek,
 // beat steps and the adaptive update rate are tested in Node without a browser.
 import { beatAt, beatSettled, beatStart, type Compiled } from './timeline';
 

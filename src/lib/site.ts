@@ -47,20 +47,22 @@ export const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[]
       { label: 'Progress', href: '/progress/', icon: 'trend' },
     ],
   },
+  // Build and Calculate follow the stages of the tools page (workspace.ts, D-172): Structure and Inputs are built,
+  // Convergence and Run and review are calculated.
   {
     label: 'Build',
     items: [
       { label: 'Material Builder', href: '/builder/', icon: 'cube' },
-      { label: 'Input Builder', href: '/tools/input-builder/', icon: 'file' },
       { label: 'Screening', href: '/studio/', icon: 'filter' },
+      { label: 'Input Builder', href: '/tools/input-builder/', icon: 'file' },
+      { label: 'k-path', href: '/tools/kpath/', icon: 'kpath' },
+      { label: 'Magnetic', href: '/tools/magnetic/', icon: 'magnet' },
     ],
   },
   {
     label: 'Calculate',
     items: [
       { label: 'Convergence', href: '/tools/convergence/', icon: 'chart' },
-      { label: 'k-path', href: '/tools/kpath/', icon: 'kpath' },
-      { label: 'Magnetic', href: '/tools/magnetic/', icon: 'magnet' },
       { label: 'Error finder', href: '/errors/', icon: 'search' },
       { label: 'All tools', href: '/tools/', icon: 'grid' },
     ],

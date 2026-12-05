@@ -1,4 +1,4 @@
-// Checks of the explainer rules (M17.1, D-171; docs/milestones/M17-animated-explainers.md section 1). Pure: every beat is
+// Checks of the explainer rules (M17.1, D-177; docs/milestones/M17-animated-explainers.md section 1). Pure: every beat is
 // built in Node and every binding is checked against what the panels really draw, so a term that names a missing shape,
 // a beat that moves nothing, or a panel that disagrees with the timeline fails the unit test before it ships.
 import { validateFrame } from '../viewer3d/kit';

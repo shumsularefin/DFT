@@ -4,6 +4,7 @@ import MiniPlot from './MiniPlot';
 import Slider from '../ui/Slider';
 import Toggle from '../ui/Toggle';
 import { allElectronLike, augmentation, nodeCount, pseudo } from '../../lib/physics/paw';
+import { SERIES } from '../../lib/visual/colors';
 
 const rs = Array.from({ length: 401 }, (_, i) => (i * 6) / 400);
 
@@ -55,10 +56,10 @@ export default function PawLab() {
         hlines={[0]}
         marks={[{ x: rc, label: 'r_c' }]}
         curves={[
-          { xs: rs, ys: ae, label: 'all-electron-like (nodes inside r_c)', color: '#0072B2' },
-          { xs: rs, ys: ps, label: 'smooth stand-in', color: '#D55E00', dash: '6 3' },
+          { xs: rs, ys: ae, label: 'all-electron-like (nodes inside r_c)', color: SERIES.blue },
+          { xs: rs, ys: ps, label: 'smooth stand-in', color: SERIES.vermillion, dash: '6 3' },
           ...(diff
-            ? [{ xs: rs, ys: au, label: 'difference (augmentation)', color: '#009E73', dash: '2 3' }]
+            ? [{ xs: rs, ys: au, label: 'difference (augmentation)', color: SERIES.green, dash: '2 3' }]
             : []),
         ]}
       />

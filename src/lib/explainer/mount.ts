@@ -1,4 +1,4 @@
-// The explainer player in the browser (M17.3, D-171). Loaded only when the reader presses Play. It borrows the page's one
+// The explainer player in the browser (M17.3, D-177). Loaded only when the reader presses Play. It borrows the page's one
 // live stage (D-058) or, on a page without one, opens a view inside the card; without WebGL it still plays the plots,
 // the equation and the narration. One clock drives every panel; the equation's terms light their shapes.
 import { FrameGovernor, PlayerClock } from './clock';

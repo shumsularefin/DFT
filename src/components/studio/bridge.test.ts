@@ -70,3 +70,34 @@ describe('SiteBridge (DFT Studio to the site code)', () => {
     expect(SiteBridge.presetIncar('no-such-task')).toBe('');
   });
 });
+
+describe('SiteBridge.readPoscarOrXyz: the Builder reads POSCAR and XYZ with the site readers (D-173)', () => {
+  const vasp5 = 'MgO\n1.0\n4.2 0 0\n0 4.2 0\n0 0 4.2\nMg O\n1 1\nDirect\n0 0 0\n0.5 0.5 0.5\n';
+  it('reads a VASP 5 POSCAR', () => {
+    const r = SiteBridge.readPoscarOrXyz('POSCAR', vasp5);
+    expect(r.species).toEqual(['Mg', 'O']);
+    expect(r.frac[1]).toEqual([0.5, 0.5, 0.5]);
+    expect(r.comment).toBe('MgO');
+    expect(r.selective).toBeNull();
+  });
+  it('takes the element from a POTCAR-style name such as Mg_pv', () => {
+    const r = SiteBridge.readPoscarOrXyz('POSCAR', vasp5.replace('Mg O', 'Mg_pv O'));
+    expect(r.species).toEqual(['Mg', 'O']);
+  });
+  it('refuses a VASP 4 POSCAR without element names instead of inventing them', () => {
+    expect(() => SiteBridge.readPoscarOrXyz('POSCAR', vasp5.replace('Mg O\n', ''))).toThrow(
+      /no line of element names/,
+    );
+  });
+  it('a negative scale is the cell volume, and Cartesian coordinates are scaled with the cell (S-019)', () => {
+    const text = 'x\n-8\n1 0 0\n0 1 0\n0 0 1\nSi\n1\nCartesian\n0.5 0.5 0.5\n';
+    const r = SiteBridge.readPoscarOrXyz('POSCAR', text);
+    expect(r.lattice[0][0]).toBeCloseTo(2, 12);
+    expect(r.frac[0]![0]).toBeCloseTo(0.5, 12);
+  });
+  it('reads an XYZ molecule into a box', () => {
+    const r = SiteBridge.readPoscarOrXyz('structure.xyz', '2\nH2\nH 0 0 0\nH 0 0 0.74\n');
+    expect(r.species).toEqual(['H', 'H']);
+    expect(r.warnings.join(' ')).toMatch(/box/);
+  });
+});

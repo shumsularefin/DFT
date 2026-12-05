@@ -1,4 +1,4 @@
-// The explainer contract (M17.1, D-171). An explainer is a short story told by shapes: a list of beats on one timeline,
+// The explainer contract (M17.1, D-177). An explainer is a short story told by shapes: a list of beats on one timeline,
 // whose parameter values drive every panel at once (3D views, plots, tables), with an equation whose terms name the
 // shapes they draw. Like a scene, it is pure data and pure functions, so every frame of every beat is built and checked
 // in Node before it reaches a browser.
