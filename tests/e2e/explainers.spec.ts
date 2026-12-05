@@ -104,7 +104,8 @@ test.describe('animated explainer', () => {
       } as typeof orig;
     });
     const card = await play(page);
-    await expect(card.locator('.xp-plotbox svg, [data-stage] .xp-plotbox svg').first()).toBeVisible();
+    // the live plot, wherever the player put it (the still in the card is hidden while it plays)
+    await expect(page.locator('[data-xp-live="plane-wave"] .xp-plotbox svg').first()).toBeVisible();
     await page.locator('[data-xp-next]').click();
     await expect(card).toHaveAttribute('data-xp-beat', 'turn');
   });

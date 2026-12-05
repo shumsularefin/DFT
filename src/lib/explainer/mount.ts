@@ -148,6 +148,10 @@ export class ExplainerPlayer {
     strip.append(head);
     if (eqSrc) {
       const eq = el(d, 'div', { class: 'xp-eq xp-eq-live' });
+      // the strip scrolls sideways when the equation is wide, so it takes focus (axe scrollable-region-focusable)
+      eq.setAttribute('role', 'region');
+      eq.setAttribute('aria-label', `Live equation: ${this.def.title}`);
+      eq.tabIndex = 0;
       eq.innerHTML = eqSrc.innerHTML;
       strip.append(eq);
       this.eqs.push(eq);

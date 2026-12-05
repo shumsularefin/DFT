@@ -40,7 +40,14 @@ const uid = `xp-${def.id}`;
   </div>
   <p class="xp-summary">{def.summary}</p>
   {def.banner && <p class="xp-banner">{def.banner}</p>}
-  <div class="xp-eq" data-xp-eq set:html={eq} />
+  <div
+    class="xp-eq"
+    data-xp-eq
+    role="region"
+    aria-label={`Equation: ${def.title}`}
+    tabindex="0"
+    set:html={eq}
+  />
   <ul class="xp-terms" aria-label="Terms of the equation">
     {def.terms.map((t) => (
       <li>
