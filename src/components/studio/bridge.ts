@@ -4,6 +4,7 @@
 // @source S-021, S-034, S-042 (structure checks), S-019, S-041 (INCAR rules)
 import { parsePoscar, writePoscar } from '../../lib/crystal/poscar';
 import { readStructure } from '../../lib/crystal/io';
+import { elementFromLabel } from '../../lib/crystal/elements';
 import { writeMcif, type McifInput } from '../../lib/magnetism/mcif';
 import { xrdPattern } from '../../lib/crystal/xrd';
 import { niggliCell } from '../../lib/crystal/niggliCell';
@@ -157,6 +158,8 @@ function perovskiteFrom(h: Extract<Handoff, { kind: 'composition' }>): Incoming 
 
 export const SiteBridge = {
   tools: SITE_TOOLS,
+  /** The site's DOSCAR, EIGENVAL and E(V) readers for the Analyze step (D-173), loaded when first used. */
+  outputs: () => import('./outputs'),
   /** Which workspace shortcut (undo, redo, delete, escape) a key press is; null inside a text field. */
   shortcut: editShortcut,
   /** Selection rules (D-143): pick mode from the keys, combining picks, atoms inside a dragged box. */
@@ -306,6 +309,43 @@ export const SiteBridge = {
     return { poscar: toPoscar(r.structure, s.comment), transform: r.transform, changed: r.changed };
   },
   /** A VESTA (.vesta) file as POSCAR text for the Builder (D-132); throws with a line number when malformed. */
+  /**
+   * A POSCAR, CONTCAR or XYZ file read by the site's readers (D-173), for the Builder: one reader per format on the
+   * whole site. A POSCAR without element names (the VASP 4 layout) is refused rather than given made-up elements.
+   */
+  readPoscarOrXyz(
+    name: string,
+    text: string,
+  ): {
+    lattice: Mat3;
+    species: string[];
+    frac: Vec3[];
+    selective: (readonly [boolean, boolean, boolean])[] | null;
+    comment: string;
+    warnings: string[];
+  } {
+    const r = readStructure(name, text);
+    if (r.format !== 'poscar' && r.format !== 'xyz')
+      throw new Error(`Not a POSCAR or XYZ file (it reads as ${r.format}).`);
+    const s = r.structure;
+    const species = s.species.map((x) => {
+      const el = elementFromLabel(x);
+      if (el) return el;
+      if (/^X\d+$/.test(x))
+        throw new Error(
+          'This POSCAR has no line of element names (the VASP 4 layout). Add the element symbols on the line above the atom counts, in the order of your POTCAR, and open it again.',
+        );
+      throw new Error(`"${x}" is not an element symbol.`);
+    });
+    return {
+      lattice: s.lattice,
+      species,
+      frac: [...s.frac],
+      selective: s.selective ? [...s.selective] : null,
+      comment: s.comment ?? '',
+      warnings: r.warnings.filter((w) => !/VASP 4 format/.test(w)),
+    };
+  },
   vestaToPoscar(text: string): { poscar: string; warnings: string[] } {
     const r = readStructure('structure.vesta', text);
     return { poscar: toPoscar(r.structure, r.structure.comment), warnings: r.warnings };

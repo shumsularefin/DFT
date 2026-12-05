@@ -546,61 +546,20 @@
   // =========================================================================
   // 5. FILE PARSERS (POSCAR/CONTCAR, CIF, XYZ) & EXPORTERS
   // =========================================================================
+  // POSCAR, CONTCAR and XYZ come from the site's readers (D-173, SiteBridge.readPoscarOrXyz), so the Builder and the
+  // rest of the site read a file the same way; the CIF reader below stays here for partial occupancy and ADPs.
+  // The caller has already chosen the format, so the reader is told it by the name it is given.
+  function readSiteStructure(text, kind) {
+    if (!window.SiteBridge || !window.SiteBridge.readPoscarOrXyz) throw new Error('The file reader is still loading. Try again in a moment.');
+    const r = window.SiteBridge.readPoscarOrXyz(kind === 'xyz' ? 'structure.xyz' : 'POSCAR', text);
+    r.warnings.forEach((w) => logConsole(w, 'warn'));
+    const L = r.lattice.map((row) => [...row]);
+    const atoms = r.species.map((el, i) => ({ el, frac: r.frac[i].map(wrap01), mag: [0, 0, 0], sel: r.selective ? [...r.selective[i]] : [true, true, true] }));
+    return { L, atoms, selDyn: !!r.selective, comment: r.comment };
+  }
   function parsePOSCAR(text, fallbackName) {
-    const rawLines = text.replace(/\r/g,'').split('\n').map(l => l.trim());
-    const lines = rawLines.filter((l, i) => i === 0 || l.length > 0);
-    if (lines.length < 8) throw new Error('POSCAR too short');
-    const name = lines[0] || fallbackName || 'Imported POSCAR';
-    const scale = parseFloat(lines[1]);
-    if (isNaN(scale)) throw new Error('Invalid POSCAR scale factor');
-    let L = [2,3,4].map(i => lines[i].split(/\s+/).slice(0,3).map(Number));
-    if (scale < 0) {
-      const vol = Math.abs(matDet3(L));
-      const f = Math.cbrt(Math.abs(scale) / (vol || 1));
-      L = L.map(r => r.map(x => x * f));
-    } else {
-      L = L.map(r => r.map(x => x * scale));
-    }
-    let idx = 5;
-    let species = [];
-    let counts = [];
-    const tokens5 = lines[idx].split(/\s+/);
-    const cleanElToken = (tok) => {
-      const base = String(tok || '').trim().split(/[\/_.-]/)[0];
-      const m = base.match(/^([A-Za-z]{1,2})/);
-      if (!m) return 'X';
-      return m[1][0].toUpperCase() + (m[1][1] ? m[1][1].toLowerCase() : '');
-    };
-    if (isNaN(Number(tokens5[0]))) {
-      species = tokens5.map(cleanElToken);
-      idx++;
-      counts = lines[idx].split(/\s+/).map(Number);
-      idx++;
-    } else {
-      counts = tokens5.map(Number);
-      species = counts.map((_, i) => ['Fe','O','Si','Ni','Ti','C'][i % 6]);
-      idx++;
-    }
-    let selDyn = false;
-    if (/^[sS]/.test(lines[idx])) { selDyn = true; idx++; }
-    const isCart = /^[cCkK]/.test(lines[idx]);
-    idx++;
-    const atoms = [];
-    let total = counts.reduce((a,b) => a+b, 0);
-    let spIdx = 0, spCount = 0;
-    for (let i=0; i<total && idx < lines.length; i++, idx++) {
-      while (spCount >= counts[spIdx] && spIdx < counts.length - 1) { spIdx++; spCount = 0; }
-      const parts = lines[idx].split(/\s+/);
-      let coord = [parseFloat(parts[0]), parseFloat(parts[1]), parseFloat(parts[2])];
-      let frac = isCart ? cartToFrac(scale > 0 ? vScale(coord, scale) : coord, L) : coord;
-      frac = frac.map(wrap01);
-      let sel = [true, true, true];
-      if (selDyn && parts.length >= 6) {
-        sel = [parts[3].toUpperCase().startsWith('T'), parts[4].toUpperCase().startsWith('T'), parts[5].toUpperCase().startsWith('T')];
-      }
-      atoms.push({ el: species[spIdx], frac, mag:[0,0,0], sel });
-      spCount++;
-    }
+    const { L, atoms, selDyn, comment } = readSiteStructure(text, 'poscar');
+    const name = comment || fallbackName || 'Imported POSCAR';
     // A POSCAR written by this Builder keeps the moments in its comment line: "name | MAGMOM = ..." (D-132).
     // VASP ignores the comment line; MAGMOM itself belongs in INCAR.
     let fileName = name, magFromFile = null;
@@ -622,32 +581,10 @@
   }
 
   function parseXYZ(text, fallbackName) {
-    const lines = text.replace(/\r/g,'').split('\n').map(l => l.trim()).filter(l => l.length > 0);
-    const n = parseInt(lines[0], 10);
-    if (isNaN(n) || lines.length < n + 2) throw new Error('Invalid XYZ format');
-    const comment = lines[1];
-    let L = null;
-    const latMatch = comment.match(/Lattice="([^"]+)"/i);
-    if (latMatch) {
-      const nums = latMatch[1].trim().split(/\s+/).map(Number);
-      if (nums.length >= 9) L = [nums.slice(0,3), nums.slice(3,6), nums.slice(6,9)];
-    }
-    const rawAtoms = [];
-    for (let i=0; i<n; i++) {
-      const p = lines[i+2].split(/\s+/);
-      rawAtoms.push({ el: p[0], cart: [parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])] });
-    }
-    if (!L) {
-      let min=[1e9,1e9,1e9], max=[-1e9,-1e9,-1e9];
-      rawAtoms.forEach(a => { for(let k=0;k<3;k++){ min[k]=Math.min(min[k],a.cart[k]); max[k]=Math.max(max[k],a.cart[k]); } });
-      const pad = 8.0;
-      L = [[Math.max(10, max[0]-min[0]+pad),0,0],[0,Math.max(10, max[1]-min[1]+pad),0],[0,0,Math.max(10, max[2]-min[2]+pad)]];
-      const shift = [-(min[0]-pad/2), -(min[1]-pad/2), -(min[2]-pad/2)];
-      rawAtoms.forEach(a => a.cart = vAdd(a.cart, shift));
-    }
-    const atoms = rawAtoms.map(a => ({ el: a.el, frac: cartToFrac(a.cart, L).map(wrap01), mag:[0,0,0], sel:[true,true,true] }));
-    return { name: fallbackName || 'Imported XYZ', cifSG: null, lattice: L, selectiveDynamics: false, polyCenters: [], atoms };
+    const { L, atoms, comment } = readSiteStructure(text, 'xyz');
+    return { name: fallbackName || comment || 'Imported XYZ', cifSG: null, lattice: L, selectiveDynamics: false, polyCenters: [], atoms };
   }
+
 
   function parseCIF(text, fallbackName) {
     const cleanNum = (s) => parseFloat(String(s).replace(/\([^)]*\)/g, ''));
