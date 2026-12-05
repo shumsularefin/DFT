@@ -58,6 +58,10 @@ The structure you start from is a guess: taken from a database, built by hand or
 
 **Each ionic step is a full SCF.** VASP converges the electrons, computes forces and stress, moves the atoms, and repeats. One move is an <Term id="ionic-step">ionic step</Term>. Forces from a loosely converged density are noisy, so the ionic loop can only be as good as the electronic loop under it <Cite id="S-042" />.
 
+The animation below follows one atom down an energy landscape along the force, minus the slope, and compares a small step, a large step and conjugate gradients.
+
+<Explainer id="forces-relax" />
+
 </Intuition>
 
 <TheMath>

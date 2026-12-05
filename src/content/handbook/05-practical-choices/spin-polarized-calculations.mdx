@@ -54,6 +54,10 @@ The 3D scene below shows a ferromagnetic cubic cell where every magnetic site ca
 
 In VASP, `MAGMOM` supplies the initial guess for each atom's moment at step 0, and the SCF loop is free to change both the magnitude and the sign. If you need to test a specific fixed total moment (for example, to map energy versus total spin), `NUPDOWN` constrains the difference between total up and down electrons <Cite id="S-065" />.
 
+The animation below builds two spin densities on a chain of atoms, takes their difference as the magnetisation, and then lets the moments turn freely, as in a non-collinear calculation.
+
+<Explainer id="spin-density" />
+
 </Intuition>
 
 <Lab id="stoner-toy" title="Stoner criterion toy model" />

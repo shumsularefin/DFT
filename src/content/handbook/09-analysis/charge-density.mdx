@@ -66,6 +66,10 @@ Four derived pictures do most of the work:
 - **<Term id="electron-localization-function">ELF</Term>.** A number between 0 and 1 that asks how much the electrons at a point behave like a localized pair. Values near 1 mark bonds, lone pairs and shells; about 0.5 is what a uniform electron gas gives, so metallic regions sit near 0.5; low values separate the localized regions <Cite id="S-172" /> <Cite id="S-173" />.
 - **Band-decomposed density** (`PARCHG`). The density of only some bands or of an energy window: a defect state, the bands that form the VBM, or the filled states just below $E_F$ that a simple model of an STM image uses <Cite id="S-041" /> <Cite id="S-094" />.
 
+The density in CHGCAR lives on the FFT grid, NGX by NGY by NGZ points. The animation below takes a density on such a grid to reciprocal space and back, and shows what a cutoff on G does to it.
+
+<Explainer id="fft-grid" />
+
 </Intuition>
 
 <Lab id="density-viewer" title="Charge-density viewer (CHGCAR)" />

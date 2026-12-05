@@ -49,6 +49,18 @@ Think of the crystal as a block of jelly with a grain. Squeezing it along x, alo
 
 Stress is very sensitive to how well the plane-wave basis describes the cell, so the elastic run is the most demanding of the author's five steps: a high cutoff, a tight SCF and a cell that is already relaxed with exactly those settings <Cite id="S-042" />.
 
+Stress is a table of forces on the faces of a small cube. The animation below strains a cube and draws the force per area on each face, one column of the stress tensor at a time.
+
+<Explainer id="stress-cube" />
+
+Turn the cube and the same stress shows up differently on its faces. The animation below follows the normal and shear stress on one face round Mohr's circle, to the angle where the shear vanishes: a principal stress, an eigenvalue of the tensor.
+
+<Explainer id="mohr" />
+
+The elastic constants collect the stress each of the six strains needs. The animation below fills the 6 by 6 matrix column by column and then shows Young's modulus in every direction.
+
+<Explainer id="elastic-tensor" />
+
 </Intuition>
 
 <TheMath>

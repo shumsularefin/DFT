@@ -145,6 +145,15 @@ const PLACED: [string, string][] = [
   ['/handbook/04-kohn-sham/the-scf-loop/', 'scf-loop'],
   ['/handbook/05-practical-choices/plane-waves-and-encut/', 'hamiltonian-grid'],
   ['/handbook/02-quantum-basics/spin-and-the-pauli-principle/', 'kronecker'],
+  ['/handbook/12-properties/elastic-constants/', 'stress-cube'],
+  ['/handbook/12-properties/elastic-constants/', 'mohr'],
+  ['/handbook/12-properties/elastic-constants/', 'elastic-tensor'],
+  ['/handbook/05-practical-choices/smearing/', 'smearing-levels'],
+  ['/handbook/05-practical-choices/pseudopotentials-and-paw/', 'pseudo-smooth'],
+  ['/handbook/09-analysis/charge-density/', 'fft-grid'],
+  ['/handbook/05-practical-choices/spin-polarized-calculations/', 'spin-density'],
+  ['/handbook/05-practical-choices/relaxation/', 'forces-relax'],
+  ['/handbook/12-properties/phonons/', 'phonon-mode'],
 ];
 
 test.describe('placed explainers', () => {
