@@ -69,17 +69,31 @@ A crystal calculation uses two spaces. It helps to keep them apart from the star
 
 **A worked example.** Take a simple cubic cell with $a = 4$ angstrom. Then each reciprocal vector has length $|\mathbf{b}| = 2\pi/4 \approx 1.571$ 1/angstrom. Double the cell to $a = 8$ angstrom and the length halves to $2\pi/8 \approx 0.785$ 1/angstrom. A 4 x 4 x 4 mesh on the small cell puts points about $1.571/4 \approx 0.393$ 1/angstrom apart. On the large cell, 2 points per direction give the same spacing, $0.785/2 \approx 0.393$ 1/angstrom.
 
+The animation below builds the reciprocal vectors one at a time, checks every product $\mathbf{a}_i\cdot\mathbf{b}_j$ in a table, then tilts and stretches the cell to show the rule at work.
+
+<Explainer id="reciprocal-lattice" />
+
 **Why it matters in VASP.** <Term id="poscar">`POSCAR`</Term> lives in real space: it holds the lattice vectors and the atom positions. `KPOINTS` lives in reciprocal space: its mesh divides the reciprocal vectors $\mathbf{b}_i$, and VASP reports k-points as fractions of them <Cite id="S-041" />. That is why a larger cell needs fewer k-points per direction.
 
 ### From waves to a k-mesh
 
 **Repetition gives waves with a label.** In a repeating crystal every orbital can be written as a wave that runs through the crystal, times a pattern that repeats from cell to cell. This is <Term id="bloch-theorem">Bloch's theorem</Term> <Cite id="S-050" />. The label on the wave, its wave vector $\mathbf{k}$, tells you how the phase changes from one cell to the next.
 
+The animation below multiplies a plane wave by a pattern that repeats with the lattice, then steps from cell to cell: the shape repeats and only the phase turns.
+
+<Explainer id="bloch" />
+
 **The label lives in its own space.** Wave vectors have a natural home called <Term id="reciprocal-lattice">reciprocal space</Term>, which has a lattice of its own (the reciprocal lattice). Two labels that differ by a reciprocal lattice vector describe the same wave, so you only need the labels inside one repeat unit of reciprocal space. The most common choice of that unit is the <Term id="brillouin-zone">Brillouin zone</Term>: all points closer to the centre (called Gamma) than to any other reciprocal lattice point <Cite id="S-036" />.
+
+The animation below draws that construction in two dimensions: the line halfway to each nearby point, and the region around Gamma that no line cuts off.
+
+<Explainer id="brillouin-build" />
 
 **Sampling replaces the integral.** For every k there is a set of energy levels, which together form the bands. Properties such as the total energy are averages over the whole zone. A k-mesh is a short list of points in the zone, each with a weight, that stands in for the average. It is like estimating the average height of a crowd by measuring a regular sample of people.
 
-**Symmetry shrinks the list.** Many k-points are equivalent by the symmetry of the crystal, so VASP computes only the different ones (the irreducible points) and counts the others by weight. The lab shows how many points a mesh has before and after.
+**Symmetry shrinks the list.** Many k-points are equivalent by the symmetry of the crystal, so VASP computes only the different ones (the irreducible points) and counts the others by weight. The lab shows how many points a mesh has before and after, and the animation below folds a mesh onto its irreducible points so you can watch the weights form.
+
+<Explainer id="kmesh-fold" />
 
 **Metals need more.** In an insulator the bands are full or empty and vary smoothly, so a coarse mesh is enough. In a metal the Fermi level cuts through bands, so the energy changes sharply with k and you need a denser mesh, together with smearing (the smearing topic, later in this module).
 

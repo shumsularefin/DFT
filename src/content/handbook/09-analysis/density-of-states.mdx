@@ -70,6 +70,10 @@ Imagine every eigenvalue from every k-point thrown into a histogram, each weight
 
 **Spin.** With `ISPIN = 2` there are two DOS curves. The usual plot draws spin up above the axis and spin down mirrored below it, so an exchange splitting shows as a shift between the two halves. Metallic in both channels means a metal; metallic in one and gapped in the other means a half-metal <Cite id="S-042" />.
 
+Where does the DOS come from? Sample the bands on a mesh and count how many k points fall at each energy. The animation below does this for a simple model band, sweeps an energy plane through it, and then smooths the histogram with Gaussian smearing.
+
+<Explainer id="dos-build" />
+
 </Intuition>
 
 <Lab id="dos-viewer" title="DOSCAR viewer" />
