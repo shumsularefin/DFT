@@ -55,12 +55,12 @@ describe('label placement', () => {
   });
 
   it('puts a lone label to the right of its atom, past the ball', () => {
-    expect(placeLabels([c(100, 100, 1)])[0]).toEqual({ x: 108, y: 93 });
+    expect(placeLabels([c(100, 100, 1)])[0]).toEqual({ x: 108, y: 93, side: 0 });
   });
 
   it('moves the farther of two touching labels to another side, the nearer keeps the right', () => {
     const p = placeLabels([c(100, 100, 2), c(102, 100, 1)]);
-    expect(p[1]).toEqual({ x: 110, y: 93 });
+    expect(p[1]).toEqual({ x: 110, y: 93, side: 0 });
     expect(p[0]).not.toBeNull();
     expect(p[0]!.x + 30 <= 110 || p[0]!.y + 14 <= 93 || p[0]!.y >= 107).toBe(true);
   });
@@ -76,8 +76,43 @@ describe('label placement', () => {
   it('keeps off arrows and turns a label away from its own arrow', () => {
     // an arrow going right from the atom: the label goes left
     const p = placeLabels([c(100, 100, 1, [20, 0])], [[100, 100, 130, 100]]);
-    expect(p[0]).toEqual({ x: 62, y: 93 });
+    expect(p[0]).toEqual({ x: 62, y: 93, side: 1 });
     expect(segmentHitsRect([0, 0], [10, 10], { x0: 4, y0: 4, x1: 6, y1: 6 })).toBe(true);
     expect(segmentHitsRect([0, 0], [10, 0], { x0: 4, y0: 4, x1: 6, y1: 6 })).toBe(false);
+  });
+
+  it('centres a label on its atom, so it moves exactly as the atom does when the view turns (D-178)', () => {
+    const on = { anchor: 'on' as const };
+    expect(placeLabels([c(100, 100, 1)], [], 3, true, on)[0]).toEqual({ x: 85, y: 93, side: -1 });
+    // the same atom anywhere on screen: the label keeps the same offset from it (no side to hop to)
+    for (const [x, y] of [
+      [40, 210],
+      [333.25, 17.5],
+      [-5, 400],
+    ] as const) {
+      const p = placeLabels([c(x, y, 1)], [], 3, true, on)[0]!;
+      expect([p.x - x, p.y - y]).toEqual([-15, -7]);
+    }
+    // arrows start at the atom, so a label on its atom ignores them
+    expect(placeLabels([c(100, 100, 1, [20, 0])], [[100, 100, 130, 100]], 3, true, on)[0]).not.toBeNull();
+  });
+
+  it('on the atom, keeps labels apart by leaving out the farther one, never by moving it', () => {
+    const two = [c(100, 100, 2), c(104, 100, 1)];
+    const on = placeLabels(two, [], 3, true, { anchor: 'on' });
+    expect(on[1]).toEqual({ x: 89, y: 93, side: -1 });
+    expect(on[0]).toBeNull();
+    expect(placeLabels(two, [], 3, false, { anchor: 'on' })[0]).toEqual({ x: 85, y: 93, side: -1 });
+  });
+
+  it('beside the atom, keeps the side a label had while it stays free, so labels do not hop as the view turns', () => {
+    // a lone label would go right; one that was on the left last frame stays on the left
+    expect(placeLabels([c(100, 100, 1)], [], 3, true, { prev: [1] })[0]).toEqual({ x: 62, y: 93, side: 1 });
+    // when its old side is taken it moves, then keeps the new side
+    const p = placeLabels([c(100, 100, 2), c(60, 100, 1)], [], 3, true, { prev: [1, null] });
+    expect(p[1]!.side).toBe(0);
+    expect(p[0]!.side).not.toBe(1);
+    const again = placeLabels([c(100, 100, 2), c(60, 100, 1)], [], 3, true, { prev: [p[0]!.side, 0] });
+    expect(again).toEqual(p);
   });
 });
