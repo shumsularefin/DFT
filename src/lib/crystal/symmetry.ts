@@ -15,6 +15,16 @@ export type SymmetrySetting = 'Standard' | 'Spglib';
 /** The part of the moyo module this file uses; injected so tests, the worker and any future host can load it their way. */
 export interface MoyoApi {
   analyze_cell(cellJson: string, symprec: number, setting: string): MoyoDatasetLike;
+  /** The space-group type table of moyo (symbols, point group, crystal system); absent in older test doubles. */
+  space_group_type?(number: number): MoyoSpaceGroupTypeLike;
+}
+export interface MoyoSpaceGroupTypeLike {
+  number: number;
+  hm_short: string;
+  hm_full: string;
+  geometric_crystal_class: string;
+  crystal_system: string;
+  bravais_class: string;
 }
 type Flat9 = readonly number[];
 export interface MoyoCellLike {
@@ -83,7 +93,24 @@ export interface SymmetryResult {
   mappingStdPrim: number[];
   symprec: number;
   setting: SymmetrySetting;
+  /** From moyo's space-group type table, when the module provides it. */
+  type?: SpaceGroupType;
 }
+
+export interface SpaceGroupType {
+  /** Short Hermann-Mauguin symbol without spaces, as spglib writes it (P6_3/mmc). */
+  hmShort: string;
+  hmFull: string;
+  /** Geometric crystal class (point group), e.g. 6/mmm. */
+  pointGroup: string;
+  /** Triclinic, Monoclinic, Orthorhombic, Tetragonal, Trigonal, Hexagonal or Cubic. */
+  crystalSystem: string;
+  /** Bravais class, e.g. hP or cF. */
+  bravaisClass: string;
+}
+
+/** moyo writes Hermann-Mauguin symbols with spaces between the parts (P 6_3/m m c); spglib and CIFs without. */
+export const compactHM = (hm: string): string => hm.replace(/\s+/g, '');
 
 const v3 = (a: readonly number[]): Vec3 => [a[0]!, a[1]!, a[2]!];
 
@@ -152,7 +179,16 @@ export function analyzeWith(api: MoyoApi, s: Structure, opts: AnalyzeOptions = {
     mappingStdPrim: [...d.mapping_std_prim],
     symprec,
     setting,
+    ...(api.space_group_type ? { type: spaceGroupType(api.space_group_type(d.number)) } : {}),
   };
 }
+
+const spaceGroupType = (t: MoyoSpaceGroupTypeLike): SpaceGroupType => ({
+  hmShort: compactHM(t.hm_short),
+  hmFull: t.hm_full,
+  pointGroup: t.geometric_crystal_class,
+  crystalSystem: t.crystal_system,
+  bravaisClass: t.bravais_class,
+});
 
 export { ParseError };

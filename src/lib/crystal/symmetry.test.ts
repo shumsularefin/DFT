@@ -1,7 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import kp from '../../../tests/reference/kpaths.json';
 import { loadMoyoNode } from './moyo-node';
-import { analyzeWith, fromColumnMajor, latticeFromBasis, toMoyoCell, type MoyoApi } from './symmetry';
+import {
+  analyzeWith,
+  compactHM,
+  fromColumnMajor,
+  latticeFromBasis,
+  toMoyoCell,
+  type MoyoApi,
+} from './symmetry';
 import { symbolOf } from './elements';
 import type { Mat3, Structure, Vec3 } from './types';
 
@@ -63,6 +70,18 @@ describe('fcc Cu conventional (checked in planning)', () => {
     expect(r.primStdCell.species).toEqual(['Cu']);
     expect(r.stdCell.species).toHaveLength(4);
   });
+  it('type: point group m-3m, cubic, Bravais class cF (S-105)', () => {
+    expect(analyzeWith(api, fccCu()).type).toEqual({
+      hmShort: 'Fm-3m',
+      hmFull: 'F 4/m -3 2/m',
+      pointGroup: 'm-3m',
+      crystalSystem: 'Cubic',
+      bravaisClass: 'cF',
+    });
+  });
+  it('compactHM removes the spaces moyo writes between the parts', () => {
+    expect(compactHM('P 6_3/m m c')).toBe('P6_3/mmc');
+  });
   it('contains the identity and a centring translation, and every translation is a lattice-compatible fraction', () => {
     const r = analyzeWith(api, fccCu());
     expect(
@@ -96,6 +115,8 @@ describe('hcp Mg in a strange setting', () => {
     expect(r.number).toBe(194);
     expect(r.wyckoffs.join('')).toBe('cc');
     expect(r.operations).toHaveLength(24);
+    expect(r.type?.pointGroup).toBe('6/mmm');
+    expect(r.type?.crystalSystem).toBe('Hexagonal');
   });
   it('a hand-checked rotation: the six-fold axis maps (x, y, z) to (x - y, x, z) in the hexagonal basis', () => {
     const r = analyzeWith(api, mg, { symprec: 1e-3 });
@@ -112,10 +133,25 @@ describe('hcp Mg in a strange setting', () => {
 describe('golden: every structure in kpaths.json (symprec 1e-3 as in the generator)', () => {
   type Entry = {
     input: { lattice_rows: number[][]; frac_coords: number[][]; atomic_numbers: number[] };
-    hpkot: { spacegroup_number: number; primitive_types: number[]; primitive_lattice_rows: number[][] };
+    hpkot: {
+      spacegroup_number: number;
+      spacegroup_international: string;
+      primitive_types: number[];
+      primitive_lattice_rows: number[][];
+    };
   };
   const entries = Object.entries(kp.structures as unknown as Record<string, Entry>);
   it('has 39 structures', () => expect(entries).toHaveLength(39));
+  for (const [name, e] of entries)
+    it(`${name}: short Hermann-Mauguin symbol as spglib writes it`, () => {
+      const s: Structure = {
+        lattice: e.input.lattice_rows as unknown as Mat3,
+        species: e.input.atomic_numbers.map((z) => symbolOf(z)!),
+        frac: e.input.frac_coords as unknown as Vec3[],
+      };
+      const r = analyzeWith(api, s, { symprec: 1e-3 });
+      expect(r.type?.hmShort).toBe(e.hpkot.spacegroup_international);
+    });
   for (const [name, e] of entries)
     it(`${name}: space group number and primitive atom count`, () => {
       const s: Structure = {

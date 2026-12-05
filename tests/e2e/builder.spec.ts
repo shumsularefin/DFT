@@ -271,6 +271,26 @@ test.describe('material builder: crystal mode', () => {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
+  test('one space group everywhere: Info panel, Symmetry tab and report all show moyo (D-171)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    // NiO by its atoms alone is rock salt, Fm-3m (International Tables A).
+    await expect(page.locator('#info-sg')).toHaveText('Fm-3m (No. 225)', { timeout: 30_000 });
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await expect(page.locator('#sym-sg')).toHaveText('Fm-3m (No. 225)');
+    await expect(page.locator('#sym-system')).toHaveText('Cubic');
+    await expect(page.locator('#sym-pg')).toHaveText('cF · m-3m');
+    await expect(page.locator('#sym-inv')).toContainText('Yes');
+    await expect(page.locator('#sym-tol-ladder [data-scan-tol]')).toHaveCount(6, { timeout: 30_000 });
+    await page.locator('#btn-open-report').click();
+    await expect(page.locator('#rep-tab-overview')).toContainText('Fm-3m (No. 225)');
+  });
+
   test('asymmetric unit: Wyckoff positions from moyo, the unique atoms alone in the view, CIF with symmetry (D-146)', async ({
     page,
   }) => {

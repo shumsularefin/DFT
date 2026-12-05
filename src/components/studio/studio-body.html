@@ -2397,7 +2397,7 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <div class="text-[11px] font-bold text-main">Space Group &amp; CONTCAR Analysis</div>
-            <div class="text-[10px] text-mut">IT #1–230, Wyckoff, ECoN, Bonds &amp; XRD</div>
+            <div class="text-[10px] text-mut">Space group from moyo, sites, ECoN, bonds &amp; XRD</div>
           </div>
           <div class="flex items-center gap-1">
             <span class="text-[10px] text-mut">tol</span>
@@ -2457,12 +2457,18 @@
         </div>
       </div>
 
-      <!-- Wyckoff Positions & Coordinates -->
+      <!-- Equivalent sites (grouping from the Builder's own operation search; Wyckoff letters are in the asymmetric unit tool) -->
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-main">Wyckoff Coordinates</span>
+          <span class="text-[11px] font-bold text-main"
+            >Equivalent sites <span class="heur-badge">Heuristic</span></span
+          >
           <span id="sym-orbit-count" class="text-[10px] font-mono-code text-mut">0 sites</span>
         </div>
+        <p class="text-[10px] text-mut m-0">
+          Atoms grouped by the Builder's own operation search, for the coordination analysis below. The
+          Wyckoff letters are in the asymmetric unit above.
+        </p>
         <div id="sym-orbits-list" class="space-y-1 max-h-36 overflow-y-auto text-[10px]"></div>
       </div>
 
@@ -2470,7 +2476,7 @@
       <div class="card-bg border border-subtle rounded-md p-2.5 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-bold text-main">Fractional CN (Hoppe ECoN) &amp; Bonds</span>
-          <span class="text-[9.5px] text-mut">per Wyckoff site</span>
+          <span class="text-[9.5px] text-mut">per site</span>
         </div>
         <div id="econ-list" class="space-y-1 max-h-40 overflow-y-auto text-[10px] font-mono-code"></div>
       </div>
@@ -3493,7 +3499,7 @@
     </div>
 
     <div class="flex border-b border-theme header-bg px-3 shrink-0">
-      <button class="tab-btn active" data-rep-tab="overview">Cell &amp; Wyckoff</button>
+      <button class="tab-btn active" data-rep-tab="overview">Cell &amp; sites</button>
       <button class="tab-btn" data-rep-tab="econ">ECoN &amp; Bonding</button>
       <button class="tab-btn" data-rep-tab="xrd">Powder XRD (Cu Kα)</button>
       <button class="tab-btn" data-rep-tab="symops">Symmetry Ops (x,y,z)</button>
