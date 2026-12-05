@@ -29,6 +29,83 @@ const atomCount = (page: Page) =>
   );
 
 test.describe('material builder: crystal mode', () => {
+  test('building tools: bonded atom, duplicate, rotate, snap, right-click menu, axe (D-176)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await page.locator('html[data-build-tools="ready"]').waitFor({ timeout: 30_000 });
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="atoms"]').click();
+    await page.locator('#btn-sym-p1').click();
+    type S = { getStructure(): { atoms: { el: string; frac: number[] }[] }; selectAtoms(i: number[]): void };
+    const select = (idx: number[]) =>
+      page.evaluate((i) => (window as unknown as { VESTA: S }).VESTA.selectAtoms(i), idx);
+    const fracs = () =>
+      page.evaluate(() =>
+        (window as unknown as { VESTA: S }).VESTA.getStructure().atoms.map((a) =>
+          a.frac.map((x) => Math.round((x - Math.floor(x)) * 1e4) % 1e4).join(','),
+        ),
+      );
+
+    // An atom bonded to atom 1: the length comes from the covalent radii, the new atom is selected, one undo step.
+    await select([0]);
+    await page.locator('#bt-bond-el').fill('O');
+    await expect(page.locator('#bt-bond-len')).not.toHaveValue('');
+    await page.locator('#bt-bond-add').click();
+    await expect.poll(() => atomCount(page)).toBe(9);
+    await expect(page.locator('#toast')).toContainText('Å from');
+    expect(
+      await page.evaluate(() => (window as unknown as { VESTA: S }).VESTA.getStructure().atoms.at(-1)!.el),
+    ).toBe('O');
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+
+    // Two half turns about z bring the selection back; one changes it.
+    const start = await fracs();
+    await select([0, 1]);
+    await page.locator('#bt-rot-angle').fill('180');
+    await page.locator('#bt-rotate').click();
+    await expect.poll(fracs).not.toEqual(start);
+    await page.locator('#bt-rotate').click();
+    await expect.poll(fracs).toEqual(start);
+
+    // Duplicate with Ctrl+D from the focused view, then undo.
+    await page.getByRole('img', { name: /^Structure view/ }).focus();
+    await page.keyboard.press('Control+d');
+    await expect.poll(() => atomCount(page)).toBe(10);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => atomCount(page)).toBe(8);
+
+    // The menu: Shift+F10 on the view opens it on the selection (undo cleared it), arrows move, Escape closes it.
+    await select([0]);
+    await page.getByRole('img', { name: /^Structure view/ }).focus();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu', { name: 'Atom actions' });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Duplicate/ })).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    // A right click on the view opens it too; Select all picks every atom.
+    const box = (await page.getByRole('img', { name: /^Structure view/ }).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+    await expect(menu).toBeVisible();
+    await menu.getByRole('menuitem', { name: /Select all/ }).click();
+    await expect(menu).toBeHidden();
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { VESTA: { getSelection(): number[] } }).VESTA.getSelection().length,
+      ),
+    ).toBe(8);
+
+    const axe = await new AxeBuilder({ page }).include('#build-card').analyze();
+    expect(axe.violations).toEqual([]);
+    expect(await overflow(page)).toBe(0);
+  });
+
   test('keyboard: supercell, undo and redo shortcuts, structure checks; no overflow; axe clean', async ({
     page,
   }) => {
@@ -269,6 +346,26 @@ test.describe('material builder: crystal mode', () => {
     const axe = await new AxeBuilder({ page }).include('#ed-card').analyze();
     expect(axe.violations).toEqual([]);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('one space group everywhere: Info panel, Symmetry tab and report all show moyo (D-171)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    // NiO by its atoms alone is rock salt, Fm-3m (International Tables A).
+    await expect(page.locator('#info-sg')).toHaveText('Fm-3m (No. 225)', { timeout: 30_000 });
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    await page.locator('[data-right-tab="symmetry"]').click();
+    await expect(page.locator('#sym-sg')).toHaveText('Fm-3m (No. 225)');
+    await expect(page.locator('#sym-system')).toHaveText('Cubic');
+    await expect(page.locator('#sym-pg')).toHaveText('cF · m-3m');
+    await expect(page.locator('#sym-inv')).toContainText('Yes');
+    await expect(page.locator('#sym-tol-ladder [data-scan-tol]')).toHaveCount(6, { timeout: 30_000 });
+    await page.locator('#btn-open-report').click();
+    await expect(page.locator('#rep-tab-overview')).toContainText('Fm-3m (No. 225)');
   });
 
   test('asymmetric unit: Wyckoff positions from moyo, the unique atoms alone in the view, CIF with symmetry (D-146)', async ({

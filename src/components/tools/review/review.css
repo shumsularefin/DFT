@@ -22,23 +22,6 @@
   align-items: center;
 }
 
-.rev-btn {
-  min-height: var(--target);
-  padding: 0 var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--step--1);
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.rev-btn:hover {
-  border-color: var(--accent);
-  background: var(--surface-2);
-}
-
 .rev-transcript {
   display: flex;
   flex-direction: column;

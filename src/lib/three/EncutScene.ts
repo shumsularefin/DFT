@@ -13,9 +13,10 @@ import {
 import type { Mat3 } from '../crystal/types';
 import { cellEdges, toScene } from './cellEdges';
 import { SceneController, disposeObject, type ControllerOptions } from './SceneController';
+import { SERIES } from '../visual/colors';
 
-export const POINT_COLOR = '#e8590c';
-export const SPHERE_COLOR = '#1971c2';
+export const POINT_COLOR = SERIES.vermillion;
+export const SPHERE_COLOR = SERIES.blue;
 
 export class EncutScene extends SceneController {
   private points: Points | undefined;

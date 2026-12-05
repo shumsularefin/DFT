@@ -12,6 +12,7 @@ import {
   planarAverage,
   workFunctionFromLocpot,
 } from '../../../lib/physics/volumetric';
+import { SERIES } from '../../../lib/visual/colors';
 
 export default function WorkFunctionTool() {
   const [locpot, setLocpot] = useState<LocpotResult | null>(null);
@@ -180,14 +181,14 @@ export default function WorkFunctionTool() {
                   yMax={Math.max(...planar) + 0.1}
                   hlines={[wf.vacuumLevelEv, wf.eFermiEv]}
                   curves={[
-                    { xs: planar.map((_, i) => i), ys: planar, label: 'planar average', color: '#0072B2' },
+                    { xs: planar.map((_, i) => i), ys: planar, label: 'planar average', color: SERIES.blue },
                     ...(macro
                       ? [
                           {
                             xs: macro.map((_, i) => i),
                             ys: macro,
                             label: 'macroscopic average',
-                            color: '#D55E00',
+                            color: SERIES.vermillion,
                             dash: '6 3',
                           },
                         ]
@@ -215,7 +216,7 @@ export default function WorkFunctionTool() {
                 yMax={Math.max(1e-6, ...diffPlanar)}
                 hlines={[0]}
                 curves={[
-                  { xs: diffPlanar.map((_, i) => i), ys: diffPlanar, label: 'Delta rho', color: '#0072B2' },
+                  { xs: diffPlanar.map((_, i) => i), ys: diffPlanar, label: 'Delta rho', color: SERIES.blue },
                 ]}
               />
             ) : (

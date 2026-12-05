@@ -62,7 +62,7 @@ export default function InputBuilder() {
     <div className="ib">
       <header className="page-h ib-head">
         <div>
-          <h1>Input builder</h1>
+          <h1>Input Builder</h1>
           <p>
             Prepare INCAR, KPOINTS, POSCAR and a job script step by step. Each setting is explained, and risky
             combinations are flagged before you submit a job.

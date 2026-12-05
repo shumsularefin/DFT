@@ -5,6 +5,7 @@
 // coarser grid, and the tab says so.
 // @source S-019 (VASP wiki: CHGCAR, LOCPOT, ELFCAR), S-042 (rho * V_cell; AECCAR0 core and AECCAR2 valence),
 // S-043 (VESTA: isosurfaces and sections of volumetric data), S-034 (planar averages, checked against pymatgen)
+import { colour, fmt, levelFromSlider, scaleOf, sliderFromLevel } from './volumeScale';
 import { findPeaks } from '../../lib/crystal/fourier';
 import { fracToCart } from '../../lib/crystal/lattice';
 import type { Mat3, Vec3 } from '../../lib/crystal/types';
@@ -105,8 +106,6 @@ interface View {
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const fmt = (x: number) =>
-  Math.abs(x) >= 1e4 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(3) : x.toFixed(4);
 /** A field's name inside a sentence: without its note in brackets, lower case except ELF. */
 const inText = (label: string) => {
   const n = label.split(' (')[0]!;
@@ -114,53 +113,6 @@ const inText = (label: string) => {
 };
 const sameLattice = (a: Mat3, b: number[][]) =>
   a.every((row, i) => row.every((x, j) => Math.abs(x - (b[i]?.[j] ?? NaN)) < 1e-6));
-
-/** Level from the slider (0 to 1000): a share of the largest |value| (squared, so small levels are reachable) for
- * densities and ELF, and a point between the smallest and largest value for a potential. */
-function levelFromSlider(l: Loaded, r: number): number {
-  const t = r / 1000;
-  if (l.file.kind === 'potential') return l.st.min + (l.st.max - l.st.min) * t;
-  const m = Math.max(Math.abs(l.st.min), Math.abs(l.st.max));
-  return m * t * t;
-}
-function sliderFromLevel(l: Loaded, level: number): number {
-  if (l.file.kind === 'potential')
-    return Math.round((1000 * (level - l.st.min)) / (l.st.max - l.st.min || 1));
-  const m = Math.max(Math.abs(l.st.min), Math.abs(l.st.max)) || 1;
-  return Math.round(1000 * Math.sqrt(Math.min(1, Math.abs(level) / m)));
-}
-
-/** A colour for t in [0, 1]: dark blue to yellow (sequential), or blue, white, red around 0 (signed). */
-function colour(t: number, signed: boolean): [number, number, number] {
-  const c = Math.max(0, Math.min(1, t));
-  const stops: [number, number, number][] = signed
-    ? [
-        [33, 102, 172],
-        [247, 247, 247],
-        [178, 24, 43],
-      ]
-    : [
-        [68, 1, 84],
-        [59, 82, 139],
-        [33, 145, 140],
-        [94, 201, 98],
-        [253, 231, 37],
-      ];
-  const x = c * (stops.length - 1);
-  const i = Math.min(stops.length - 2, Math.floor(x));
-  const f = x - i;
-  const a = stops[i]!;
-  const b = stops[i + 1]!;
-  return [0, 1, 2].map((k) => Math.round(a[k]! + (b[k]! - a[k]!) * f)) as [number, number, number];
-}
-function scaleOf(s: Slice, signed: boolean): (v: number) => number {
-  if (signed) {
-    const m = Math.max(Math.abs(s.min), Math.abs(s.max)) || 1;
-    return (v) => 0.5 + v / (2 * m);
-  }
-  const span = s.max - s.min || 1;
-  return (v) => (v - s.min) / span;
-}
 
 /** Set up the tab; boot.ts loads this module on first use and routes files to `open`. */
 export function initVolume(): {
@@ -920,7 +872,7 @@ export function initVolume(): {
         // also offered as a label property (D-167), when the Builder holds the same atoms
         const toLabels = V.setAtomValues?.(`${bader ? 'Bader' : 'Voronoi'} integral`, u, p.charge) ?? false;
         const note = bader
-          ? `<p class="text-[10px] text-mut m-0">${p.maxima} maxima on the grid; the farthest is ${p.maxDist!.toFixed(2)} Å from its atom.</p>`
+          ? `<p class="text-xs text-mut m-0">${p.maxima} maxima on the grid; the farthest is ${p.maxDist!.toFixed(2)} Å from its atom.</p>`
           : '';
         out.innerHTML = `<div class="ed-sites" role="region" aria-label="Charge per atom" tabindex="0"><table class="ed-table"><thead><tr><th scope="col">Atom</th><th scope="col">${esc(f.label)} (${esc(u)})</th><th scope="col">Volume (Å³)</th></tr></thead><tbody>${names
           .map(
@@ -929,7 +881,7 @@ export function initVolume(): {
           )
           .join(
             '',
-          )}</tbody></table></div><p class="text-[10px] text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).${toLabels ? ' The atom labels (Style tab, Label text) can show these.' : ''}</p>${note}`;
+          )}</tbody></table></div><p class="text-xs text-mut m-0">Sum ${sum.toFixed(4)} ${esc(u)} over ${names.length} atoms (${bader ? 'Bader' : 'Voronoi'}).${toLabels ? ' The atom labels (Style tab, Label text) can show these.' : ''}</p>${note}`;
       } catch (e) {
         out.textContent = e instanceof Error ? e.message : String(e);
       }

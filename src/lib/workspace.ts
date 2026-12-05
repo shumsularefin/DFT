@@ -34,7 +34,7 @@ export const STAGES: WorkspaceStage[] = [
       },
       {
         id: 'molecule',
-        title: 'Molecule builder',
+        title: 'Molecule Builder',
         href: HAS_MOLECULE_PAGE ? '/builder/molecule/' : '/builder/',
         text: 'Draw a molecule, clean it up in 3D and export XYZ, MOL or a POSCAR in a box.',
       },
@@ -53,7 +53,7 @@ export const STAGES: WorkspaceStage[] = [
     tools: [
       {
         id: 'input-builder',
-        title: 'Input builder',
+        title: 'Input Builder',
         href: '/tools/input-builder/',
         text: 'Prepare POSCAR, KPOINTS and INCAR files with plain-language explanations and warnings for risky combinations.',
       },
@@ -97,7 +97,7 @@ export const STAGES: WorkspaceStage[] = [
     tools: [
       {
         id: 'planner',
-        title: 'Research planner',
+        title: 'Research Planner',
         href: '/tools/planner/',
         text: 'Pick a calculation goal to generate a sourced, step-by-step VASP workflow, starter INCARs, methods checklist, and zip.',
       },

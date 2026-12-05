@@ -10,6 +10,7 @@ import { computeBandGap, parseEigenval, type EigenvalResult } from '../../lib/va
 import { gridIndex, parseChgcar, type ChgcarResult } from '../../lib/vasp/chgcar';
 import { extractIsosurface } from '../../lib/physics/marchingCubes';
 import '../ui/button.css';
+import { SERIES } from '../../lib/visual/colors';
 
 function downloadText(content: string, filename: string) {
   const blob = new Blob([content], { type: 'text/plain' });
@@ -114,7 +115,7 @@ export function RelaxationViewer() {
           xMax={steps.at(-1)!}
           yMin={Math.min(...energies)}
           yMax={Math.max(...energies) + 1e-6}
-          curves={[{ xs: steps, ys: energies, label: 'E0', color: '#0072B2' }]}
+          curves={[{ xs: steps, ys: energies, label: 'E0', color: SERIES.blue }]}
         />
       )}
       {!xdat && !osz && <p>Drop your own XDATCAR or OSZICAR file above to inspect a relaxation.</p>}
@@ -193,8 +194,10 @@ export function DosViewer() {
           hlines={[0]}
           marks={[{ x: 0, label: 'E_F' }]}
           curves={[
-            { xs: shiftedE, ys: up, label: dos.ispin === 2 ? 'spin up' : 'total', color: '#0072B2' },
-            ...(down ? [{ xs: shiftedE, ys: down, label: 'spin down', color: '#D55E00', dash: '6 3' }] : []),
+            { xs: shiftedE, ys: up, label: dos.ispin === 2 ? 'spin up' : 'total', color: SERIES.blue },
+            ...(down
+              ? [{ xs: shiftedE, ys: down, label: 'spin down', color: SERIES.vermillion, dash: '6 3' }]
+              : []),
           ]}
         />
       ) : (
@@ -268,7 +271,7 @@ export function BandViewer() {
             xs: ks,
             ys: ev.eigenvalues[0]!.map((row) => row[b]!),
             label: `band ${b + 1}`,
-            color: '#0072B2',
+            color: SERIES.blue,
           }))}
         />
       ) : (
@@ -384,7 +387,7 @@ export function DensityViewer() {
                   y={iy}
                   width={1}
                   height={1}
-                  fill={v >= 0 ? '#0072B2' : '#D55E00'}
+                  fill={v >= 0 ? SERIES.blue : SERIES.vermillion}
                   opacity={0.1 + 0.9 * norm}
                 />
               );

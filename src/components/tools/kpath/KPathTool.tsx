@@ -309,7 +309,7 @@ export default function KPathTool() {
     <div className="kp">
       <header className="page-h tool-head">
         <div>
-          <h1>K-path tool</h1>
+          <h1>k-path tool</h1>
           <p>
             Give a cell, get the standardized primitive cell, the high-symmetry path through its Brillouin
             zone, and the files VASP needs for a band-structure run.

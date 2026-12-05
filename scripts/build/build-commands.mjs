@@ -19,7 +19,7 @@ export const PAGES = [
   ['/changelog/', 'Changelog', 'Pages', ['news', 'versions', 'releases']],
   [
     '/tools/input-builder/',
-    'Input builder',
+    'Input Builder',
     'Tools',
     ['incar', 'kpoints', 'poscar', 'vasp', 'inputs', 'prepare'],
   ],
@@ -41,6 +41,44 @@ export const PAGES = [
     'Equation of state fit',
     'Tools',
     ['eos', 'birch', 'murnaghan', 'bulk', 'modulus', 'lattice', 'volume'],
+  ],
+  ['/learn/', 'Guided path', 'Pages', ['learn', 'start', 'path', 'stations', 'beginner']],
+  ['/workflow/', 'Workflow', 'Pages', ['workflow', 'protocol', 'steps', 'folders', 'research']],
+  [
+    '/reference/checklist/',
+    'Pre-submit checklist',
+    'Pages',
+    ['checklist', 'submit', 'before', 'job', 'check'],
+  ],
+  ['/reference/units/', 'Units and conversions', 'Pages', ['units', 'ev', 'hartree', 'bohr', 'convert']],
+  [
+    '/reference/where-to-read/',
+    'Where to read each number',
+    'Pages',
+    ['outcar', 'oszicar', 'read', 'energy', 'output'],
+  ],
+  [
+    '/builder/',
+    'Material Builder',
+    'Tools',
+    ['builder', 'structure', 'crystal', 'supercell', 'slab', 'poscar', 'cif', 'vesta', '3d'],
+  ],
+  ['/builder/molecule/', 'Molecule Builder', 'Tools', ['molecule', 'xyz', 'mol', 'vacuum', 'box']],
+  ['/studio/', 'Materials Screening', 'Tools', ['screening', 'materials', 'search', 'candidates', 'mp']],
+  ['/tools/planner/', 'Research Planner', 'Tools', ['planner', 'plan', 'project', 'runs', 'goal']],
+  ['/errors/', 'Error finder', 'Tools', ['error', 'warning', 'crash', 'fix', 'troubleshoot']],
+  ['/tools/review/', 'Calculation review', 'Tools', ['review', 'preflight', 'postflight', 'check', 'outcar']],
+  [
+    '/tools/tolerance-factor/',
+    'Perovskite tolerance-factor explorer',
+    'Tools',
+    ['perovskite', 'tolerance', 'goldschmidt', 'stability'],
+  ],
+  [
+    '/tools/work-function/',
+    'Work function and charge-density difference',
+    'Tools',
+    ['work function', 'locpot', 'chgcar', 'charge difference', 'surface'],
   ],
   ['/practice/', 'Practice', 'Pages', ['quiz', 'questions', 'review', 'flashcards', 'spaced']],
   ['/progress/', 'Your progress', 'Pages', ['mastery', 'map', 'streak', 'export', 'reset', 'data']],
@@ -97,6 +135,22 @@ export function buildIndex(root = '.') {
       group: 'Handbook',
       keywords: [fm.module ? `module ${fm.module}` : 'topic'],
       href: `/handbook/${module}/${rest.length ? rest.join('/') : topic}/`,
+    });
+  }
+  // Workflow steps (same id as src/pages/workflow/[step].astro: the front matter id, else the file name).
+  const workflowDir = path.join(root, 'src/content/workflow');
+  for (const file of walk(workflowDir)
+    .filter((f) => f.endsWith('.mdx'))
+    .sort()) {
+    const fm = frontMatter(fs.readFileSync(file, 'utf8'));
+    const id = fm.id || path.basename(file, '.mdx');
+    if (!fm.title) throw new Error(`build-commands: workflow ${id} has no title`);
+    commands.push({
+      id: `workflow:${id}`,
+      title: fm.title,
+      group: 'Workflow',
+      keywords: ['workflow', 'step', ...(fm.short ? [fm.short] : [])],
+      href: `/workflow/${id}/`,
     });
   }
   const tags = JSON.parse(fs.readFileSync(path.join(root, 'src/data/vasp-tags.json'), 'utf8')).tags;

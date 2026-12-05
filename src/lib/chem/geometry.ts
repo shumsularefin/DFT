@@ -44,16 +44,6 @@ export function contacts(s: Structure, cutoff: number, periodic = true): Contact
   return out.sort((x, y) => x.distance - y.distance);
 }
 
-/** Neighbours of atom i (both directions of every contact), sorted by distance. */
-export function neighboursOf(i: number, list: readonly Contact[]): { site: number; distance: number }[] {
-  const out: { site: number; distance: number }[] = [];
-  for (const c of list) {
-    if (c.i === i) out.push({ site: c.j, distance: c.distance });
-    if (c.j === i) out.push({ site: c.i, distance: c.distance });
-  }
-  return out.sort((x, y) => x.distance - y.distance);
-}
-
 export const volume = (s: Structure): number => cellVolume(s.lattice);
 export const angles = (s: Structure): [number, number, number] => {
   const p = latticeParameters(s.lattice);

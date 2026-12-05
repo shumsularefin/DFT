@@ -2,7 +2,7 @@
 // @source S-047 (Griffiths and Schroeter: hydrogen atom; R_nl with associated Laguerre polynomials; <r>)
 // @source S-031 (Bohr radius, Rydberg energy)
 // Lengths are in Bohr radii (a0) unless a name says Angstrom. Radial functions R_nl have units a0^(-3/2).
-import { BOHR_RADIUS_ANGSTROM, RYDBERG_ENERGY_EV } from './constants';
+import { RYDBERG_ENERGY_EV } from './constants';
 import { integrateRadial } from './quadrature';
 
 /** Generalised Laguerre polynomial L_k^(alpha)(x) by the three-term recurrence. */
@@ -305,6 +305,3 @@ export function sampleOrbital(n: number, l: number, m: number, count: number, se
   }
   return { positions, signs, extent: i99 * dr };
 }
-
-/** Convenience: a0 to Angstrom. */
-export const a0ToAngstrom = (r: number): number => r * BOHR_RADIUS_ANGSTROM;
