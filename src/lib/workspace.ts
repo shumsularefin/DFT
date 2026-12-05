@@ -34,7 +34,7 @@ export const STAGES: WorkspaceStage[] = [
       },
       {
         id: 'molecule',
-        title: 'Molecule builder',
+        title: 'Molecule Builder',
         href: HAS_MOLECULE_PAGE ? '/builder/molecule/' : '/builder/',
         text: 'Draw a molecule, clean it up in 3D and export XYZ, MOL or a POSCAR in a box.',
       },
