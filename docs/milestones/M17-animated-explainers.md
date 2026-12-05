@@ -132,6 +132,133 @@ Grouped by where they live. Each row: what is animated, the linked equation or t
 
 Each batch is its own pull request: every check green, then the author is asked before merge and deploy.
 
+## M17.1 Explainer core: types, timeline, bindings, plot data, guard (Tier A)
+
+**Goal**: An explainer is pure data and pure functions, checked in Node before it reaches a browser.
+**Depends on**: M16.1, M16.3
+**Size**: M
+**Budget**: 60 min.
+**Sources**: none of its own; each explainer cites its own.
+**Deliverables**:
+- `src/lib/explainer/types.ts`, `timeline.ts`, `plot.ts`, `bindings.ts`, `registry.ts`, `eager.ts`.
+- `scripts/guard/check-explainers.mjs`, registered in `run-all.mjs`.
+**Tasks**:
+- Beats on one timeline: tween numbers, step integers one at a time, switch selects at a beat's start, wrap time; reduced motion makes every beat a cut.
+- `checkExplainer` enforces section 1: physics parameters move, terms bind to drawn groups, narration and describe present, sources set.
+**Tests and reference values**: `timeline.test.ts`, `plot.test.ts`, `bindings.test.ts`, `explainers.test.ts` (every registered explainer passes the rules; a frame builds in under 40 ms).
+**Done when**: unit tests and the guard pass; an explainer missing a test or a placed `<Explainer id>` that does not exist fails the guard.
+**Not in this stage**: any browser code.
+
+## M17.2 Engine: in-place frame updates, emphasis, scissor viewports (Tier A)
+
+**Goal**: A beat updates the live view without rebuilding it, and a term can dim every shape it does not draw.
+**Depends on**: M17.1
+**Size**: M
+**Budget**: 60 min.
+**Sources**: none.
+**Deliverables**:
+- `Viewer3D.updateFrame(frame)`, `emphasize(groups)`, `sameShape`; dimmed labels in `v3d.css`.
+**Tasks**:
+- Same layer shapes: update buffers and labels in place; otherwise rebuild only the changed layer, or the whole frame.
+- Scissor viewports for several 3D panels on one canvas, when an explainer needs them.
+**Tests and reference values**: `engine.test.ts` block "Viewer3D frame updates and emphasis (M17.2)".
+**Done when**: engine tests pass; a frame update of the same shape allocates no new geometry.
+**Not in this stage**: the player.
+
+## M17.3 Explainer card, player, stage explainer mode, e2e (Tier B)
+
+**Goal**: A reader presses Play on a card in a topic and watches the equation, the 3D view and the plots move together.
+**Depends on**: M17.1, M17.2
+**Size**: L
+**Budget**: 90 min.
+**Sources**: none of its own.
+**Deliverables**:
+- `src/components/explainer/Explainer.astro`, `explainer.css`; `src/lib/explainer/equation.ts`, `clock.ts`, `mount.ts`.
+- `StageApp.hostExplainer()` and `stageFor()`; stage slots in `TopicStage.astro`.
+- `tests/e2e/explainers.spec.ts`; an `explainer` lazy chunk budget.
+**Tasks**:
+- Server-render the equation (MathML, terms tagged), a still of the first beat with its plots, the steps and the sources.
+- Play borrows the page's stage (one canvas, D-058) or opens a view in the card; without WebGL the plots and narration still play.
+- Keys Space, [ , ] and Escape; scrub; speed; pause when the tab is hidden; reduced motion cuts.
+**Tests and reference values**: `equation.test.ts`, `clock.test.ts`, the e2e spec (play, keys, scrub, reduced motion, no WebGL, axe, CSP).
+**Done when**: `npm run verify` and the e2e spec pass; content pages keep 15 KB initial JS.
+**Not in this stage**: new explainers beyond E7.
+
+## M17.4 Batch 1: E1, E2, E7, E8, E9, E11, E18, E20 (Tier A)
+
+**Goal**: The first eight explainers, placed in their topics.
+**Depends on**: M17.3
+**Size**: L
+**Budget**: 120 min.
+**Sources**: as each row of section 3 needs, registered in `docs/SCIENCE_SOURCES.md`.
+**Deliverables**:
+- `src/lib/explainer/explainers/<id>.ts` and `<id>.test.ts` for each; `<Explainer id>` in its topic.
+**Tasks**:
+- Reuse `src/lib/physics` where it already computes the numbers (hydrogen, box, wave packet).
+**Tests and reference values**: each explainer's test checks its pure numbers against a cited value or a golden file.
+**Done when**: every explainer passes the guard and its test; e2e and axe clean on each page.
+**Not in this stage**: batch 2.
+
+## M17.5 Batch 2: E10, E12, E13, E19, E21 to E25 (Tier A)
+
+**Goal**: Explainers for the box, the many-electron wall, reciprocal space, Bloch waves, the zone and bands.
+**Depends on**: M17.4
+**Size**: L
+**Budget**: 120 min.
+**Sources**: as each row of section 3 needs.
+**Deliverables**:
+- One module and one test per explainer; placed in its topic.
+**Tasks**:
+- As M17.4.
+**Tests and reference values**: as M17.4.
+**Done when**: as M17.4.
+**Not in this stage**: batch 3.
+
+## M17.6 Batch 3: E3, E6, E14 to E17 (Tier A)
+
+**Goal**: Explainers for products of matrices, eigenvectors and the Kohn-Sham machinery.
+**Depends on**: M17.4
+**Size**: L
+**Budget**: 120 min.
+**Sources**: as each row of section 3 needs.
+**Deliverables**:
+- One module and one test per explainer; placed in its topic.
+**Tasks**:
+- Table panels (index tables, SCF logs) render from the same parameters as the 3D view.
+**Tests and reference values**: as M17.4.
+**Done when**: as M17.4.
+**Not in this stage**: batch 4.
+
+## M17.7 Batch 4: E4, E5, E26 to E32 (Tier A)
+
+**Goal**: Explainers for stress, smearing, pseudopotentials, FFT, spin, forces, phonons and the elastic tensor.
+**Depends on**: M17.4
+**Size**: L
+**Budget**: 120 min.
+**Sources**: as each row of section 3 needs.
+**Deliverables**:
+- One module and one test per explainer; placed in its topic.
+**Tasks**:
+- As M17.4.
+**Tests and reference values**: as M17.4.
+**Done when**: as M17.4.
+**Not in this stage**: the Learn track.
+
+## M17.8 Learn track "The shapes of the math", guided path wiring, audit (Tier B)
+
+**Goal**: A short Learn track built from E1 to E6, linked from every topic that uses those ideas, and an audit of all explainers.
+**Depends on**: M17.4, M17.5, M17.6, M17.7
+**Size**: M
+**Budget**: 90 min.
+**Sources**: those of the explainers it uses.
+**Deliverables**:
+- The track's stations; links from topics; an audit report.
+**Tasks**:
+- Check every explainer page for axe, size, reduced motion and no WebGL.
+**Tests and reference values**: e2e over every page with an explainer.
+**Done when**: the audit finds nothing open.
+**Not in this stage**: audio or video export.
+
 ## 5. Done when (every stage)
 
 - `npm run verify` and the explainer e2e spec pass; axe is clean on every page with an explainer.

@@ -1,0 +1,122 @@
+// Animated explainers (M17.3, D-171): the card is readable before JavaScript (equation, still, steps); Play borrows the
+// page's live stage, runs the beats on one clock, lights a term's shapes, steps and scrubs from the keyboard, honours
+// reduced motion, falls back to plots and text without WebGL, and hands the stage back on Close. Axe and CSP stay clean.
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const URL = '/handbook/02-quantum-basics/particles-and-waves/';
+
+async function play(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(URL);
+  const card = page.locator('[data-explainer="plane-wave"]');
+  await expect(card).toBeVisible();
+  await card.locator('[data-xp-play]').scrollIntoViewIfNeeded();
+  await card.locator('[data-xp-play]').click();
+  await expect(card).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+  return card;
+}
+
+test.describe('animated explainer', () => {
+  test('server-rendered card: equation terms, a still with its plot, the steps', async ({ page }) => {
+    await page.goto(URL);
+    const card = page.locator('[data-explainer="plane-wave"]');
+    await expect(card.locator('[data-xp-eq] math')).toHaveCount(1);
+    for (const t of ['psi', 'k', 'r', 'omega', 'lambda'])
+      await expect(card.locator(`[data-xp-eq] [data-term="${t}"]`)).toHaveCount(1);
+    await expect(card.locator('[data-xp-poster] svg')).toHaveCount(2);
+    await expect(card.locator('[data-xp-beats] li')).toHaveCount(5);
+  });
+
+  test('Play borrows the stage, runs the beats, and Close hands it back', async ({ page }) => {
+    const card = await play(page);
+    const stage = page.locator('[data-stage]');
+    await expect(stage).toHaveClass(/is-explaining/);
+    await expect(stage.locator('[data-stage-view] canvas')).toHaveCount(1);
+    await expect(stage.locator('[data-xp-caption]')).toContainText('plane wave');
+    await expect(stage.locator('.xp-plotbox svg')).toHaveCount(1);
+    // play: time moves and a later beat arrives
+    await stage.locator('[data-xp-toggle]').click();
+    await expect.poll(() => card.getAttribute('data-xp-beat'), { timeout: 8_000 }).toBe('turn');
+    await stage.locator('[data-xp-toggle]').click();
+    await expect(stage.locator('[data-xp-toggle]')).toHaveAttribute('aria-pressed', 'false');
+    // close: the stage gets its states back
+    await stage.locator('[data-xp-exit]').click();
+    await expect(stage).not.toHaveClass(/is-explaining/);
+    await expect(stage.locator('[data-xp-caption]')).toHaveCount(0);
+    await expect(stage.locator('.stage-states')).toBeVisible();
+    await expect(card.locator('[data-xp-play]')).toBeFocused();
+  });
+
+  test('keys step through the beats; a term lights its shapes; Escape closes', async ({ page }) => {
+    const card = await play(page);
+    const stage = page.locator('[data-stage]');
+    await stage.locator('[data-xp-toggle]').focus();
+    await page.keyboard.press(']');
+    await expect(card).toHaveAttribute('data-xp-beat', 'turn');
+    await page.keyboard.press(']');
+    await expect(card).toHaveAttribute('data-xp-beat', 'shorten');
+    // the settled values of a beat are its targets
+    const params = JSON.parse((await card.getAttribute('data-xp-params'))!);
+    expect(params.kmag).toBeCloseTo(2, 6);
+    expect(params.angle).toBeCloseTo(60, 6);
+    await page.keyboard.press('[');
+    await expect(card).toHaveAttribute('data-xp-beat', 'turn');
+    // the k term button pins k: the plot and the equation light it
+    await card.locator('button[data-term="k"]').click();
+    await expect(card).toHaveAttribute('data-xp-lit', 'k');
+    await expect(card.locator('button[data-term="k"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(stage.locator('[data-xp-caption]')).toContainText('wave vector');
+    await stage.locator('[data-xp-toggle]').focus();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveAttribute('data-xp-state', 'closed');
+  });
+
+  test('scrubbing sets the time and the plot follows', async ({ page }) => {
+    const card = await play(page);
+    const scrub = page.locator('[data-xp-scrub]');
+    const max = Number(await scrub.getAttribute('max'));
+    await scrub.fill(String(max));
+    await expect(card).toHaveAttribute('data-xp-beat', 'travel');
+    const params = JSON.parse((await card.getAttribute('data-xp-params'))!);
+    expect(params.d).toBeCloseTo(3.14, 6);
+  });
+
+  test('reduced motion: every beat is a cut', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const card = await play(page);
+    const stage = page.locator('[data-stage]');
+    await stage.locator('[data-xp-next]').click();
+    const params = JSON.parse((await card.getAttribute('data-xp-params'))!);
+    expect(params.angle).toBeCloseTo(60, 6);
+  });
+
+  test('without WebGL the card still plays its plots and narration', async ({ page }) => {
+    await page.addInitScript(() => {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        id: string,
+        ...rest: unknown[]
+      ) {
+        if (/webgl/i.test(id)) return null;
+        return (orig as (...a: unknown[]) => unknown).call(this, id, ...rest);
+      } as typeof orig;
+    });
+    const card = await play(page);
+    await expect(card.locator('.xp-plotbox svg, [data-stage] .xp-plotbox svg').first()).toBeVisible();
+    await page.locator('[data-xp-next]').click();
+    await expect(card).toHaveAttribute('data-xp-beat', 'turn');
+  });
+
+  test('axe clean while playing, and no CSP violations', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await play(page);
+    await page.locator('[data-xp-toggle]').click();
+    await page.waitForTimeout(800);
+    const r = await new AxeBuilder({ page }).analyze();
+    expect(r.violations).toEqual([]);
+    expect(errors.filter((e) => /Content Security Policy/i.test(e))).toEqual([]);
+  });
+});
