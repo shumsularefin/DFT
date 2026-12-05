@@ -1,6 +1,7 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import Slider from '../ui/Slider';
 import Badge from '../ui/Badge';
+import { SERIES } from '../../lib/visual/colors';
 import LogErrorPlot from './LogErrorPlot';
 import { MESH_SIZES, METAL_EXACT, errorSeries, referenceEnergy } from '../../lib/physics/tightbinding2d';
 
@@ -61,8 +62,8 @@ export default function MetalInsulatorPanel({ headingLevel = 4 }: { headingLevel
         title="Error of the occupied-band energy against mesh size"
         description={description}
         series={[
-          { name: 'Metal', color: '#e8590c', shape: 'circle', points: data.metal },
-          { name: 'Insulator', color: '#1971c2', shape: 'square', points: data.ins },
+          { name: 'Metal', color: SERIES.vermillion, shape: 'circle', points: data.metal },
+          { name: 'Insulator', color: SERIES.blue, shape: 'square', points: data.ins },
         ]}
       />
       <p role="status">

@@ -19,6 +19,7 @@ import type { SceneController } from '../../lib/three/SceneController';
 import type { KmeshScene } from '../../lib/three/KmeshScene';
 import '../ui/button.css';
 import { ATOM_PALETTE } from '../../lib/three/palette';
+import { SERIES } from '../../lib/visual/colors';
 
 const load = (): Promise<SceneModule> => import('../../lib/three/KmeshScene');
 const isKmeshScene = (c: SceneController | null): c is KmeshScene =>
@@ -96,10 +97,10 @@ function SliceView({
             cx={tx(p.x)}
             cy={ty(p.y)}
             r={Math.max(2, Math.min(5, 90 / Math.max(n[0], n[1])))}
-            fill={colors ? HEX[p.c % HEX.length] : '#e8590c'}
+            fill={colors ? HEX[p.c % HEX.length] : SERIES.vermillion}
           />
         ))}
-        <circle cx={tx(0)} cy={ty(0)} r="6" fill="none" stroke="#d6336c" strokeWidth="2" />
+        <circle cx={tx(0)} cy={ty(0)} r="6" fill="none" stroke={SERIES.purple} strokeWidth="2" />
       </svg>
       <figcaption>
         Flat slice (first layer of the third direction). The ring marks Gamma, the corner of the mesh.

@@ -13,9 +13,10 @@ import {
   SphereGeometry,
 } from 'three';
 import { SceneController, disposeObject, type ControllerOptions } from './SceneController';
+import { SERIES } from '../visual/colors';
 
-export const POSITIVE_COLOR = '#e8590c';
-export const NEGATIVE_COLOR = '#1971c2';
+export const POSITIVE_COLOR = SERIES.vermillion;
+export const NEGATIVE_COLOR = SERIES.blue;
 
 export class OrbitalScene extends SceneController {
   private cloud: Points | undefined;
