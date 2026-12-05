@@ -1,0 +1,46 @@
+{
+  "id": "shapes-of-the-math",
+  "title": "The shapes of the math",
+  "intro": [
+    "DFT papers and the VASP manual are full of vectors, matrices and tensors. Behind the symbols are a few simple shapes: a list of numbers, a grid, a cube, and rules for combining them.",
+    "These six short animations build those shapes one step at a time. Each one moves its equation and its picture together, so you can see what every symbol does. Work through them in order; each takes a few minutes and needs only school algebra."
+  ],
+  "stations": [
+    {
+      "explainer": "list-grid-cube",
+      "title": "Lists, grids and cubes",
+      "why": "Count the indices on a symbol and you know its shape: one index is a list, two a grid, three a cube. DFT stores its plane-wave coefficients as lists, its Hamiltonian as a grid and its density as a cube of numbers on the FFT grid.",
+      "topics": ["05-practical-choices/plane-waves-and-encut", "09-analysis/charge-density"]
+    },
+    {
+      "explainer": "outer-product",
+      "title": "Building a cube from three lists",
+      "why": "Multiplying three lists in every possible way fills a cube. This is how a wavefunction in a 3D box is built from three one-direction waves, and why its energies simply add.",
+      "topics": ["02-quantum-basics/particle-in-a-box"]
+    },
+    {
+      "explainer": "kronecker",
+      "title": "Joining two spaces",
+      "why": "The Kronecker product puts a copy of one matrix inside every entry of another. Physics uses it to join two kinds of freedom, such as where an electron is and which way its spin points.",
+      "topics": ["02-quantum-basics/spin-and-the-pauli-principle"]
+    },
+    {
+      "explainer": "eigenvectors",
+      "title": "Directions a matrix only stretches",
+      "why": "A matrix turns almost every arrow, but a few special arrows only grow or shrink. Those are its eigenvectors, and solving the Kohn-Sham equations means finding exactly these directions for the Hamiltonian.",
+      "topics": ["04-kohn-sham/the-kohn-sham-idea"]
+    },
+    {
+      "explainer": "stress-cube",
+      "title": "A tensor you can push on",
+      "why": "The stress tensor is a grid of numbers with a physical meaning: each column is the force on one face of a small cube. It is what VASP prints when it computes stress, and what elastic constants are built from.",
+      "topics": ["12-properties/elastic-constants"]
+    },
+    {
+      "explainer": "mohr",
+      "title": "Turning until the shear disappears",
+      "why": "Turn the stressed cube and the forces on its faces change, until at special angles the drag along a face vanishes. Those angles are the eigenvectors of the stress tensor, the same idea as the station before last.",
+      "topics": ["12-properties/elastic-constants"]
+    }
+  ]
+}

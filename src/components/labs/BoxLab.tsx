@@ -3,7 +3,7 @@ import LabShell from './LabShell';
 import Slider from '../ui/Slider';
 import Toggle from '../ui/Toggle';
 import { boxBeatPeriodFs, boxDensity, boxEnergyEV, boxInteriorNodes, boxPsi } from '../../lib/physics/box';
-import { prefersReducedMotion } from '../../lib/three/capabilities';
+import { useReducedMotion } from './useReducedMotion';
 
 const W = 480;
 const H = 400;
@@ -21,7 +21,7 @@ export default function BoxLab() {
   const [mix, setMix] = useState(0);
   const [phase, setPhase] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const reduced = typeof window !== 'undefined' && prefersReducedMotion();
+  const reduced = useReducedMotion();
   const uid = useId();
   const m = n + 1;
   const w = mix / 100;
