@@ -128,12 +128,20 @@ const PLACED: [string, string][] = [
   ['/handbook/02-quantum-basics/the-wavefunction/', 'superposition'],
   ['/handbook/02-quantum-basics/orbitals/', 'hydrogen-orbital'],
   ['/handbook/02-quantum-basics/particle-in-a-box/', 'outer-product'],
-  ['/handbook/03-many-electrons/the-exponential-wall/', 'list-grid-cube'],
+  ['/handbook/03-many-electrons/the-exponential-wall/', 'exponential-wall'],
   ['/handbook/05-practical-choices/plane-waves-and-encut/', 'fourier-build'],
   ['/handbook/05-practical-choices/plane-waves-and-encut/', 'encut-sphere'],
+  ['/handbook/02-quantum-basics/particle-in-a-box/', 'box-standing'],
+  ['/handbook/03-many-electrons/from-wavefunction-to-density/', 'wavefunction-to-density'],
+  ['/handbook/05-practical-choices/kpoints-and-the-brillouin-zone/', 'reciprocal-lattice'],
+  ['/handbook/05-practical-choices/kpoints-and-the-brillouin-zone/', 'bloch'],
+  ['/handbook/05-practical-choices/kpoints-and-the-brillouin-zone/', 'brillouin-build'],
+  ['/handbook/05-practical-choices/kpoints-and-the-brillouin-zone/', 'kmesh-fold'],
+  ['/handbook/09-analysis/band-structures/', 'bands-surface'],
+  ['/handbook/09-analysis/density-of-states/', 'dos-build'],
 ];
 
-test.describe('batch 1 explainers', () => {
+test.describe('placed explainers', () => {
   for (const [url, id] of PLACED)
     test(`${id} plays and closes`, async ({ page }) => {
       const errors: string[] = [];
