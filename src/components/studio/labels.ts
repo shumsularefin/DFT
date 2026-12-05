@@ -1,9 +1,12 @@
 // Atom labels of the Material Builder's view (D-154): the text of each label and where it goes on screen.
 // Text: the site label as VESTA and CIF files name sites (the element and a number counted per element, so Nd1 to
 // Nd16 and then Cu1 to Cu16, with every symmetry-equivalent copy of a site, boundary copies included, showing the
-// same label), the atom's number in the file, or the element alone. Place: each label beside its atom, on the first
-// of eight sides where it covers no label already placed and no arrow, nearest atoms first; a label with no free
-// side is left out (and counted), as Mercury and OVITO do to keep a crowded view readable.
+// same label), the atom's number in the file, or the element alone. Place: by default each label sits centred on its
+// own atom, as VESTA draws them, so it moves rigidly with the atom when the view turns (D-178). Beside the atom, each
+// label takes the first of eight sides where it covers no label already placed and no arrow, nearest atoms first,
+// keeping the side it had in the last frame while that side stays free (so turning the view does not make labels
+// hop from side to side); a label with no free place is left out (and counted), as Mercury and OVITO do to keep a
+// crowded view readable.
 // @source S-181 (CIF core dictionary, _atom_site_label: a unique label for each site, conventionally the element
 // symbol and a number), S-185 (VESTA manual: site labels on every drawn atom)
 import { siteRows, type EditAtom } from '../../lib/crystal/editData';
@@ -101,19 +104,42 @@ const SIDES: [number, number][] = [
   [-1, 1],
 ];
 
+/** Where a label goes: centred on its atom (as VESTA), or beside it past the ball's edge. */
+export type LabelAnchor = 'on' | 'beside';
+
+/** A placed label: its top-left corner, px, and the side of its atom it took (an index into the eight sides, 0 is
+ * the right; -1 for a label centred on its atom). */
+export interface PlacedLabel {
+  x: number;
+  y: number;
+  side: number;
+}
+
+export interface PlaceOptions {
+  /** Centred on the atom, or beside it (the default here; the Builder's own default is on the atom). */
+  anchor?: LabelAnchor;
+  /** The side each label took in the last frame (same order as the candidates; undefined or null for none): a
+   * label beside its atom tries that side first, so it moves to another only when the old one is taken. */
+  prev?: readonly (number | null | undefined)[];
+}
+
 /**
- * Top-left corners of the labels (null where a label is left out): nearest atoms first, each on the first side
- * that covers no label already placed and no segment in `avoid` (arrows on screen, [x0, y0, x1, y1]). A label whose
- * atom has an arrow tries the sides facing away from it first. With `spread` false every label sits on the right,
- * overlaps and all.
+ * Top-left corners of the labels (null where a label is left out), nearest atoms first. Centred on the atom
+ * (`anchor` 'on'): each label sits on its atom's centre; with `spread` a label that would cover one already placed
+ * is left out (it never moves off its atom). Beside the atom: each label goes on the side it had before (`prev`)
+ * if that is still free, else on the first side that covers no label already placed and no segment in `avoid`
+ * (arrows on screen, [x0, y0, x1, y1]); a label whose atom has an arrow tries the sides facing away from it first.
+ * With `spread` false every label is drawn, overlaps and all (on its atom, or on the right beside it).
  */
 export function placeLabels(
   cands: readonly LabelCandidate[],
   avoid: readonly (readonly [number, number, number, number])[] = [],
   gap = 3,
   spread = true,
-): ({ x: number; y: number } | null)[] {
-  const out: ({ x: number; y: number } | null)[] = cands.map(() => null);
+  opts: PlaceOptions = {},
+): (PlacedLabel | null)[] {
+  const anchor = opts.anchor ?? 'beside';
+  const out: (PlacedLabel | null)[] = cands.map(() => null);
   const order = cands.map((_, i) => i).sort((a, b) => cands[a]!.depth - cands[b]!.depth || a - b);
   const placed: Rect[] = [];
   const at = (c: LabelCandidate, [sx, sy]: [number, number]): Rect => {
@@ -124,20 +150,32 @@ export function placeLabels(
   };
   for (const i of order) {
     const c = cands[i]!;
-    if (!spread) {
-      const r = at(c, [1, 0]);
-      out[i] = { x: r.x0, y: r.y0 };
+    if (anchor === 'on') {
+      const r = { x0: c.x - c.w / 2, y0: c.y - c.h / 2, x1: c.x + c.w / 2, y1: c.y + c.h / 2 };
+      if (spread && placed.some((p) => overlaps(p, r))) continue;
+      placed.push(r);
+      out[i] = { x: r.x0, y: r.y0, side: -1 };
       continue;
     }
-    let sides = SIDES;
+    if (!spread) {
+      const r = at(c, [1, 0]);
+      out[i] = { x: r.x0, y: r.y0, side: 0 };
+      continue;
+    }
+    let sides = SIDES.map((s, k) => [s, k] as const);
     const [ax, ay] = c.away ?? [0, 0];
-    if (ax || ay) sides = [...SIDES].sort((s, t) => s[0] * ax + s[1] * ay - (t[0] * ax + t[1] * ay));
-    for (const s of sides) {
+    if (ax || ay) sides = [...sides].sort(([s], [t]) => s[0] * ax + s[1] * ay - (t[0] * ax + t[1] * ay));
+    const before = opts.prev?.[i];
+    if (before != null && before >= 0 && before < SIDES.length) {
+      const k = sides.findIndex(([, j]) => j === before);
+      sides = [sides[k]!, ...sides.slice(0, k), ...sides.slice(k + 1)];
+    }
+    for (const [s, k] of sides) {
       const r = at(c, s);
       if (placed.some((p) => overlaps(p, r))) continue;
       if (avoid.some((seg) => segmentHitsRect([seg[0], seg[1]], [seg[2], seg[3]], r))) continue;
       placed.push(r);
-      out[i] = { x: r.x0, y: r.y0 };
+      out[i] = { x: r.x0, y: r.y0, side: k };
       break;
     }
   }

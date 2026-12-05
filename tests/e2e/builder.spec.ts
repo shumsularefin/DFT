@@ -983,6 +983,83 @@ test.describe('material builder: crystal mode', () => {
     expect(axe.violations).toEqual([]);
   });
 
+  test('atom labels sit on their atoms and move with them while the view turns, as VESTA (D-178)', async ({
+    page,
+  }) => {
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    await page.locator('[data-left-tab="style"]').click();
+    await page.locator('#chk-labels').check();
+    await expect(page.locator('#lbl-place')).toHaveValue('on');
+    await expect(page.locator('#chk-lbl-spread')).not.toBeChecked();
+    // each drawn label: its centre on screen less its atom's centre, px, keyed by the label
+    const offsets = () =>
+      page.evaluate(() => {
+        const atoms = (
+          window as unknown as { VESTA: { labelInfo(): { atoms: Record<string, [number, number]> } } }
+        ).VESTA.labelInfo().atoms;
+        const box = document.getElementById('labels-overlay')!.getBoundingClientRect();
+        const out: Record<string, [number, number]> = {};
+        document.querySelectorAll<HTMLElement>('#labels-overlay .atom-label').forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const a = atoms[el.dataset.key!]!;
+          out[el.dataset.key!] = [
+            r.left + r.width / 2 - box.left - a[0],
+            r.top + r.height / 2 - box.top - a[1],
+          ];
+        });
+        return out;
+      });
+    const quat = () =>
+      page.evaluate(
+        () => (window as unknown as { VESTA: { viewState(): { quat: number[] } } }).VESTA.viewState().quat,
+      );
+    const q0 = await quat();
+    const first = await offsets();
+    // where the first atom's label is on screen
+    const centre = () =>
+      page.evaluate(() => {
+        const r = document.querySelector<HTMLElement>('#labels-overlay .atom-label[data-key="0:0,0,0"]');
+        return r ? [r.getBoundingClientRect().left, r.getBoundingClientRect().top] : null;
+      });
+    const start = await centre();
+    expect(start).not.toBeNull();
+    expect(Object.keys(first).length).toBe(27);
+    const canvas = (await page.locator('#three-container canvas').first().boundingBox())!;
+    const cx = canvas.x + canvas.width / 2;
+    const cy = canvas.y + canvas.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    for (let k = 1; k <= 6; k++) {
+      await page.mouse.move(cx + 25 * k, cy + 12 * k);
+      const now = await offsets();
+      expect(Object.keys(now).length).toBeGreaterThan(0);
+      for (const [dx, dy] of Object.values(now)) {
+        // the label's centre is its atom's centre, frame after frame: no side to hop to, nothing to shake
+        expect(Math.abs(dx)).toBeLessThan(1);
+        expect(Math.abs(dy)).toBeLessThan(1);
+      }
+      // no label is left out and brought back as atoms pass each other
+      const info = await page.evaluate(
+        () => (window as unknown as { VESTA: { labelInfo(): { hidden: number } } }).VESTA.labelInfo().hidden,
+      );
+      expect(info).toBe(0);
+    }
+    await page.mouse.up();
+    // the view did turn, and the labels went with their atoms
+    const q1 = await quat();
+    expect(Math.abs(q0.reduce((d, x, i) => d + x * q1[i]!, 0))).toBeLessThan(0.99);
+    const end = await centre();
+    expect(end).not.toBeNull();
+    expect(Math.hypot(end![0]! - start![0]!, end![1]! - start![1]!)).toBeGreaterThan(5);
+    // beside the atom is still there, a label box past the ball's edge
+    await page.locator('#lbl-place').selectOption('beside');
+    const beside = await offsets();
+    expect(Object.values(beside).every(([dx]) => dx > 5)).toBe(true);
+    const axe = await new AxeBuilder({ page }).include('#left-sidebar').analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
   test('Crystal | Molecule links join the two modes', async ({ page }) => {
     await openCrystal(page);
     const modes = page.getByRole('navigation', { name: 'Builder mode' });

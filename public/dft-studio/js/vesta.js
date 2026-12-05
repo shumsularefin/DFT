@@ -367,7 +367,7 @@
     // Atom labels (D-154): text 'site' (Nd1 to Nd16, Cu1 to Cu16, as VESTA), 'symmetry' (one label per symmetry
     // site), 'number' (Cu #17, the place in the file) or 'element'; which atoms ('all', 'selected' or an element);
     // every drawn copy or one per atom; size in px; and whether labels are moved apart (and crowded ones left out).
-    labels: { text: 'site', which: 'all', copies: 'all', size: 11, spread: true, mirror: false, move: false, offsets: {}, values: null },
+    labels: { text: 'site', which: 'all', copies: 'all', size: 11, place: 'on', spread: false, mirror: false, move: false, offsets: {}, values: null },
     showPolyEdges: true,
     isOrtho: true,
     fov: 38,               // perspective field of view, degrees (D-153)
@@ -1894,7 +1894,10 @@
   // Magnetic moment arrows as drawn (world start and tip, and the drawn atom they sit on), so labels keep off them.
   let arrowSegs = [];
   // What the last label pass drew (for the note under the settings, and tests).
-  let labelStats = { drawn: 0, hidden: 0, texts: [] };
+  let labelStats = { drawn: 0, hidden: 0, texts: [], atoms: {} };
+  // The side of its atom each label took in the last frame (D-178), keyed as labelKey, so a label beside its atom
+  // keeps its side while the view turns instead of hopping to another each frame.
+  let labelSides = new Map();
 
   // The text of each atom's label (D-154), from the shared helper so the view, the structure parameters table and
   // the CIF writer number sites the same way.
@@ -2012,12 +2015,12 @@
       return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
     };
 
-    labelStats = { drawn: 0, hidden: 0, texts: [] };
+    labelStats = { drawn: 0, hidden: 0, texts: [], atoms: {} };
     syncLabelControls();
     if (state.showLabels && state.structure) {
       const L = state.labels;
       // offsets moved by hand belong to the structure they were made on
-      if (L.offsetsOwner !== state.structure) { L.offsets = {}; L.offsetsOwner = state.structure; }
+      if (L.offsetsOwner !== state.structure) { L.offsets = {}; L.offsetsOwner = state.structure; labelSides = new Map(); }
       let texts = labelTexts(state.structure);
       const marks = L.mirror ? mirrorMarks(state.structure) : null;
       if (marks) texts = texts.map((t, i) => (marks[i] ? `${t}*` : t));
@@ -2051,7 +2054,14 @@
         const ci = ks.indexOf(a.dIdx);
         if (ci >= 0) cands[ci].away = [p1.x - p0.x, p1.y - p0.y];
       });
-      const pos = b && b.labels ? b.labels.placeLabels(cands, L.spread ? segs : [], 3, L.spread) : cands.map((c) => ({ x: c.x + c.r + 3, y: c.y - c.h / 2 }));
+      // On the atom (D-178, the default, as VESTA): each label is centred on its atom and moves rigidly with it.
+      // Beside it: each label keeps the side it had in the last frame while that side stays free.
+      const onAtom = L.place !== 'beside';
+      const pos = b && b.labels
+        ? b.labels.placeLabels(cands, L.spread ? segs : [], 3, L.spread, { anchor: onAtom ? 'on' : 'beside', prev: labelKeys.map((k) => labelSides.get(k)) })
+        : cands.map((c) => (onAtom ? { x: c.x - c.w / 2, y: c.y - c.h / 2 } : { x: c.x + c.r + 3, y: c.y - c.h / 2 }));
+      labelSides = new Map();
+      pos.forEach((p, i) => { if (p && p.side != null) labelSides.set(labelKeys[i], p.side); });
       // farther labels first in the page, so nearer ones sit on top where they still touch
       const order = cands.map((_, i) => i).sort((i, j) => cands[j].depth - cands[i].depth);
       const focusKey = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('atom-label') ? document.activeElement.dataset.key : null;
@@ -2060,17 +2070,27 @@
         const key = labelKeys[i];
         // a label moved by hand (D-167) keeps its offset from where it was placed, and is never left out
         const off = L.offsets[key];
-        const at = pos[i] || (off ? { x: c.x + c.r + 3, y: c.y - c.h / 2 } : null);
+        const at = pos[i] || (off ? (onAtom ? { x: c.x - c.w / 2, y: c.y - c.h / 2 } : { x: c.x + c.r + 3, y: c.y - c.h / 2 }) : null);
         if (!at) { labelStats.hidden++; return; }
         const el = document.createElement('div');
-        el.className = 'absolute font-mono-code font-bold px-1 rounded shadow-xs atom-label';
+        el.className = onAtom ? 'absolute font-mono-code font-bold text-center atom-label' : 'absolute font-mono-code font-bold px-1 rounded shadow-xs atom-label';
         el.dataset.key = key;
         el.style.fontSize = `${L.size}px`;
         el.style.lineHeight = `${L.size + 5}px`;
+        // on the atom the label has the size the layout gave it, so its centre is the atom's centre
+        if (onAtom) { el.style.width = `${c.w}px`; el.style.height = `${c.h}px`; el.style.whiteSpace = 'nowrap'; }
+        labelStats.atoms[key] = [c.x, c.y];
         el.style.left = `${at.x + (off ? off[0] : 0)}px`;
         el.style.top = `${at.y + (off ? off[1] : 0)}px`;
         if (L.move) makeLabelMovable(el, key, c.text, at);
-        el.style.background = state.dark ? 'rgba(38,38,36,0.8)' : 'rgba(250,249,245,0.85)';
+        const halo = state.dark ? 'rgba(38,38,36,0.9)' : 'rgba(250,249,245,0.95)';
+        if (onAtom) {
+          // text over the ball with a thin outline in the page colour, as VESTA draws labels on atoms: readable on
+          // any atom colour, and it hides no more of the ball than the letters themselves
+          el.style.textShadow = `0 0 2px ${halo}, 0 0 2px ${halo}, 0 0 3px ${halo}`;
+        } else {
+          el.style.background = state.dark ? 'rgba(38,38,36,0.8)' : 'rgba(250,249,245,0.85)';
+        }
         el.style.color = state.dark ? '#f5f4ef' : '#141413';
         el.textContent = c.text;
         overlay.appendChild(el);
@@ -3305,11 +3325,12 @@
   });
   function syncLabelInputs() {
     const set = (id, v) => { const x = document.getElementById(id); if (x) { if (x.type === 'checkbox') x.checked = v; else x.value = String(v); } };
-    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('chk-lbl-spread', state.labels.spread); set('chk-lbl-mirror', state.labels.mirror); set('chk-lbl-move', state.labels.move);
+    set('lbl-text', state.labels.text); set('lbl-copies', state.labels.copies); set('lbl-size', state.labels.size); set('lbl-place', state.labels.place); set('chk-lbl-spread', state.labels.spread); set('chk-lbl-mirror', state.labels.mirror); set('chk-lbl-move', state.labels.move);
   }
   onLabelSetting('lbl-text', 'text', (t) => t.value);
   onLabelSetting('lbl-which', 'which', (t) => t.value);
   onLabelSetting('lbl-copies', 'copies', (t) => t.value);
+  onLabelSetting('lbl-place', 'place', (t) => (t.value === 'beside' || t.value === 'on' ? t.value : null));
   onLabelSetting('lbl-size', 'size', (t) => { const v = Number(t.value); return v >= 8 && v <= 20 ? v : null; });
   onLabelSetting('chk-lbl-spread', 'spread', (t) => t.checked);
   onLabelSetting('chk-lbl-mirror', 'mirror', (t) => t.checked);
@@ -4481,7 +4502,8 @@
     // Each drawn atom: its index and its place in the view (overlays that sit on atoms, D-156).
     drawnAtoms: () => displayedAtoms.map((d) => ({ i: d.origIdx, cart: d.cart.slice() })),
     // The atom labels the view drew last (D-154): how many, how many were left out, and their text.
-    labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice(), mirrored: labelStats.mirrored || 0 }),
+    // atoms: each drawn label's atom centre on screen (px, relative to the view), keyed as the label's data-key.
+    labelInfo: () => ({ drawn: labelStats.drawn, hidden: labelStats.hidden, texts: labelStats.texts.slice(), mirrored: labelStats.mirrored || 0, atoms: { ...labelStats.atoms } }),
     // The camera now (D-153): projection, field of view, zoom (orthographic half height and perspective distance),
     // the view rotation as a quaternion, and how many dots the dot surfaces draw.
     viewState: () => ({
