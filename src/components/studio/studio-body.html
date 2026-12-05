@@ -2444,7 +2444,13 @@
           Atoms grouped by the Builder's own operation search, for the coordination analysis below. The
           Wyckoff letters are in the asymmetric unit above.
         </p>
-        <div id="sym-orbits-list" class="space-y-1 max-h-36 overflow-y-auto text-xs"></div>
+        <div
+          id="sym-orbits-list"
+          class="space-y-1 max-h-36 overflow-y-auto text-xs"
+          role="region"
+          aria-label="Symmetry sites"
+          tabindex="0"
+        ></div>
       </div>
 
       <!-- Effective Coordination Number (ECoN) & Local Distortion -->
@@ -2453,7 +2459,13 @@
           <span class="text-xs font-bold text-main">Fractional CN (Hoppe ECoN) &amp; Bonds</span>
           <span class="text-xs text-mut">per site</span>
         </div>
-        <div id="econ-list" class="space-y-1 max-h-40 overflow-y-auto text-xs font-mono-code"></div>
+        <div
+          id="econ-list"
+          class="space-y-1 max-h-40 overflow-y-auto text-xs font-mono-code"
+          role="region"
+          aria-label="Coordination number and bonds per site"
+          tabindex="0"
+        ></div>
       </div>
 
       <!-- Pairwise NN Bond Distances -->
