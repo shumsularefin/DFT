@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import LabShell from './LabShell';
 import Slider from '../ui/Slider';
 import Toggle from '../ui/Toggle';
-import { prefersReducedMotion } from '../../lib/three/capabilities';
+import { useReducedMotion } from './useReducedMotion';
 import { HARTREE_EV, runScf, type ScfBehaviour } from '../../lib/physics/scf1d';
 import reference from '../../../tests/reference/scf1d_reference.json';
 import './ScfLab.css';
@@ -212,7 +212,7 @@ export default function ScfLab() {
   const [nonInteracting, setNonInteracting] = useState(false);
   const [step, setStep] = useState(1);
   const [playing, setPlaying] = useState(false);
-  const reduced = typeof window !== 'undefined' && prefersReducedMotion();
+  const reduced = useReducedMotion();
   const zid = useId();
 
   const res = useMemo(
