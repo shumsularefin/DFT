@@ -354,20 +354,16 @@ export default function ToleranceMaps({ A, B, X, kind, lnPolicy, evalRes }: Tole
       )}
 
       <div className="tf-actions">
-        <button type="button" className="tf-preset-btn" onClick={exportSvg}>
+        <button type="button" className="btn" onClick={exportSvg}>
           Export SVG
         </button>
-        <button type="button" className="tf-preset-btn" onClick={exportCsv}>
+        <button type="button" className="btn" onClick={exportCsv}>
           Export family sweep CSV
         </button>
-        <button
-          type="button"
-          className="tf-preset-btn"
-          onClick={() => handleHandoff('/tools/input-builder/')}
-        >
+        <button type="button" className="btn" onClick={() => handleHandoff('/tools/input-builder/')}>
           Prepare VASP inputs
         </button>
-        <a className="tf-preset-btn" href="/studio/" style={{ display: 'inline-flex', alignItems: 'center' }}>
+        <a className="btn" href="/studio/">
           Explore in Materials Screening
         </a>
       </div>

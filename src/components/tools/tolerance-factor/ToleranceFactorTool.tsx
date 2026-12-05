@@ -28,6 +28,7 @@ import {
 } from '../../../lib/perovskite/urlState';
 import ToleranceMaps from './ToleranceMaps';
 import '../../../styles/tools.css';
+import '../../ui/button.css';
 import './tolerance-factor.css';
 
 const SHANNON_ELEMENTS = new Set(SHANNON_ENTRIES.map((e) => e.el));
@@ -314,11 +315,7 @@ export default function ToleranceFactorTool() {
                   <div className="tf-site-head">
                     <h2>{siteTitle}</h2>
                     {site !== 'X' && (
-                      <button
-                        type="button"
-                        className="tf-preset-btn"
-                        onClick={() => toggleSecondOccupant(site)}
-                      >
+                      <button type="button" className="btn" onClick={() => toggleSecondOccupant(site)}>
                         {occs.length > 1 ? 'Single occupant' : 'Add second occupant'}
                       </button>
                     )}
@@ -339,7 +336,7 @@ export default function ToleranceFactorTool() {
                         <div className="tf-row">
                           <button
                             type="button"
-                            className="tf-el-btn"
+                            className="btn btn-primary tf-el-btn"
                             aria-label={`${occ.el}: pick element for ${site} site occupant ${idx + 1}`}
                             onClick={() =>
                               setPickerTarget((cur) =>

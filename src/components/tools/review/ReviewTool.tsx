@@ -4,6 +4,7 @@ import Badge from '../../ui/Badge';
 import { ingestCalculationFiles, type RawInputFile } from '../../../lib/review/intake';
 import { reviewCalculation, reviewToMarkdown, type ReviewReport } from '../../../lib/review/postflight';
 import '../../../styles/tools.css';
+import '../../ui/button.css';
 import './review.css';
 
 const SAMPLE_FILES: RawInputFile[] = [
