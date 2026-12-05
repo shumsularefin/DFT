@@ -968,6 +968,14 @@
     "notes": "The scale is computed from the closed form erf(c/sqrt 2) - sqrt(2/pi) c exp(-c^2/2) = p and agrees with the remembered ORTEP values 1.5382, 2.5003 and 3.3682 at 50, 90 and 99%"
   },
   {
+    "id": "S-198",
+    "citation": "G. H. Golub, C. F. Van Loan, \"Matrix Computations\", 4th ed., Johns Hopkins University Press (2013)",
+    "usedFor": "Kronecker product (A (x) B)_{(i,k),(j,l)} = A_ij B_kl, the mixed-product rule (A (x) B)(C (x) D) = AC (x) BD, and the symmetric eigenvalue problem M v = lambda v (M17.6 explainers kronecker and eigenvectors)",
+    "access": "book",
+    "status": "cited-from-memory",
+    "notes": "Tests check the identities numerically, not values from the book."
+  },
+  {
     "id": "S-090",
     "citation": "M. J. Gillan, \"Calculation of the vacancy formation energy in aluminium\", J. Phys.: Condens. Matter 1, 689-711 (1989)",
     "usedFor": "Extrapolating the energy to zero electronic temperature, E0 = (E + F)/2 (M16, energies page)",
