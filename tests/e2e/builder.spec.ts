@@ -79,7 +79,9 @@ test.describe('material builder: crystal mode', () => {
     await page.keyboard.press('Control+z');
     await expect.poll(() => atomCount(page)).toBe(8);
 
-    // The menu: Shift+F10 on the view opens it on the selection, arrows move, Escape closes it.
+    // The menu: Shift+F10 on the view opens it on the selection (undo cleared it), arrows move, Escape closes it.
+    await select([0]);
+    await page.getByRole('img', { name: /^Structure view/ }).focus();
     await page.keyboard.press('Shift+F10');
     const menu = page.getByRole('menu', { name: 'Atom actions' });
     await expect(menu).toBeVisible();
