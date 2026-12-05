@@ -29,6 +29,106 @@ const atomCount = (page: Page) =>
   );
 
 test.describe('material builder: crystal mode', () => {
+  test('cell edits keep the slab whole, the vacuum normal to the surface and the file title (D-180)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openCrystal(page);
+    await expect.poll(() => atomCount(page)).toBe(8);
+    if (!(await page.locator('#right-workbench').isVisible()))
+      await page.locator('#btn-toggle-right').click();
+    type V = {
+      VESTA: {
+        loadText(t: string, n: string, d?: string): void;
+        getPOSCAR(): string;
+        getStructure(): { lattice: number[][]; atoms: { frac: number[] }[] };
+      };
+    };
+    const load = (text: string, name: string) =>
+      page.evaluate(([t, n]) => (window as unknown as V).VESTA.loadText(t!, 'POSCAR', n), [text, name]);
+    // Height of every atom normal to the ab plane, and the cell height, in Angstrom.
+    const geometry = () =>
+      page.evaluate(() => {
+        const s = (window as unknown as V).VESTA.getStructure();
+        const [a, b, c] = s.lattice as [number[], number[], number[]];
+        const n = [
+          a[1]! * b[2]! - a[2]! * b[1]!,
+          a[2]! * b[0]! - a[0]! * b[2]!,
+          a[0]! * b[1]! - a[1]! * b[0]!,
+        ];
+        const nn = Math.hypot(n[0]!, n[1]!, n[2]!);
+        const H = Math.abs(n[0]! * c[0]! + n[1]! * c[1]! + n[2]! * c[2]!) / nn;
+        return { H, z: s.atoms.map((x) => x.frac[2]! * H) };
+      });
+    // A two-atom slab across the c face: atoms 2.4 A apart through the face, 17.6 A of vacuum in the middle.
+    await load(
+      [
+        'Straddling slab',
+        '1.0',
+        '3 0 0',
+        '0 3 0',
+        '0 0 20',
+        'Cu',
+        '2',
+        'Direct',
+        '0 0 0.94',
+        '0.5 0.5 0.06',
+        '',
+      ].join('\n'),
+      'POSCAR',
+    );
+    expect((await page.evaluate(() => (window as unknown as V).VESTA.getPOSCAR())).split('\n')[0]).toBe(
+      'Straddling slab',
+    );
+    await page.locator('[data-right-tab="supercell"]').click();
+    await page.locator('#vac-amount').fill('10');
+    await page.locator('#btn-add-vacuum').click();
+    let g = await geometry();
+    expect(g.H).toBeCloseTo(30, 9);
+    // the pair stays 2.4 A apart in height (the old Builder put 12.4 A of vacuum between them)
+    const dz = Math.abs(g.z[0]! - g.z[1]!);
+    expect(Math.min(dz, g.H - dz)).toBeCloseTo(2.4, 9);
+    await page.locator('#btn-center-c').click();
+    g = await geometry();
+    expect((g.z[0]! + g.z[1]!) / 2).toBeCloseTo(15, 9);
+    expect(Math.abs(g.z[0]! - g.z[1]!)).toBeCloseTo(2.4, 9);
+    // A tilted (monoclinic) cell: the slab's vacuum is 15 A normal to the surface, and the cell stays right-handed.
+    await load(
+      [
+        'Tilted cell',
+        '1.0',
+        '4 0 0',
+        '0 4 0',
+        '2.5 0 6',
+        'O',
+        '2',
+        'Direct',
+        '0 0 0',
+        '0.5 0.5 0.5',
+        '',
+      ].join('\n'),
+      'POSCAR',
+    );
+    await page.locator('[data-right-tab="catalyst"]').click();
+    await page.locator('#cat-facet').selectOption('010');
+    await page.locator('#cat-vac').fill('15');
+    await page.locator('#btn-build-slab').click();
+    g = await geometry();
+    const thick = Math.max(...g.z) - Math.min(...g.z);
+    expect(g.H - thick).toBeCloseTo(15, 9);
+    const L = (await page.evaluate(
+      () => (window as unknown as V).VESTA.getStructure().lattice,
+    )) as number[][];
+    const det =
+      L[0]![0]! * (L[1]![1]! * L[2]![2]! - L[1]![2]! * L[2]![1]!) -
+      L[0]![1]! * (L[1]![0]! * L[2]![2]! - L[1]![2]! * L[2]![0]!) +
+      L[0]![2]! * (L[1]![0]! * L[2]![1]! - L[1]![1]! * L[2]![0]!);
+    expect(det).toBeGreaterThan(0);
+    expect(await page.evaluate(() => (window as unknown as V).VESTA.getPOSCAR())).not.toContain(
+      '-0.000000000',
+    );
+  });
+
   test('building tools: bonded atom, duplicate, rotate, snap, right-click menu, axe (D-176)', async ({
     page,
   }) => {

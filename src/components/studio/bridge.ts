@@ -33,6 +33,13 @@ import { enantiomorphs, siteOrbits, symmetricShift } from '../../lib/crystal/sit
 import { bondSearch, insideCutoff, planeSpacing } from '../../lib/crystal/boundary';
 import { bestFitPlane, millerOfNormal, planePatch } from '../../lib/crystal/planeFit';
 import { atomLabels, labelsWithValues, placeLabels } from './labels';
+import {
+  addVacuum,
+  centerAlong,
+  slabWithVacuum,
+  stackLayers,
+  transformCell,
+} from '../../lib/crystal/cellEdit';
 import presetsFile from '../../data/incar-presets.json';
 
 /** Site tools Studio can hand a structure to, with what each one adds over Studio. */
@@ -287,6 +294,11 @@ export const SiteBridge = {
   },
   /** Geometry tools for designing a material (D-129); plain arrays in, plain arrays out. */
   design: { dSpacing, dope, planePolygons, rattle, strainLattice },
+  /**
+   * The Builder's cell edits (D-180): new cell from a matrix, vacuum, centring, slab and heterostructure, tested
+   * against pymatgen. Results keep atom order; `transform` gives each new atom's parent index.
+   */
+  cell: { transform: transformCell, addVacuum, centerAlong, slabWithVacuum, stackLayers },
   /** Atoms drawn beyond the boundary box (D-149): bond search across cells and cutoff planes. */
   boundary: { bondSearch, insideCutoff, planeSpacing },
   /** Best plane through selected atoms and its nearest lattice plane (D-151). */
