@@ -353,8 +353,8 @@ tbody tr:last-child td {
 
 /* ------------------------------------------------------------------
    One page layout for every page in the main column.
-   Container: the whole main column, 24px side padding. Grids and lists fill the row; running prose
-   keeps a readable measure (48rem on prose pages, 68ch for paragraphs). Tool pages fill the column too,
+   Container: the whole main column, 24px side padding. Grids, lists and paragraphs fill the row; only the
+   reading pages (About, Privacy) keep a 48rem measure. Tool pages fill the column too,
    so their right margin matches every other page.
    ------------------------------------------------------------------ */
 main .container {
@@ -362,6 +362,12 @@ main .container {
   max-width: none;
   margin: 0;
   padding: var(--space-5) var(--space-5) var(--space-7);
+}
+/* Text in the main column runs to the same right edge as the cards and grids beside it (owner, D-181): the 68ch
+   measure of base.css left page intros, section descriptions and lists stopping half way across a wide screen. The
+   reading pages that set their own measure (.prose-page, a topic's sections) keep it, as their rules are more specific. */
+main :is(p, ul, ol) {
+  max-width: none;
 }
 .prose-page > *,
 .ref-page > :not(.ref-scroll) {

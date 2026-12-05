@@ -17,6 +17,15 @@ async function play(page: Page) {
   return card;
 }
 
+/** Opening plays at once (D-181); pause and go back to the start so a test steps from a known beat. */
+async function pauseAtStart(page: Page) {
+  const toggle = page.locator('[data-xp-toggle]').first();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('[data-xp-scrub]').first().fill('0');
+}
+
 test.describe('animated explainer', () => {
   test('server-rendered card: equation terms, a still with its plot, the steps', async ({ page }) => {
     await page.goto(URL);
@@ -35,8 +44,8 @@ test.describe('animated explainer', () => {
     await expect(stage.locator('[data-stage-view] canvas')).toHaveCount(1);
     await expect(stage.locator('[data-xp-caption]')).toContainText('plane wave');
     await expect(stage.locator('.xp-plotbox svg')).toHaveCount(1);
-    // play: time moves and a later beat arrives
-    await stage.locator('[data-xp-toggle]').click();
+    // opening plays at once: time moves and a later beat arrives, with no second Play to press
+    await expect(stage.locator('[data-xp-toggle]')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => card.getAttribute('data-xp-beat'), { timeout: 8_000 }).toBe('turn');
     await stage.locator('[data-xp-toggle]').click();
     await expect(stage.locator('[data-xp-toggle]')).toHaveAttribute('aria-pressed', 'false');
@@ -51,6 +60,8 @@ test.describe('animated explainer', () => {
   test('keys step through the beats; a term lights its shapes; Escape closes', async ({ page }) => {
     const card = await play(page);
     const stage = page.locator('[data-stage]');
+    await pauseAtStart(page);
+    await expect(card).toHaveAttribute('data-xp-beat', 'sheet');
     await stage.locator('[data-xp-toggle]').focus();
     await page.keyboard.press(']');
     await expect(card).toHaveAttribute('data-xp-beat', 'turn');
@@ -82,10 +93,11 @@ test.describe('animated explainer', () => {
     expect(params.d).toBeCloseTo(3.14, 6);
   });
 
-  test('reduced motion: every beat is a cut', async ({ page }) => {
+  test('reduced motion: nothing plays by itself, and every beat is a cut', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const card = await play(page);
     const stage = page.locator('[data-stage]');
+    await expect(stage.locator('[data-xp-toggle]')).toHaveAttribute('aria-pressed', 'false');
     await stage.locator('[data-xp-next]').click();
     const params = JSON.parse((await card.getAttribute('data-xp-params'))!);
     expect(params.angle).toBeCloseTo(60, 6);
@@ -104,6 +116,7 @@ test.describe('animated explainer', () => {
       } as typeof orig;
     });
     const card = await play(page);
+    await pauseAtStart(page);
     // the live plot, wherever the player put it (the still in the card is hidden while it plays)
     await expect(page.locator('[data-xp-live="plane-wave"] .xp-plotbox svg').first()).toBeVisible();
     await page.locator('[data-xp-next]').click();
@@ -114,7 +127,7 @@ test.describe('animated explainer', () => {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await play(page);
-    await page.locator('[data-xp-toggle]').click();
+    await expect(page.locator('[data-xp-toggle]')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(800);
     const r = await new AxeBuilder({ page }).analyze();
     expect(r.violations).toEqual([]);

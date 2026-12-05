@@ -187,3 +187,62 @@ test.describe('workflow stage', () => {
       await expect(stage.locator('.stage-state').first()).toBeVisible();
     });
 });
+
+// D-181: in the main column, page intros, section text and lists run to the same right edge as the cards beside
+// them, and an explainer on the Learn track sets its picture beside its equation instead of in a narrow column.
+test.describe('main column text fills the row (D-181)', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop only (D-105)');
+
+  /** How far each element stops short of the right edge of the reference element. */
+  async function gaps(page: Page, ref: string, sels: string[]) {
+    return page.evaluate(
+      ([r, ss]) => {
+        const right = document.querySelector(r as string)!.getBoundingClientRect().right;
+        return (ss as string[]).map((s) => {
+          const el = document.querySelector(s);
+          return { s, gap: el ? right - el.getBoundingClientRect().right : null };
+        });
+      },
+      [ref, sels] as const,
+    );
+  }
+
+  for (const width of [1500, 1024])
+    test(`Tools at ${width}: intro and section text reach the edge of the card grid`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/tools/');
+      for (const g of await gaps(page, '.tool-cards', ['.tool-index-head p', '.tool-stage-text']))
+        expect(Math.abs(g.gap ?? Infinity), g.s).toBeLessThan(2);
+      // no card pokes past the main column
+      const over = await page.evaluate(() => {
+        const main = document.querySelector('main .container')!;
+        const edge = main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
+        return [...document.querySelectorAll('.tool-cards .feature')].filter(
+          (c) => c.getBoundingClientRect().right > edge + 1,
+        ).length;
+      });
+      expect(over).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+
+  test('Learn track: text and explainer fill the column, picture beside the equation', async ({ page }) => {
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.goto('/learn/shapes-of-the-math/');
+    for (const g of await gaps(page, '.track-toc', [
+      '.track-page .page-h p:last-of-type',
+      '.track-station > p',
+      '.track-station .xp',
+    ]))
+      expect(Math.abs(g.gap ?? Infinity), g.s).toBeLessThan(2);
+    const card = page.locator('[data-explainer="list-grid-cube"]');
+    const eq = await card.locator('[data-xp-eq]').boundingBox();
+    const poster = await card.locator('[data-xp-poster]').boundingBox();
+    expect(poster!.x).toBeGreaterThan(eq!.x + eq!.width);
+    expect(poster!.y).toBeLessThan(eq!.y + eq!.height);
+    // while it plays in its own view, the view takes the picture's place beside the equation
+    await card.locator('[data-xp-play]').click();
+    await expect(card).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+    const view = await card.locator('.xp-own').boundingBox();
+    expect(view!.x).toBeGreaterThan(eq!.x + eq!.width);
+  });
+});
