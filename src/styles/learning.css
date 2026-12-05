@@ -174,7 +174,6 @@
 }
 .topic-head .topic-summary {
   margin: var(--space-1) 0 0;
-  max-width: 80ch;
 }
 .topic-head .topic-meta {
   margin: var(--space-1) 0 0;
@@ -341,7 +340,6 @@ main .topic-section > h2.card-h {
 }
 .learn-page .page-h h1 ~ p {
   margin: var(--space-1) 0 0;
-  max-width: 80ch;
 }
 .learn-page .card > :last-child {
   margin-bottom: 0;
@@ -445,10 +443,6 @@ main .topic-section > h2.card-h {
 }
 .track-station {
   margin-bottom: var(--space-8);
-  max-width: 72rem;
-}
-.track-station > p {
-  max-width: 80ch;
 }
 .track-n {
   display: inline-grid;

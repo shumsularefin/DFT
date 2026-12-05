@@ -17,14 +17,58 @@
 }
 
 .xp {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  container-type: inline-size;
   margin-block: var(--space-4);
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+}
+.xp-body,
+.xp-main,
+.xp-side,
+.xp-rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* A wide card (the Learn track, any full-width column) sets the picture, or the live view while it plays, beside the
+   equation and its terms, so the card fills its row instead of leaving the right half empty. The steps and the play
+   button stay under the equation. A card that plays in the page's stage has nothing beside it and stays one column. */
+@container (min-width: 50rem) {
+  .xp-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto 1fr;
+    gap: var(--space-2) var(--space-5);
+  }
+  .xp-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .xp-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .xp-rest {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+  }
+  .xp.is-playing:not(.is-own) .xp-body {
+    display: flex;
+  }
+  .xp.is-playing:not(.is-own) .xp-side {
+    display: none;
+  }
+  .xp-poster-view {
+    max-width: none;
+  }
+  /* the card's own equation sits beside the view, so the live copy above the view is not repeated */
+  .xp.is-own .xp-eq-live {
+    display: none;
+  }
 }
 .xp-head {
   display: flex;
@@ -56,7 +100,10 @@
   background: var(--warn-soft);
 }
 .xp-eq {
+  /* overflow-x alone makes the other axis scroll too, and a subscript a pixel taller drew a vertical scroll bar */
   overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.15em;
   font-size: 1.2em;
   text-align: center;
 }

@@ -31,74 +31,82 @@ const uid = `xp-${def.id}`;
 ---
 
 <section class="xp" id={uid} data-explainer={def.id} data-xp-state="idle" aria-labelledby={`${uid}-title`}>
-  <div class="xp-head">
-    <h3 class="xp-title" id={`${uid}-title`}>
-      <span class="xp-kicker">Animated explainer</span>
-      {def.title}
-    </h3>
-    <Badge variant={def.badge} />
-  </div>
-  <p class="xp-summary">{def.summary}</p>
-  {def.banner && <p class="xp-banner">{def.banner}</p>}
-  <div
-    class="xp-eq"
-    data-xp-eq
-    role="region"
-    aria-label={`Equation: ${def.title}`}
-    tabindex="0"
-    set:html={eq}
-  />
-  <ul class="xp-terms" aria-label="Terms of the equation">
-    {def.terms.map((t) => (
-      <li>
-        <button type="button" class="xp-term-btn" data-term={t.id} aria-pressed="false" disabled>
-          <strong>{t.label}</strong> <span>{t.meaning}</span>
-        </button>
-      </li>
-    ))}
-  </ul>
-  <figure class="xp-poster" data-xp-poster>
-    <div class="xp-poster-view" set:html={poster} />
-    {plots.length > 0 && (
-      <div class="xp-poster-plots">
-        {plots.map(({ p, d }) => (
-          <div class="xp-plotbox">
-            <p class="xp-plot-title">{p.title}</p>
-            <Fragment set:html={plotSvg(d, { width: 320, height: 190 })} />
-          </div>
-        ))}
+  <div class="xp-body">
+    <div class="xp-main">
+      <div class="xp-head">
+        <h3 class="xp-title" id={`${uid}-title`}>
+          <span class="xp-kicker">Animated explainer</span>
+          {def.title}
+        </h3>
+        <Badge variant={def.badge} />
       </div>
-    )}
-    <figcaption>
-      Still of the first step. {frame.describe}
-      {plots.map(({ d }) => ` ${d.describe}`)}
-    </figcaption>
-  </figure>
-  <p class="xp-actions js-only">
-    <button type="button" class="btn btn-primary" data-xp-play>
-      Play the explainer
-    </button>
-    <span class="xp-status" data-xp-status aria-live="polite"></span>
-  </p>
-  <ol class="xp-beats" data-xp-beats aria-label="The story, step by step">
-    {def.beats.map((b, i) => (
-      <li data-beat={i}>
-        <span class="xp-beat-n">{i + 1}</span> {b.narration}
-      </li>
-    ))}
-  </ol>
-  {cited.length > 0 && (
-    <details class="xp-sources">
-      <summary>Sources</summary>
-      <ul>
-        {cited.map((s) => (
+      <p class="xp-summary">{def.summary}</p>
+      {def.banner && <p class="xp-banner">{def.banner}</p>}
+      <div
+        class="xp-eq"
+        data-xp-eq
+        role="region"
+        aria-label={`Equation: ${def.title}`}
+        tabindex="0"
+        set:html={eq}
+      />
+      <ul class="xp-terms" aria-label="Terms of the equation">
+        {def.terms.map((t) => (
           <li>
-            <span class="xp-sid">{s.id}</span> {s.citation}
+            <button type="button" class="xp-term-btn" data-term={t.id} aria-pressed="false" disabled>
+              <strong>{t.label}</strong> <span>{t.meaning}</span>
+            </button>
           </li>
         ))}
       </ul>
-    </details>
-  )}
+    </div>
+    <div class="xp-side">
+      <figure class="xp-poster" data-xp-poster>
+        <div class="xp-poster-view" set:html={poster} />
+        {plots.length > 0 && (
+          <div class="xp-poster-plots">
+            {plots.map(({ p, d }) => (
+              <div class="xp-plotbox">
+                <p class="xp-plot-title">{p.title}</p>
+                <Fragment set:html={plotSvg(d, { width: 320, height: 190 })} />
+              </div>
+            ))}
+          </div>
+        )}
+        <figcaption>
+          Still of the first step. {frame.describe}
+          {plots.map(({ d }) => ` ${d.describe}`)}
+        </figcaption>
+      </figure>
+    </div>
+    <div class="xp-rest">
+      <p class="xp-actions js-only">
+        <button type="button" class="btn btn-primary" data-xp-play>
+          Play the explainer
+        </button>
+        <span class="xp-status" data-xp-status aria-live="polite"></span>
+      </p>
+      <ol class="xp-beats" data-xp-beats aria-label="The story, step by step">
+        {def.beats.map((b, i) => (
+          <li data-beat={i}>
+            <span class="xp-beat-n">{i + 1}</span> {b.narration}
+          </li>
+        ))}
+      </ol>
+      {cited.length > 0 && (
+        <details class="xp-sources">
+          <summary>Sources</summary>
+          <ul>
+            {cited.map((s) => (
+              <li>
+                <span class="xp-sid">{s.id}</span> {s.citation}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  </div>
 </section>
 
 <script>

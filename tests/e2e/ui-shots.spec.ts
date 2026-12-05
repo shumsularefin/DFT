@@ -27,3 +27,60 @@ test.describe('ui shots', () => {
     await page.screenshot({ path: `${SHOTS}/ui-handbook-2-prevnext.png` });
   });
 });
+
+// The main column at the owner's width: page intros and section text run to the same right edge as the cards, and an
+// explainer on the Learn track sets its picture beside its equation. Also the explainer playing in its own view.
+test.describe('ui shots: page width and the track explainer', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop only (D-105)');
+  const PAGES: [string, string][] = [
+    ['tools', '/tools/'],
+    ['learn', '/learn/'],
+    ['handbook-index', '/handbook/'],
+    ['workflow-index', '/workflow/'],
+    ['practice', '/practice/'],
+    ['track', '/learn/shapes-of-the-math/'],
+  ];
+
+  test('main column pages at 1500 and 1024 wide', async ({ page }) => {
+    for (const width of [1500, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [name, url] of PAGES) {
+        await page.goto(url);
+        await page.screenshot({ path: `${SHOTS}/ui-width-${width}-${name}.png` });
+      }
+    }
+  });
+
+  test('track explainer opens, plays and shows its view', async ({ page }) => {
+    const logs: string[] = [];
+    page.on(
+      'console',
+      (m) => ['error', 'warning'].includes(m.type()) && logs.push(`${m.type()}: ${m.text()}`),
+    );
+    page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.goto('/learn/shapes-of-the-math/');
+    const card = page.locator('[data-explainer="list-grid-cube"]');
+    await card.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await page.screenshot({ path: `${SHOTS}/ui-track-1-card.png` });
+    await card.locator('[data-xp-play]').click();
+    await page.locator('[data-xp-state="live"]').waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await card.screenshot({ path: `${SHOTS}/ui-track-2-opened.png` });
+    await page.waitForTimeout(4000);
+    await card.screenshot({ path: `${SHOTS}/ui-track-3-later.png` });
+    const view = await card.locator('.xp-own-view').evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const c = e.querySelector('canvas');
+      return {
+        w: r.width,
+        h: r.height,
+        hidden: (e as HTMLElement).hidden,
+        canvas: c ? [c.width, c.height] : null,
+      };
+    });
+    console.log('track view', JSON.stringify(view), 'beat', await card.getAttribute('data-xp-beat'));
+    console.log('track logs', JSON.stringify(logs));
+  });
+});
