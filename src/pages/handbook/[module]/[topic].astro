@@ -76,8 +76,7 @@ const statusLabel = { draft: 'First edition', review: 'Awaiting verification', v
   moduleTitle={moduleName(entry.data.module)}
   pageClass={topicPageClass(body)}
 >
-  <nav class="card toc" aria-label="On this page" slot="rail">
-    <p class="card-h">On this page</p>
+  <nav class="toc" aria-label="On this page" slot="rail">
     <ol>
       {sections.map((s) => (
         <li>
@@ -138,7 +137,7 @@ const statusLabel = { draft: 'First edition', review: 'Awaiting verification', v
         aria-label="Width of the 3D view"
         aria-valuemin="28"
         aria-valuemax="66"
-        aria-valuenow="42"
+        aria-valuenow="45"
       />
     )}
     {stage && (

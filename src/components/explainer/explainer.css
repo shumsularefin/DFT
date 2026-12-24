@@ -1,391 +1,476 @@
-/* Animated explainers (M17.3, D-177): the card, the live strip and controls that sit in a borrowed stage, and the plot
-   tones. pos and neg are the engine's Okabe-Ito tones (palette3d.ts), so a plot and the 3D view agree on colour. */
-.xp,
-.stage {
-  --xp-pos: #d55e00;
-  --xp-neg: #0072b2;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) :is(.xp, .stage) {
-    --xp-pos: #f08a3c;
-    --xp-neg: #56b4e9;
-  }
-}
-:root[data-theme='dark'] :is(.xp, .stage) {
-  --xp-pos: #f08a3c;
-  --xp-neg: #56b4e9;
-}
-
+/* Animated explainers (M17.3, redrawn in M18, D-182): a board of bordered panels that read one clock, the equation under
+   the main picture in the tones of its shapes, the step being shown, and a slim player. Every box has its size before any
+   script runs and keeps it, so nothing on the page moves when the player starts or a step changes. */
 .xp {
   container-type: inline-size;
+  --fg-page: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin-block: var(--space-4);
-  padding: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.xp-body,
-.xp-main,
-.xp-side,
-.xp-rest {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-/* A wide card (the Learn track, any full-width column) sets the picture, or the live view while it plays, beside the
-   equation and its terms, so the card fills its row instead of leaving the right half empty. The steps and the play
-   button stay under the equation. A card that plays in the page's stage has nothing beside it and stays one column. */
-@container (min-width: 50rem) {
-  .xp-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    grid-template-rows: auto 1fr;
-    gap: var(--space-2) var(--space-5);
-  }
-  .xp-main {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .xp-side {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .xp-rest {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: start;
-  }
-  .xp.is-playing:not(.is-own) .xp-body {
-    display: flex;
-  }
-  .xp.is-playing:not(.is-own) .xp-side {
-    display: none;
-  }
-  .xp-poster-view {
-    max-width: none;
-  }
-  /* the card's own equation sits beside the view, so the live copy above the view is not repeated */
-  .xp.is-own .xp-eq-live {
-    display: none;
-  }
+/* in a topic the section card is the frame, so the figure gets its whole width */
+.topic-section .xp {
+  margin-block: var(--space-5);
+  padding: 0;
+  border: 0;
 }
 .xp-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 .xp-title {
+  flex: 1 1 auto;
   margin: 0;
-  flex: 1 1 14rem;
-  font-size: var(--step-1);
+  font-size: var(--step-2);
   line-height: var(--leading-tight);
-}
-.xp-kicker {
-  display: block;
-  font-size: var(--step--1);
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .xp-summary {
   margin: 0;
+  color: var(--text-muted);
 }
 .xp-banner {
   margin: 0;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--warn-soft);
+  font-size: var(--step--1);
+}
+
+/* the board */
+.xp-board {
+  display: grid;
+  gap: var(--space-3);
+}
+.fg-panel {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text) 55%, var(--surface));
+  border-radius: 3px;
+  background: var(--fg-page);
+}
+.fg-title {
+  margin: 0;
+  padding: 0.35rem 0.6rem 0;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.fg-view {
+  position: relative;
+  width: 100%;
+}
+.fg-view-main {
+  aspect-ratio: 600 / 400;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.fg-view-main:active {
+  cursor: grabbing;
+}
+.fg-view-main:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.fg-view-half {
+  aspect-ratio: 300 / 200;
+}
+.fg-view-wide {
+  aspect-ratio: 440 / 210;
+}
+.fg-view > svg,
+.fg-view > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.xp[data-xp-state='live'] .fg-view > svg {
+  visibility: hidden;
+}
+.xp-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-content: start;
+}
+.xp-sides > .is-wide {
+  grid-column: 1 / -1;
 }
 .xp-eq {
-  /* overflow-x alone makes the other axis scroll too, and a subscript a pixel taller drew a vertical scroll bar */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: safe center;
+  align-items: baseline;
+  gap: 0.2em 1.6em;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-block: 0.15em;
-  font-size: 1.2em;
-  text-align: center;
+  padding: 0.1em 0.5em 0.35em;
+  font-size: 1.35em;
+}
+.xp .xp-eq math {
+  margin: 0;
+  font-family: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'Noto Sans Math', math, serif;
 }
 .xp-eq [data-term] {
   border-radius: 0.2em;
-  transition: background-color var(--dur-fast) ease;
-}
-.xp-eq [data-term]:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  cursor: pointer;
+  transition: background-color var(--dur) ease;
 }
 .xp-eq [data-term].is-current {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, currentcolor 13%, transparent);
 }
-.xp-eq [data-term].is-lit {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--text);
+.xp-eq [data-term]:is(.is-lit, .is-pointed) {
+  background: color-mix(in srgb, currentcolor 26%, transparent);
 }
-.xp.is-playing .xp-eq [data-term] {
-  cursor: pointer;
-}
-.xp-terms {
+.xp-readouts {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-4);
+  min-height: 1.6em;
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: var(--step--1);
+}
+.xp-readouts:empty {
+  display: none;
+}
+/* a slot is as wide as its longest value (.xp-room, unseen), so running numbers never push their neighbours */
+.xp-readouts :is(dt, dd) {
+  display: inline-grid;
+}
+.xp-readouts :is(dt, dd) > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.xp-room,
+.xp-readouts .is-off {
+  visibility: hidden;
+}
+.xp-readouts div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+.xp-readouts dt {
+  color: var(--text-muted);
+}
+.xp-readouts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The step being shown. With scripts on, all steps share one cell from the first paint, so the box is as tall as the
+   longest step and never changes height. Without scripts, or if the player cannot start, every step is a list. */
+.xp-story {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.xp-beats {
+  display: grid;
   gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step-1);
+}
+.xp-beats li {
+  display: flex;
+  gap: var(--space-2);
+}
+.xp-beat-n {
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+.js .xp:not(.show-all, [data-xp-state='failed']) .xp-beats li {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+}
+.js .xp:not(.show-all, [data-xp-state='failed']) .xp-beats li.is-current {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 300ms ease;
+}
+.xp.show-all .xp-beats li:not(.is-current) {
+  color: var(--text-muted);
+}
+
+/* the player: it stays at the bottom of the window while a tall figure scrolls by */
+.xp-bar {
+  position: sticky;
+  bottom: var(--statusbar-h);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  background: var(--fg-page);
+}
+.xp-icon,
+.xp-speed {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.6em;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+.xp-icon {
+  padding: 0;
+}
+:is(.xp-icon, .xp-speed):hover,
+.xp-speed[aria-pressed='true'] {
+  background: var(--surface-2);
+}
+.xp-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+.xp-icon .solid {
+  fill: currentcolor;
+  stroke: none;
+}
+.xp-play {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: 50%;
+}
+.xp-play:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+.xp[data-xp-playing='true'] .xp-i-play,
+.xp[data-xp-playing='false'] .xp-i-pause {
+  display: none;
+}
+/* tooltips: the name of a control and its key, on hover and on keyboard focus */
+.xp [data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 3;
+  padding: 0.2em 0.6em;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--step--1);
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.xp .xp-full::after,
+.xp .xp-speed::after {
+  right: 0;
+}
+.xp .xp-bar > [data-xp-prev]::after {
+  left: 0;
+}
+.xp-track {
+  position: relative;
+  display: flex;
+  flex: 1 1 8rem;
+  align-items: center;
+  gap: 3px;
+  height: 2.5rem;
+  margin-inline: var(--space-3);
+}
+.xp-seg {
+  flex: 1 1 0;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.xp-seg > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.xp-track::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--at, 0) * 100%);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--fg-page);
+  pointer-events: none;
+}
+/* the real control is a slider laid over the drawn bar: arrows, Home, End and dragging come with it */
+.xp-track input {
+  position: absolute;
+  inset: 0 -7px;
+  width: calc(100% + 14px);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.xp-track:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* what each term means */
+.xp-terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .xp-term-btn {
-  display: inline-flex;
-  gap: 0.4em;
-  max-width: 32rem;
-  padding: 0.2em 0.6em;
-  border: 1px solid var(--border);
+  display: flex;
+  gap: 0.6em;
+  width: 100%;
+  min-height: 0;
+  padding: 0.3em 0.4em;
+  border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
   font-size: var(--step--1);
   text-align: start;
+  cursor: pointer;
 }
 .xp-term-btn:disabled {
   opacity: 1;
   cursor: default;
 }
-.xp-term-btn:not(:disabled) {
-  cursor: pointer;
+.xp-term-btn strong {
+  flex: none;
+  min-width: 2.6em;
+  font-size: 1.15em;
 }
-.xp-term-btn.is-lit,
-.xp-term-btn[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.xp-term-btn:is(.is-lit, .is-pointed, [aria-pressed='true']) {
+  background: var(--surface-2);
 }
 .xp-term-btn:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
-.xp-poster {
+.xp-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
+  gap: 0 var(--space-4);
+  font-size: var(--step--1);
+  color: var(--text-muted);
 }
-.xp-poster-view {
-  flex: 1 1 20rem;
-  max-width: 30rem;
+.xp-foot summary {
+  cursor: pointer;
 }
-.xp-poster-view svg {
-  width: 100%;
-  height: auto;
-}
-.xp-poster-plots,
-.xp-plots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.xp-poster > figcaption {
+.xp-foot details[open] {
   flex-basis: 100%;
-  font-size: var(--step--1);
-  color: var(--text-muted);
 }
-.xp.is-playing .xp-poster {
-  display: none;
-}
-.xp-plotbox {
-  margin: 0;
-  flex: 0 1 20rem;
-}
-.xp-plot-title {
-  margin: 0;
-  font-size: var(--step--1);
-  font-weight: 600;
-}
-.xp-plot {
-  display: block;
-  width: 100%;
-  max-width: 20rem;
-  height: auto;
-}
-.xp-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-}
-.xp.is-playing .xp-actions {
-  display: none;
-}
-.xp-status {
-  font-size: var(--step--1);
-  color: var(--text-muted);
-}
-.xp-beats {
-  margin: 0;
-  padding-inline-start: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--space-1);
-  font-size: var(--step--1);
-}
-.xp-beats li {
-  display: flex;
-  gap: var(--space-1);
-  padding: 0.2em 0.4em;
-  border-radius: var(--radius-sm);
-}
-.xp-beats li.is-current {
-  background: var(--accent-soft);
-}
-.xp-beat-n {
-  flex: none;
-  min-width: 1.4em;
-  font-weight: 700;
-  color: var(--text-muted);
+.xp-foot p,
+.xp-foot ul {
+  margin: var(--space-1) 0;
 }
 .xp-sid {
   font-family: var(--font-mono);
-  font-size: 0.9em;
 }
 
-/* plot marks */
-.xp-axis {
-  stroke: var(--border-strong);
-  stroke-width: 1;
+/* a wide card (the Learn track, a full screen) sets the linked panels beside the main one, the step under the main one, or
+   under the panel when there is only one, and the player under all of them */
+@container (min-width: 54rem) {
+  .xp-board {
+    grid-template: 'main' auto 'story' auto 'bar' auto / minmax(0, 52rem);
+    justify-content: center;
+  }
+  .xp-main {
+    grid-area: main;
+  }
+  .xp-story {
+    grid-area: story;
+  }
+  .xp-bar {
+    grid-area: bar;
+  }
+  .xp-board:has(.xp-sides) {
+    grid-template: 'main sides' auto 'story sides' 1fr 'bar bar' auto / minmax(0, 1.42fr) minmax(0, 1fr);
+  }
+  .xp-board:has(.xp-sides > :only-child) {
+    grid-template-areas: 'main sides' 'main story' 'bar bar';
+  }
+  .xp-sides {
+    grid-area: sides;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
-.xp-zero {
-  stroke: var(--border);
-  stroke-width: 1;
+.xp:fullscreen {
+  justify-content: safe center;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-5) max(var(--space-5), calc((100vw - 150vh) / 2));
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
 }
-.xp-tick,
-.xp-label {
-  fill: var(--text-muted);
-  font: 11px var(--font-sans);
+.xp:fullscreen .xp-bar {
+  bottom: 0;
 }
-.xp-label {
-  fill: var(--text);
-}
-.xp-line {
-  stroke-width: 2;
-}
-.xp-area {
-  opacity: 0.18;
-}
-.xp-stroke-ink {
-  stroke: var(--text);
-}
-.xp-stroke-muted {
-  stroke: var(--border-strong);
-}
-.xp-stroke-accent {
-  stroke: var(--accent);
-}
-.xp-stroke-pos {
-  stroke: var(--xp-pos);
-}
-.xp-stroke-neg {
-  stroke: var(--xp-neg);
-}
-.xp-fill-ink {
-  fill: var(--text);
-}
-.xp-fill-muted {
-  fill: var(--border-strong);
-}
-.xp-fill-accent {
-  fill: var(--accent);
-}
-.xp-fill-pos {
-  fill: var(--xp-pos);
-}
-.xp-fill-neg {
-  fill: var(--xp-neg);
-}
-.xp-item {
-  transition: opacity var(--dur-fast) ease;
-}
-.xp-item.is-dim {
-  opacity: 0.22;
-}
-.xp-line.is-lit {
-  stroke-width: 3.2;
+.xp:fullscreen .xp-beats {
+  font-size: var(--step-2);
 }
 
-/* the live strip and controls, in a borrowed stage or in the card */
-.stage.is-explaining
-  :is(
-    .stage-states,
-    .stage-caption,
-    .stage-controls,
-    .stage-pick,
-    .stage-indices,
-    .stage-modes,
-    .stage-more
-  ) {
-  display: none;
-}
-.xp-strip {
-  display: grid;
-  gap: var(--space-1);
-}
-.xp-strip-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  font-weight: 600;
-}
-.xp-live {
-  display: grid;
-  gap: var(--space-2);
-}
-.xp-caption {
-  margin: 0;
-  min-height: 3em;
-}
-.xp-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-.xp-scrub {
-  flex: 1 1 8rem;
-  min-width: 6rem;
-}
-.xp-count {
-  font-size: var(--step--1);
-  color: var(--text-muted);
-}
-.xp-readouts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.1em var(--space-2);
-  margin: 0;
-  font-size: var(--step--1);
-}
-.xp-readouts dd {
-  margin: 0;
-  font-family: var(--font-mono);
-}
-.xp-keys {
-  margin: 0;
-  font-size: var(--step--1);
-  color: var(--text-muted);
-}
-.xp-own {
-  display: grid;
-  gap: var(--space-2);
-}
-.xp-own-view {
-  position: relative;
-  height: 22rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
 @media (prefers-reduced-motion: reduce) {
-  .xp-eq [data-term],
-  .xp-item {
+  .js .xp .xp-beats li.is-current,
+  .xp-eq [data-term] {
     transition: none;
+  }
+}
+
+/* on paper: the drawn still and every step, no controls */
+@media print {
+  .xp {
+    break-inside: avoid;
+  }
+  .xp[data-xp-state] .fg-view > svg {
+    visibility: visible;
+  }
+  .xp :is(.xp-bar, .xp-full, canvas) {
+    display: none;
+  }
+  .js .xp:not(.show-all, [data-xp-state='failed']) .xp-beats li {
+    grid-area: auto;
+    opacity: 1;
+    visibility: visible;
   }
 }

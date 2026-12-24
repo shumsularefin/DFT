@@ -25,7 +25,7 @@
 .wf-stepcard dl {
   display: grid;
   /* four across in a wide column, two or one when the 3D view sits beside the text (D-126) */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-4);
   margin: 0;
 }
@@ -78,29 +78,31 @@
   font-weight: 600;
 }
 
-/* Rail card: theory pages and tools for this step */
-.wf-links ul {
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-}
-.wf-links li a {
-  display: block;
-  padding: 0.25rem 0.625rem;
+/* The foot of the step card: theory pages and tools for this step */
+.wf-links {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
   font-size: var(--step--1);
+}
+.wf-links > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.wf-links p {
+  margin: 0;
   color: var(--text-muted);
-  text-decoration: none;
-  border-radius: var(--radius);
 }
-.wf-links li a:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-.wf-links .wf-links-h {
-  margin: 0 0 var(--space-1);
-  padding: 0 0.625rem;
-  font-size: var(--step--1);
-  font-weight: 600;
+.wf-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Index page: the workflow map as lanes of numbered steps */
@@ -116,6 +118,9 @@
   margin: 0 0 var(--space-2);
   font-size: var(--step--1);
   color: var(--text-muted);
+}
+.wf-lane h3 small {
+  font-weight: 400;
 }
 .wf-lane ol {
   list-style: none;

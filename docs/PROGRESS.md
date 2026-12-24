@@ -117,11 +117,17 @@ Plan v3 (2026-11-16): stages M12 to M14 were added and the remaining rows reorde
 | M17.6 | Explainers batch 3: E3, E6, E14 to E17 | done | M17.4 | L | A | claude/project-thread-a6n015 | #91 | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
 | M17.7 | Explainers batch 4: E4, E5, E26 to E32 | done | M17.4 | L | A | claude/project-thread-a6n015 | #92 | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
 | M17.8 | Learn track, guided path wiring and audit | done | M17.4 to M17.7 | M | B | claude/project-thread-a6n015 | | 2026-12-05 | [report](reports/M17.md), [work order](milestones/M17-animated-explainers.md) |
+| M18.1 | Drawn-figure engine: one list of shapes for the still and the film | done | M17.8 | L | A | claude/practical-bardeen-15v7qu | pending | 2026-12-24 | [report](reports/M18.md), [work order](milestones/M18-drawn-figures.md), D-182 |
+| M18.2 | Player and card: explainers play in place | done | M18.1 | M | A | claude/practical-bardeen-15v7qu | pending | 2026-12-24 | [report](reports/M18.md), [work order](milestones/M18-drawn-figures.md), D-182 |
+| M18.3 | All 32 explainers redrawn | done | M18.1 | L | A | claude/practical-bardeen-15v7qu | pending | 2026-12-24 | [report](reports/M18.md), [work order](milestones/M18-drawn-figures.md), D-182 |
+| M18.4 | Topic stages: stills, live look, box, transitions, weak scenes | done | M18.1 | L | A | claude/practical-bardeen-15v7qu | pending | 2026-12-24 | [report](reports/M18.md), [work order](milestones/M18-drawn-figures.md), D-182 |
+| M18.5 | Study layout, audit, report | done | M18.2 to M18.4 | M | A | claude/practical-bardeen-15v7qu | pending | 2026-12-24 | [report](reports/M18.md), [work order](milestones/M18-drawn-figures.md), D-182 |
 
 ## Session log
 
 Newest first. One line per session: date, stage, outcome, branch.
 
+- 2026-12-24, M18.1 to M18.5: the Study section as a moving textbook board. One drawn-figure engine for the still and the film, 32 explainers redrawn and playing in place, topic stages that do not move on going live, one reading bar, an independent science check (eight faults fixed), D-182. Branch `claude/practical-bardeen-15v7qu`.
 - 2026-11-27, M16 follow-up on the template design: 3D views keep their framing when an option changes, Try this stays inside its card, guided path pictures explain themselves (SCF loop step by step, density map, cutoff sphere, bands beside DOS, how-to-read lines) and real space against reciprocal space in a new station and the k-points topic (D-124). Branch `claude/m16-port-new-design`, PR #78.
 - 2026-11-27, M16.1 to M16.15: one 3D engine with a free arcball, a live stage beside every topic (83 of 83), 85 scenes, eleven new topics, module 9 deepened, module 10 as a results-free walkthrough, module 11 guided builds, one VESTA-style look for every 3D view (D-113 to D-116, D-120, D-122), strict stage guard. Branch `claude/m16-3d-handbook`, PR #77.
 - 2026-11-27, planning: milestone M16, the 3D handbook (15 stages; Tier A: M16.1, M16.3, M16.6, M16.10, M16.11, M16.13, M16.14). Side-by-side text and live 3D stage, one engine on three.js with a quaternion arcball in place of OrbitControls, scroll-synced states, a concept-by-concept table for all 72 topics and 11 missing subjects, datasets in the repo, a guard that fails picture-only "3D"; D-106. Branch `main`.

@@ -6,16 +6,22 @@
 // @source S-050 (Kittel: the monatomic chain and its normal modes), S-036 (Ashcroft and Mermin: the dynamical matrix,
 // D u = omega^2 u), S-083 (Togo and Tanaka: phonons from the dynamical matrix)
 import { monatomicOmega } from '../../physics/phononchain';
-import { fmt, labels, lines, points } from '../../viewer3d/kit';
-import type { Layer, Params, Vec3 } from '../../viewer3d/types';
+import { seconds } from '../../figure/board';
+import { drawMatrix, text } from '../../figure/plot2d';
+import type { Prim } from '../../figure/prim';
+import { numbers } from '../../figure/shapes3d';
+import { arrows, atoms, curve, fmt } from '../../viewer3d/kit';
+import type { Color, Layer, Params, Vec3 } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
 export const N = 6;
 const R = 2.4; // ring radius
+const BALL = 0.46;
 const UK = 0.55; // drawn displacement per unit
-const GX = 5.8; // centre of the matrix grid
-const STEP = 0.55;
-const ZK = 0.45;
+const RATE = 2.1; // units of sqrt(m/k) that pass per second of the story
+const DRIFT = 0.2; // speed given to the mode without a frequency
+const ARROW = 1.7; // drawn arrow length per drawn displacement
+export const SPAN = 4 * Math.PI; // length of the time plot, in sqrt(m/k)
 
 /** The dynamical matrix of the ring, in units of k / m. */
 export const D: number[][] = Array.from({ length: N }, (_, i) =>
@@ -34,72 +40,178 @@ export function mode(n: number): { u: number[]; omega: number } {
 export const apply = (M: number[][], u: number[]) =>
   M.map((row) => row.reduce((s, v, k) => s + v * u[k]!, 0));
 
+const modeOf = (p: Params) => Math.round(Number(p.mode));
+/**
+ * Model time in units of sqrt(m/k), read by the ring and the plot alike. A mode that swings starts over after the last
+ * whole period that fits in the plot, so nothing jumps; the drift of mode 0 has its own time, which starts at 0.
+ */
+export const clock = (p: Params): number => {
+  const { omega } = mode(modeOf(p));
+  if (omega < 1e-9) return Number(p.drift);
+  const period = (2 * Math.PI) / omega;
+  return (RATE * seconds(p)) % (period * Math.floor(SPAN / period + 1e-9));
+};
+
+/** The factor on u at a time: cos(omega t), or a steady drift from 0 when omega is 0 (both solve u'' = -omega^2 u). */
+export const swing = (n: number, time: number): number => {
+  const { omega } = mode(n);
+  return omega > 1e-9 ? Math.cos(omega * time) : DRIFT * time;
+};
+/** Displacement of ball j (0 to 5) at a model time, as the ring and the plot both show it. */
+export const displacement = (p: Params, j: number, time = clock(p)): number =>
+  Number(p.amp) * Math.sqrt(N) * mode(modeOf(p)).u[j % N]! * swing(modeOf(p), time);
+
+/** Balls that move one way are orange, those that move the other way blue, for this eigenvector. */
+const tone = (v: number): Color => (v > 1e-9 ? 'orange' : v < -1e-9 ? 'blue' : 'muted');
+/** The row of D u being worked out, one ball after the other. */
+const rowOf = (p: Params) => Math.floor(seconds(p) / 1.5) % N;
+
 function build(p: Params) {
-  const n = Math.round(Number(p.mode));
-  const t = Number(p.t);
+  const n = modeOf(p);
   const { u, omega } = mode(n);
-  const amp = Math.cos(2 * Math.PI * t);
-  const ang = (j: number) => (2 * Math.PI * j) / N;
-  const at = (j: number): Vec3 => {
-    const a = ang(j) + (UK * amp * u[j]! * Math.sqrt(N)) / R;
-    return [-GX * 0.55 + R * Math.cos(a), R * Math.sin(a), 0];
+  const row = rowOf(p);
+  // the first ball starts at the back left, so ball numbers run round the ring
+  const rest = (j: number) => (2 * Math.PI * j) / N;
+  const ang = (j: number) => rest(j) + (UK * displacement(p, j)) / R;
+  const at = (a: number, r = R): Vec3 => [r * Math.cos(a), r * Math.sin(a), 0];
+  const js = Array.from({ length: N }, (_, j) => j);
+  const spring = (j: number): Vec3[] => {
+    const a = ang(j) + (BALL / R) * 0.9;
+    const b = ang(j + 1) - (BALL / R) * 0.9;
+    return Array.from({ length: 19 }, (_, i) => {
+      const f = i / 18;
+      const wind = i < 2 || i > 16 ? 0 : i % 2 ? 0.2 : -0.2;
+      return at(a + f * (b - a), R + wind);
+    });
   };
-  const springs: [Vec3, Vec3][] = Array.from({ length: N }, (_, j) => [at(j), at((j + 1) % N)]);
-  const grid: [Vec3, Vec3][] = [];
-  const dots: Vec3[] = [];
-  for (let i = 0; i < N; i++)
-    for (let j = 0; j < N; j++) {
-      const x = GX + (j - 2.5) * STEP;
-      const y = (2.5 - i) * STEP;
-      dots.push([x, y, 0]);
-      if (D[i]![j])
-        grid.push([
-          [x, y, 0],
-          [x, y, ZK * D[i]![j]!],
-        ]);
-    }
-  const vec: [Vec3, Vec3][] = u.map((v, i) => {
-    const x = GX + 4 * STEP;
-    const y = (2.5 - i) * STEP;
-    return [
-      [x, y, 0],
-      [x, y, 1.4 * v],
-    ];
-  });
   const layers: Layer[] = [
-    lines(springs, 'muted', 'springs', { name: 'Springs between neighbours' }),
-    points(
-      Array.from({ length: N }, (_, j) => at(j)),
-      'ink',
-      0.24,
-      'balls',
-      { name: 'Six equal balls' },
+    ...js.map((j) =>
+      curve(spring(j), j === row || (j + 1) % N === row ? 'crimson' : 'ink', 'springs', {
+        ...(j ? {} : { name: 'Springs between neighbours' }),
+        px: j === row || (j + 1) % N === row ? 3 : 2,
+      }),
     ),
-    points(dots, 'muted', 0.05, 'grid', { name: 'The 6 by 6 dynamical matrix' }),
-    lines(grid, 'pos', 'D', { name: 'Entries of D: 2 on the diagonal, -1 for neighbours' }),
-    lines(vec, 'accent', 'u', { name: 'The eigenvector u of this mode' }),
-    labels(
-      [
-        { text: 'D', at: [GX, 2.2, 0] },
-        { text: 'u', at: [GX + 4 * STEP, 2.2, 0] },
-      ],
-      'labels',
+    atoms(
+      // a little away from the reader, so a ball is never dimmed by its own shadow
+      js.map((j) => at(rest(j)).map((v, k) => v + [0, 0.7, -0.83][k]!) as Vec3),
+      BALL,
+      'muted',
+      'rest',
+      { name: 'Where the balls rest', opacity: 0.25 },
+    ),
+    atoms(
+      js.map((j) => at(ang(j))),
+      BALL,
+      u.map(tone),
+      'balls',
+      { name: 'Six equal balls', highlight: [row] },
+    ),
+    numbers(
+      js.map((j) => {
+        const q = at(ang(j));
+        return {
+          text: String(j + 1),
+          at: [q[0], q[1] - 0.5, q[2] + 0.55] as Vec3,
+          color: 'paper' as const,
+          size: 17,
+        };
+      }),
+      'balls',
     ),
   ];
+  const moving = js.filter((j) => Math.abs(displacement(p, j)) > 0.05);
+  if (moving.length)
+    layers.push(
+      arrows(
+        moving.map((j) => at(rest(j), R + 0.95)),
+        moving.map((j) => {
+          const d = ARROW * UK * displacement(p, j);
+          return [-Math.sin(rest(j)) * d, Math.cos(rest(j)) * d, 0] as Vec3;
+        }),
+        moving.map((j) => tone(u[j]!)),
+        'u',
+        { name: 'Displacement of each ball right now', px: 5 },
+      ),
+    );
   return {
     layers,
     describe:
-      `Six balls on a ring of springs vibrating in mode ${n}: displacements ${u.map((v) => fmt(v)).join(', ')} (the ` +
-      `eigenvector, drawn beside the 6 by 6 matrix D), at omega = ${fmt(omega, 3)} times sqrt(k/m).` +
+      `Six numbered balls on a ring of springs in mode ${n}: displacements ${u.map((v) => fmt(v)).join(', ')} (the ` +
+      `eigenvector u), at omega = ${fmt(omega, 3)} times sqrt(k/m). Orange balls move one way while blue balls move the other. Arrows are ${ARROW} times as long as the displacements.` +
       (n === 0 ? ' Every ball moves the same way: the whole ring turns, and nothing stretches.' : ''),
     readouts: [
       { label: 'mode', value: String(n) },
-      { label: 'omega', value: `${fmt(omega, 3)} sqrt(k/m)` },
+      { label: 'omega', value: `${fmt(omega, 3)} √(k/m)` },
       { label: 'omega^2', value: fmt(omega * omega, 3) },
     ],
-    camera: { eye: [0, -11, 9] as Vec3, up: [0, 0, 1] as Vec3 },
-    bounds: { center: [1, 0, 0.3] as Vec3, radius: 7.5 },
+    camera: { eye: [0, -8, 9.5] as Vec3, up: [0, 0, 1] as Vec3 },
+    bounds: { center: [0, 0, 0] as Vec3, radius: 4 },
     axes: ['', '', ''] as [string, string, string],
+  };
+}
+
+const num = (v: number, d = 2) => fmt(Math.abs(v) < 5e-9 ? 0 : v, d).replace('-', '−');
+
+/** D u = omega^2 u in numbers, with the row being worked out lit and spelled out below. */
+function product(p: Params, { W, H }: { W: number; H: number }) {
+  const { u, omega } = mode(modeOf(p));
+  const row = rowOf(p);
+  const s = Math.min(W / 440, H / 210);
+  const x0 = W / 2 - 220 * s;
+  const y = H / 2 - 8 * s;
+  const cell: [number, number] = [27 * s, 25 * s];
+  const used = D[row]!.map((v, j) => ({ v, j })).filter(({ v }) => v !== 0);
+  const column = (x: number, v: number[], g: string, hot: (r: number) => number): Prim[] =>
+    drawMatrix({
+      x: x0 + x * s,
+      y,
+      cell: [50 * s, 25 * s],
+      size: 14 * s,
+      cells: v.map((q) => [num(q)]),
+      tint: (r) => (hot(r) ? { fill: tone(u[r]!), op: hot(r) } : undefined),
+      ink: (r) => ({ g, fill: Math.abs(u[r]!) < 1e-9 ? 'muted' : tone(u[r]!) }),
+    });
+  const sum = used
+    .map(({ v, j }, i) => {
+      const q = v * u[j]!;
+      return `${i ? (q < 0 ? ' − ' : ' + ') : q < 0 ? '−' : ''}${num(Math.abs(q))}`;
+    })
+    .join('');
+  return {
+    prims: [
+      ...drawMatrix({
+        x: x0 + 100 * s,
+        y,
+        cell,
+        size: 14 * s,
+        cells: D.map((r) => r.map((v) => num(v, 0))),
+        tint: (r, c) =>
+          r === row && D[r]![c]
+            ? { fill: 'crimson', op: 0.35 }
+            : r === row
+              ? { fill: 'crimson', op: 0.1 }
+              : undefined,
+        ink: (r, c) => ({ g: 'D', fill: D[r]![c] ? 'ink' : 'muted' }),
+      }),
+      ...column(222, u, 'u', (r) => (D[row]![r] ? 0.3 : 0)),
+      text('=', x0 + 266 * s, y + 6 * s, 19 * s, { anchor: 'middle' }),
+      text(num(omega * omega), x0 + 306 * s, y + 7 * s, 20 * s, {
+        anchor: 'middle',
+        fill: 'purple',
+        weight: 600,
+        g: 'now',
+      }),
+      ...column(374, u, 'u', (r) => (r === row ? 0.45 : 0)),
+      text('$D$', x0 + 100 * s, H - 26 * s + 3, 16 * s, { anchor: 'middle', fill: 'crimson', g: 'D' }),
+      text('$*u*$', x0 + 222 * s, H - 26 * s + 3, 16 * s, { anchor: 'middle', g: 'u' }),
+      text('$omega^2$', x0 + 306 * s, H - 26 * s + 3, 16 * s, { anchor: 'middle', fill: 'purple', g: 'now' }),
+      text('$*u*$', x0 + 374 * s, H - 26 * s + 3, 16 * s, { anchor: 'middle', g: 'u' }),
+      text(`row ${row + 1}:  ${sum} = ${num(omega * omega * u[row]!)}`, W / 2, H - 6 * s, 14 * s, {
+        anchor: 'middle',
+        g: 'D',
+      }),
+    ],
+    describe: `The matrix D times u, row by row: every entry of the result is ${fmt(omega * omega, 2)} times the same entry of u. Row ${row + 1} is being worked out.`,
   };
 }
 
@@ -110,41 +222,98 @@ export const explainer: ExplainerDef = {
     'Each eigenvector of the dynamical matrix is a pattern in which every atom vibrates at one frequency: a phonon mode.',
   badge: 'toy-model',
   banner:
-    'A model: six equal masses on a ring of equal springs. Frequencies in units of sqrt(k/m); the motion is slowed and enlarged.',
+    'A model: six equal masses on a ring of equal springs. Frequencies in units of √(k/m); the motion is slowed and enlarged, and the arrows are 1.7 times as long as the displacements.',
   sources: ['S-050', 'S-036', 'S-083'],
   params: [
     { kind: 'step', id: 'mode', label: 'Mode', min: 0, max: 3, value: 1, physics: true },
-    { kind: 'time', id: 't', label: 'Time (periods)', period: 1, value: 0, physics: true },
+    {
+      kind: 'slider',
+      id: 'amp',
+      label: 'Amplitude',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: 0,
+      digits: 2,
+      physics: true,
+    },
+    {
+      kind: 'slider',
+      id: 'drift',
+      label: 'Time since mode 0 was let go',
+      min: 0,
+      max: SPAN,
+      step: 0.01,
+      value: 0,
+      digits: 2,
+      physics: true,
+    },
   ],
   equation: String.raw`\htmlData{term=d}{D}\,\htmlData{term=u}{\mathbf{u}} = \htmlData{term=w}{\omega^2}\,\mathbf{u}, \qquad \htmlData{term=disp}{\omega(q) = 2\sqrt{k/m}\,\left|\sin\tfrac{qa}{2}\right|}`,
   terms: [
     {
       id: 'd',
-      label: 'D',
+      color: 'crimson',
+      label: '$D$',
       meaning: 'The dynamical matrix: how a push on one ball pulls on the others.',
-      groups: ['D', 'grid'],
+      groups: ['D', 'springs'],
     },
     {
       id: 'u',
-      label: 'u',
+      color: 'orange',
+      label: '$*u*$',
       meaning: 'The eigenvector: how far each ball moves in this mode.',
-      groups: ['u', 'balls'],
+      groups: ['u', 'balls', 'one', 'four'],
     },
     {
       id: 'w',
-      label: 'omega^2',
+      color: 'purple',
+      label: '$omega^2$',
       meaning: "The eigenvalue: the square of the mode's frequency.",
       groups: ['now'],
     },
     {
       id: 'disp',
-      label: 'omega(q)',
+      color: 'purple',
+      label: '$omega(q)$',
       meaning: 'The same frequencies on the dispersion curve of the chain.',
       groups: ['curve', 'modes'],
     },
   ],
-  views: [{ id: 'main', title: 'Balls, springs and the matrix', build }],
+  views: [{ id: 'main', title: 'Six balls on a ring of springs', build }],
+  art: [{ id: 'matrix', title: 'The equation in numbers', build: product }],
   plots: [
+    {
+      id: 'time',
+      title: 'Two balls in time',
+      build(p) {
+        const n = modeOf(p);
+        const { omega } = mode(n);
+        const t = clock(p);
+        const y = (j: number, x: number) => displacement(p, j, x);
+        const pts = (j: number) =>
+          Array.from({ length: 101 }, (_, i): [number, number] => [(SPAN * i) / 100, y(j, (SPAN * i) / 100)]);
+        return {
+          xLabel: 'time',
+          yLabel: 'displacement',
+          xRange: [0, SPAN],
+          yRange: [-2, 2.6],
+          xTicks: [],
+          series: [
+            { id: 'one', label: 'ball 1', points: pts(0), color: 'orange' },
+            { id: 'four', label: 'ball 4', points: pts(3), color: 'blue', dashed: true },
+          ],
+          markers: [
+            { id: 'one', x: t, y: y(0, t), color: 'orange' },
+            { id: 'four', x: t, y: y(3, t), color: 'blue' },
+          ],
+          describe:
+            omega > 1e-9
+              ? `The displacements of balls 1 and 4 in time: both swing at omega = ${fmt(omega, 3)}, so they pass through zero together.`
+              : 'The displacements of balls 1 and 4 in time: both drift the same way at a steady speed from where they rest and never swing back.',
+        };
+      },
+    },
     {
       id: 'dispersion',
       title: 'Frequency against q',
@@ -156,11 +325,17 @@ export const explainer: ExplainerDef = {
           pts.push([q, monatomicOmega(q)]);
         }
         return {
-          xLabel: 'q a',
-          yLabel: 'omega / sqrt(k/m)',
+          xLabel: '$q a$',
+          yLabel: '$omega$ (√(k/m))',
           xRange: [0, Math.PI],
           yRange: [0, 2.2],
-          series: [{ id: 'curve', label: 'omega(q)', points: pts, color: 'muted' }],
+          xTicks: [
+            [0, '0'],
+            [Math.PI / 3, 'π/3'],
+            [(2 * Math.PI) / 3, '2π/3'],
+            [Math.PI, 'π'],
+          ],
+          series: [{ id: 'curve', label: 'omega(q)', points: pts, color: 'purple' }],
           markers: [
             ...[0, 1, 2, 3]
               .filter((m) => m !== n)
@@ -176,7 +351,7 @@ export const explainer: ExplainerDef = {
               x: (2 * Math.PI * n) / N,
               y: mode(n).omega,
               label: `mode ${n}`,
-              color: 'accent' as const,
+              color: 'crimson' as const,
             },
           ],
           describe: `The chain's dispersion curve with the ring's four distinct modes on it; mode ${n} sits at q a = ${fmt((2 * Math.PI * n) / N)} and omega = ${fmt(mode(n).omega, 3)}.`,
@@ -188,37 +363,49 @@ export const explainer: ExplainerDef = {
     {
       id: 'one',
       narration:
-        'Six balls on a ring of springs, vibrating in one normal mode. The bars beside the matrix D are its eigenvector u: how far each ball moves.',
-      to: { mode: 1, t: 0 },
+        'Six equal balls on a ring of springs. A pushed ball pulls on its two neighbours: that is a row of the matrix D, 2 on the diagonal and -1 for each neighbour.',
+      to: { mode: 1, amp: 0 },
       ms: 0,
-      hold: 1200,
-      terms: ['d', 'u'],
+      hold: 3600,
+      terms: ['d'],
     },
     {
       id: 'swing',
       narration:
-        'Every ball swings at the same frequency, omega = 1.000 in units of sqrt(k/m). D times u gives omega squared times u: u is an eigenvector of D.',
-      to: { t: 2 },
-      ms: 4000,
-      ease: 'linear',
+        'Let go in the pattern u, and every ball swings at the same frequency, omega = 1.000 in units of √(k/m). D times u gives omega squared times u: u is an eigenvector of D.',
+      to: { amp: 1 },
+      ms: 1600,
+      hold: 9000,
       terms: ['u', 'w'],
     },
     {
       id: 'top',
       narration:
         'In the highest mode neighbours move against each other, stretching every spring: omega = 2.000, the top of the dispersion curve.',
-      to: { mode: 3, t: 4 },
-      ms: 4000,
-      ease: 'linear',
+      to: { mode: 3 },
+      ms: 0,
+      ease: 'cut',
+      hold: 7600,
       terms: ['w', 'disp'],
     },
     {
       id: 'zero',
       narration:
-        'Mode 0 moves every ball the same way. No spring stretches, so omega is 0: a whole-crystal shift, the acoustic mode at q = 0.',
-      to: { mode: 0, t: 5 },
-      ms: 2000,
+        'In mode 0 every entry of u is the same. All balls move together, no spring stretches, and every row of D times u is 0: omega is 0.',
+      to: { mode: 0 },
+      ms: 0,
+      ease: 'cut',
+      hold: 3600,
+      terms: ['d', 'u'],
+    },
+    {
+      id: 'drift',
+      narration:
+        'Give it a push: nothing pulls back, so the ring just drifts round at a steady speed. This is the acoustic mode at q = 0.',
+      to: { drift: SPAN },
+      ms: 6000,
       ease: 'linear',
+      hold: 1800,
       terms: ['u', 'disp'],
     },
   ],

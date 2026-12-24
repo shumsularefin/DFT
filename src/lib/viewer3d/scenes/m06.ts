@@ -754,8 +754,8 @@ const incar: SceneDef = {
       sphereLayer([0, 0, 0], kc, {
         group: 'sphere',
         name: 'Cutoff sphere',
-        color: 'muted',
-        opacity: 0.18,
+        color: 'crimson',
+        opacity: 0.1,
         wireframe: true,
         segments: 24,
       }),

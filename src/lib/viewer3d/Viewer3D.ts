@@ -1,58 +1,46 @@
 // The shared 3D engine (M16.1, D-113): one renderer, one scene, the plain-data layers of `types.ts`, a free arcball camera
 // (perspective or orthographic), render on demand, picking, HTML labels, theme colours, context-loss recovery and a full
-// dispose(). Used by the topic stage, the learn path and the Scene island. Physics coordinates, z up.
+// dispose(). Used by the topic stage, the learn path and the Scene island. Physics coordinates, z up. Since M18 it draws
+// in the look of the figures (figure3d.ts) and frames a scene exactly as its still does (stageView.ts), so a still that
+// goes live does not change its place, size, angle or colours.
 import {
-  AmbientLight,
-  BackSide,
-  BufferGeometry,
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
-  DirectionalLight,
-  DoubleSide,
-  EdgesGeometry,
-  Float32BufferAttribute,
-  Group,
-  IcosahedronGeometry,
-  InstancedMesh,
-  Line,
-  LineBasicMaterial,
-  LineDashedMaterial,
-  LineSegments,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Object3D,
   OrthographicCamera,
   PerspectiveCamera,
-  Quaternion,
   Raycaster,
   Scene,
-  SphereGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
   type Camera,
+  type InstancedMesh,
   type Material,
+  type Mesh,
+  type Object3D,
 } from 'three';
+import { drawScene } from '../figure/space';
 import { browserEnvironment, type Environment } from '../three/SceneController';
-import { GIZMO_COLORS, VESTA_LIGHTS, VESTA_MATERIAL, VESTA_SIZES } from '../three/vestaStyle';
-import { cameraFrom, cameraKey, interpolate, type CameraState } from './arcball';
+import { GIZMO_COLORS } from '../three/vestaStyle';
+import { cameraFrom, cameraKey, interpolate, up as upOf, viewDirection, type CameraState } from './arcball';
 import { ArcballControls } from './controls';
+import { buildFigure, moveGraph, newShared, type Built } from './figure3d';
 import { frameBounds } from './kit';
 import { RenderLoop } from './loop';
 import { rotate, type Vec3 } from './math';
-import { colormap, resolveColor, type Theme } from './palette3d';
-import type { CameraSpec, Color as Tone, Layer, SceneFrame } from './types';
+import { canMix, mixLayers, sameLayer, sameShape } from './mixLayers';
+import type { Theme } from './palette3d';
+import { blockersOf, isHidden, type Blockers } from './hidden';
+import { dressStage, FIT, fitStage } from './stageView';
+import type { CameraSpec, Layer, SceneFrame } from './types';
 import { cameraForSpec, ISO_EYE } from './viewSpec';
 import { directionView, planeNormalView } from './views';
 
 export { cameraForSpec };
 
 export const FOV = 35;
-const TWEEN_MS = 400;
-const MORPH_MS = 560;
+const TWEEN_MS = 450;
+/** How long the old picture takes to fade out over the new one. */
+const FADE_MS = 360;
+const TAN = Math.tan((FOV * Math.PI) / 360);
 
 export interface PickResult {
   group: string;
@@ -77,6 +65,8 @@ export interface Viewer3DOptions {
   };
   /** Theme reader; default looks at the page. */
   theme?: () => Theme;
+  /** The box of the still in figure pixels (default 480 by 360); the live view frames the scene for the same box. */
+  box?: { W: number; H: number };
 }
 
 function pageTheme(el: HTMLElement): Theme {
@@ -84,15 +74,6 @@ function pageTheme(el: HTMLElement): Theme {
   const attr = doc.documentElement.getAttribute('data-theme');
   if (attr === 'dark' || attr === 'light') return attr;
   return doc.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-interface Built {
-  root: Group;
-  groups: Map<string, Object3D[]>;
-  labels: { el: HTMLElement; at: Vector3; group: string; layer: number }[];
-  pickables: Object3D[];
-  /** The objects each layer made, by layer index, so one layer can be replaced alone (M17.2). */
-  perLayer: Object3D[][];
 }
 
 export class Viewer3D {
@@ -107,6 +88,11 @@ export class Viewer3D {
   private overlay: HTMLElement | undefined;
   private built: Built | undefined;
   private frame: SceneFrame | undefined;
+  /** The frame as it is drawn (stageView.ts): what the layers, the labels and the framing read. */
+  private ready: SceneFrame | undefined;
+  private shared = newShared();
+  /** The camera that frames the current picture from the reader's side: how far they zoomed is measured against it. */
+  private fitted: CameraState | undefined;
   private visible: Set<string> | null = null;
   private home: CameraState = cameraFrom(ISO_EYE, [0, 0, 0], 10);
   private bounds = { center: [0, 0, 0] as Vec3, radius: 5 };
@@ -117,20 +103,23 @@ export class Viewer3D {
   private tween:
     { from: CameraState; to: CameraState; t0: number; fromHalf: number; toHalf: number } | undefined;
   private reducedMotion = false;
-  /** A morph between two pictures of the same scene (a new option): the old one shrinks away, the new one grows in. */
-  private morph: { out: Built | undefined; t0: number; center: Vec3 } | undefined;
+  /** Two pictures with the same parts: the points of the first move to the points of the second. */
+  private morph: { from: readonly Layer[]; to: readonly Layer[]; t0: number } | undefined;
+  /** The old picture, fading out over a new one that has other parts. */
+  private ghost: { el: HTMLElement; timer: ReturnType<typeof setTimeout> } | undefined;
+  private drawn = false;
   private onScreen = true;
   private cleanups: (() => void)[] = [];
   private disposed = false;
   private highlighted = new Set<string>();
-  /** Groups drawn at full strength while the rest are dimmed (M17.2); null: nothing dimmed. */
-  private emphasis: Set<string> | null = null;
   private themeOf: () => Theme;
   private lastTheme: Theme = 'light';
   /** Called after every camera change (the stage updates its readout and data attributes). */
   onCamera: ((s: CameraState) => void) | undefined;
-  /** Called when the WebGL context is lost for good (the stage falls back to the poster). */
+  /** Called when the WebGL context is lost (the stage shows its still again) and once more after it came back. */
   onContextLost: (() => void) | undefined;
+  /** Called after the first picture is on the canvas, and after a lost context drew again: now the still can go. */
+  onFirstFrame: (() => void) | undefined;
 
   constructor(
     private readonly container: HTMLElement,
@@ -168,7 +157,7 @@ export class Viewer3D {
    * readouts and tests that measure "how far" keep one meaning in both projections).
    */
   get apparentDistance(): number {
-    return this.useOrtho ? this.orthoHalf / Math.tan((FOV * Math.PI) / 360) : this.state.dist;
+    return this.useOrtho ? this.orthoHalf / TAN : this.state.dist;
   }
 
   /** Create the renderer and attach input and observers. */
@@ -192,18 +181,7 @@ export class Viewer3D {
     this.overlay.setAttribute('aria-hidden', 'true');
     this.container.appendChild(this.overlay);
 
-    // The Studio viewer's light rig (D-122): fixed in the scene, so turning a crystal shows its lit and shaded sides.
-    const key = new DirectionalLight(VESTA_LIGHTS.key.color, VESTA_LIGHTS.key.intensity);
-    key.position.set(...VESTA_LIGHTS.key.position);
-    const fill = new DirectionalLight(VESTA_LIGHTS.fill.color, VESTA_LIGHTS.fill.intensity);
-    fill.position.set(...VESTA_LIGHTS.fill.position);
-    this.scene.add(
-      new AmbientLight(VESTA_LIGHTS.ambient.color, VESTA_LIGHTS.ambient.intensity),
-      key,
-      fill,
-      this.persp,
-      this.ortho,
-    );
+    this.scene.add(this.persp, this.ortho);
     if (typeof doc.createElementNS === 'function') {
       this.gizmo = createGizmo(doc);
       this.container.appendChild(this.gizmo.root);
@@ -242,10 +220,12 @@ export class Viewer3D {
     const lost = (e: Event) => {
       e.preventDefault();
       this.loop.pause();
+      this.onContextLost?.();
     };
     const restored = () => {
       this.loop.resume();
-      if (this.frame) this.setFrame(this.frame, this.visible ? [...this.visible] : null, false);
+      this.drawn = false;
+      this.refresh();
     };
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restored);
@@ -283,8 +263,18 @@ export class Viewer3D {
     else this.loop.pause();
   }
 
+  /** The page of the picture in figure pixels, and how many CSS pixels one of them is. */
+  private get page(): { W: number; H: number; k: number } {
+    const w = Math.max(1, this.container.clientWidth || 1);
+    const h = Math.max(1, this.container.clientHeight || 1);
+    const box = this.options.box ?? FIT;
+    const k = Math.min(w / box.W, h / box.H);
+    return { W: w / k, H: h / k, k };
+  }
+
   resize(): void {
     if (!this.renderer) return;
+    const untouched = !!this.fitted && !this.tween && this.isFitted;
     const w = Math.max(1, this.container.clientWidth || 1);
     const h = Math.max(1, this.container.clientHeight || 1);
     this.renderer.setPixelRatio(Math.min(this.env.devicePixelRatio || 1, 2));
@@ -292,7 +282,22 @@ export class Viewer3D {
     this.persp.aspect = w / h;
     this.persp.updateProjectionMatrix();
     this.updateOrtho();
+    // a wider or taller box is filled again, unless the reader has their own view
+    if (untouched) {
+      this.home = this.stateFor(this.lastSpec);
+      this.fitted = this.along(this.state);
+      this.moveTo(this.fitted, false);
+    }
     this.loop.invalidate();
+  }
+
+  /** True while the reader has not zoomed or moved the picture away from its full view. */
+  private get isFitted(): boolean {
+    const f = this.fitted;
+    if (!f) return false;
+    const s = this.state;
+    const off = Math.hypot(...s.target.map((t, i) => t - f.target[i]!));
+    return Math.abs(this.apparentDistance / f.dist - 1) < 1e-3 && off < 1e-3 * f.dist;
   }
 
   private get aspect(): number {
@@ -333,6 +338,7 @@ export class Viewer3D {
     }
     this.persp.updateProjectionMatrix();
     this.ortho.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
   }
 
   /** Perspective or orthographic projection. Orthographic keeps the apparent size of the current view. */
@@ -340,7 +346,7 @@ export class Viewer3D {
     if (on === this.useOrtho) return;
     const d = this.state.dist;
     if (on) {
-      this.orthoHalf = d * Math.tan((FOV * Math.PI) / 360);
+      this.orthoHalf = d * TAN;
       this.useOrtho = true;
       if (this.controls)
         this.controls.onOrthoZoom = (f, ndc) => {
@@ -363,7 +369,7 @@ export class Viewer3D {
       this.useOrtho = false;
       this.persp.fov = FOV;
       // keep the apparent size: move the camera to the distance whose perspective view is as wide
-      const dist = this.orthoHalf / Math.tan((FOV * Math.PI) / 360);
+      const dist = this.orthoHalf / TAN;
       if (this.controls) {
         this.controls.onOrthoZoom = undefined;
         this.controls.apply({ ...this.state, dist });
@@ -378,7 +384,9 @@ export class Viewer3D {
    * Show a frame. `groups` limits the visible layer groups (null: all). `resetCamera`: true goes to the frame's own
    * camera, false keeps the camera exactly, a spec moves there, and 'refit' keeps the reader's direction and zoom but
    * frames the new picture (M16.5): a new option that makes the picture bigger or smaller never leaves it cut off or tiny,
-   * so the reader does not have to press Reset view after every change. The refit tweens unless reduced motion.
+   * so the reader does not have to press Reset view after every change.
+   * `animate`: when both pictures have the same parts, they move from the old places to the new ones; otherwise the new
+   * picture stands ready at once and the old one fades out over it. Nothing moves under reduced motion.
    */
   setFrame(
     frame: SceneFrame,
@@ -386,70 +394,119 @@ export class Viewer3D {
     resetCamera: boolean | CameraSpec | 'refit' = true,
     animate = false,
   ): void {
-    const before = { ...this.bounds, center: [...this.bounds.center] as Vec3 };
-    const had = !!this.frame;
     if (!this.renderer) this.start();
-    const theme = this.themeOf();
-    this.lastTheme = theme;
-    const morph = animate && had && !this.reducedMotion && !!this.built;
-    if (morph) {
-      this.finishMorph();
-      const out = this.built!;
-      for (const l of out.labels) l.el.remove();
-      this.built = undefined;
-      this.morph = { out, t0: this.env.now(), center: [...before.center] as Vec3 };
-    } else {
-      this.finishMorph();
-      this.clearBuilt();
-    }
+    const had = this.ready;
+    const from = this.morph ? this.shownNow : had?.layers;
+    const calm = animate && !!had && !!this.built && !this.reducedMotion;
+    const spec =
+      typeof resetCamera === 'boolean' || resetCamera === 'refit'
+        ? resetCamera === true || !had
+          ? frame.camera
+          : this.lastSpec
+        : resetCamera;
+    const ready = dressStage(frame, groups, spec);
+    this.blockers = undefined;
+    const move = calm && !!from && canMix(from, ready.layers);
+    if (calm && !move) this.leaveGhost();
+    this.morph = undefined;
     this.frame = frame;
-    this.built = buildLayers(frame.layers, theme, this.container.ownerDocument, this.highlighted);
-    this.scene.add(this.built.root);
-    if (morph) this.applyMorph(0);
-    for (const l of this.built.labels) this.overlay?.appendChild(l.el);
-    this.setGroups(groups);
-    const b = frame.bounds ?? frameBounds(frame.layers);
+    this.ready = ready;
+    this.visible = groups ? new Set(groups) : null;
+    const b = frameBounds(ready.layers);
     this.bounds = { center: [...b.center] as Vec3, radius: Math.max(b.radius, 1e-3) };
     if (this.controls) {
       this.controls.minDistance = this.bounds.radius * 0.05;
       this.controls.maxDistance = this.bounds.radius * 40;
     }
-    if (resetCamera === 'refit') {
-      if (had) this.refit(before, animate);
-      else this.goTo(frame.camera, false);
-    } else if (resetCamera !== false) {
-      const spec = resetCamera === true ? frame.camera : resetCamera;
-      if (frame.ortho !== undefined && resetCamera === true) this.setOrtho(frame.ortho);
-      this.goTo(spec, false);
-    } else this.syncOrtho();
-    this.applyEmphasis();
+    if (resetCamera === 'refit' && had && this.fitted) this.refit();
+    else if (resetCamera !== false) {
+      const own = resetCamera === true || resetCamera === 'refit';
+      this.setOrtho(frame.ortho ?? true);
+      this.goTo(own ? frame.camera : resetCamera, move);
+    } else {
+      this.fitted ??= this.stateFor(frame.camera);
+      this.syncOrtho();
+    }
+    if (move && from) this.morph = { from, to: ready.layers, t0: this.env.now() };
+    const next = move && from ? from : ready.layers;
+    const same = this.lastTheme === this.themeOf() && Math.abs(this.unit / this.builtUnit - 1) < 0.03;
+    if (this.built && same && !(calm && !move)) this.updateLayers(next);
+    else this.rebuild(next);
+    this.setGroups(groups);
     this.loop.invalidate();
   }
 
-  /**
-   * Frame the current bounds again after they changed from `before`: same direction, same zoom relative to a full view,
-   * centred on the new picture. The reset view becomes the last requested camera spec, framed on the new bounds.
-   */
-  private refit(before: { center: Vec3; radius: number }, animate: boolean): void {
-    const s = this.state;
-    const fit = (r: number) => (r / Math.sin((FOV * Math.PI) / 360)) * 1.04;
-    // how far in or out the reader had zoomed against a full view of the old picture, kept within sensible limits
-    const rel = Math.min(4, Math.max(0.25, this.apparentDistance / fit(before.radius)));
-    const off = s.target.map((t, i) => (t - before.center[i]!) / before.radius) as Vec3;
-    const near = Math.hypot(...off) < 0.5;
-    const target = (
-      near ? this.bounds.center.map((c, i) => c + off[i]! * this.bounds.radius) : [...this.bounds.center]
-    ) as Vec3;
-    const to: CameraState = { q: s.q, dist: fit(this.bounds.radius) * rel, target };
-    this.home = this.stateFor(this.lastSpec);
-    this.moveTo(to, animate);
+  /** Build every layer afresh. */
+  private rebuild(layers: readonly Layer[]): void {
+    this.clearBuilt();
+    this.lastTheme = this.themeOf();
+    this.built = buildFigure(
+      layers,
+      this.lastTheme,
+      this.container.ownerDocument,
+      this.highlighted,
+      this.unit,
+      this.shared,
+    );
+    this.shownNow = layers;
+    this.builtUnit = this.unit;
+    this.scene.add(this.built.root);
+    for (const l of this.built.labels) this.overlay?.appendChild(l.el);
   }
 
-  /** The camera a spec asks for, framed on the current bounds. */
+  /** Build the current picture again as it is (a new theme, a picked atom, a context that came back). */
+  private refresh(): void {
+    if (!this.ready) return;
+    this.morph = undefined;
+    this.rebuild(this.ready.layers);
+    this.setGroups(this.visible ? [...this.visible] : null);
+  }
+
+  /** Scene units per figure pixel in the framed view. */
+  private get unit(): number {
+    return (2 * (this.fitted ?? this.home).dist * TAN) / this.page.H;
+  }
+
+  /** The layers on the canvas right now (between two pictures while they move). */
+  private shownNow: readonly Layer[] = [];
+  private builtUnit = 0;
+
+  /**
+   * Frame the current picture again from the reader's side: same direction, same zoom relative to a full view, centred on
+   * the new picture. A picture that still fills the view keeps the camera, so a slider does not make it breathe.
+   */
+  private refit(): void {
+    const was = this.fitted!;
+    // where the camera is, or is on its way to
+    const s = this.tween?.to ?? this.state;
+    const far = this.tween ? this.tween.to.dist : this.apparentDistance;
+    const fit = this.along(s);
+    this.home = this.stateFor(this.lastSpec);
+    const shift = Math.hypot(...fit.target.map((t, i) => t - was.target[i]!));
+    const grow = fit.dist / was.dist;
+    if (grow > 0.8 && grow < 1.04 && shift < 0.05 * was.dist * TAN) return;
+    this.fitted = fit;
+    // how far in or out the reader had zoomed against a full view of the old picture, kept within sensible limits
+    const rel = Math.min(4, Math.max(0.25, far / was.dist));
+    const off = s.target.map((t, i) => (t - was.target[i]!) * grow) as Vec3;
+    const near = Math.hypot(...off) < fit.dist * TAN;
+    const target = (near ? fit.target.map((t, i) => t + off[i]!) : [...fit.target]) as Vec3;
+    this.moveTo({ q: s.q, dist: fit.dist * rel, target }, true);
+  }
+
+  /** The camera that fills the view with the current picture for a camera word: the framing of the still. */
   stateFor(spec: CameraSpec | undefined): CameraState {
-    const { eye, up, zoom } = cameraForSpec(spec, this.frame ?? {});
-    const dist = ((this.bounds.radius / Math.sin((FOV * Math.PI) / 360)) * 1.04) / zoom;
-    return cameraFrom(eye, this.bounds.center, dist, up);
+    const frame = this.ready ?? { layers: [], describe: '' };
+    const { W, H } = this.page;
+    const v = fitStage(frame, this.visible ? [...this.visible] : null, spec, { W, H });
+    const target = v.c.map((c, i) => c + v.R[i]! * v.ox + v.U[i]! * v.oy) as Vec3;
+    return cameraFrom(v.E, target, H / 2 / v.s / TAN, v.U);
+  }
+
+  /** The same framing from the direction of a camera state. */
+  private along(s: CameraState): CameraState {
+    const eye = viewDirection(s).map((x) => -x) as Vec3;
+    return { ...this.stateFor({ eye, up: upOf(s) }), q: s.q };
   }
 
   /** Move to a camera spec; tweened unless reduced motion (or `animate` is false). Also sets the reset view. */
@@ -457,6 +514,7 @@ export class Viewer3D {
     this.lastSpec = spec;
     const to = this.stateFor(spec);
     this.home = to;
+    this.fitted = to;
     this.moveTo(to, animate);
   }
 
@@ -475,7 +533,7 @@ export class Viewer3D {
   }
 
   private moveTo(to: CameraState, animate: boolean): void {
-    const halfTo = to.dist * Math.tan((FOV * Math.PI) / 360);
+    const halfTo = to.dist * TAN;
     if (!this.controls) {
       this.home = to;
       return;
@@ -512,6 +570,7 @@ export class Viewer3D {
 
   setGroups(groups: string[] | null): void {
     this.visible = groups ? new Set(groups) : null;
+    this.blockers = undefined;
     if (!this.built) return;
     for (const [g, objs] of this.built.groups) for (const o of objs) o.visible = this.isVisible(g);
     this.loop.invalidate();
@@ -531,91 +590,63 @@ export class Viewer3D {
   /** Atoms or points to draw with an outline shell, by "group:index". Rebuilds the current frame. */
   setHighlight(keys: string[]): void {
     this.highlighted = new Set(keys);
-    if (this.frame) this.setFrame(this.frame, this.visible ? [...this.visible] : null, false);
+    this.refresh();
   }
 
-  /**
-   * Show the next frame of the same picture without rebuilding what kept its shape (M17.2, explainers): a mesh with the
-   * same vertex and index counts gets its buffers rewritten in place, labels move, any other changed layer is rebuilt
-   * alone. The camera, the visible groups and the emphasis stay. A frame whose layer list differs (another kind, group or
-   * label count at some index) falls back to a full setFrame with the camera kept.
-   */
-  updateFrame(frame: SceneFrame): void {
+  /** Draw other numbers of the same picture: only the layers that changed are built again, the camera stays. */
+  private updateLayers(layers: readonly Layer[]): void {
     const built = this.built;
-    const prev = this.frame;
-    if (!built || !prev || this.morph || !sameShape(prev.layers, frame.layers)) {
-      this.setFrame(frame, this.visible ? [...this.visible] : null, false);
+    const prev = this.shownNow;
+    if (!built || !sameShape(prev, layers)) {
+      this.rebuild(layers);
+      this.setGroups(this.visible ? [...this.visible] : null);
       return;
     }
     const doc = this.container.ownerDocument;
-    frame.layers.forEach((l, i) => {
-      const old = prev.layers[i]!;
-      if (l === old) return;
-      if (l.kind === 'labels' && old.kind === 'labels') {
-        const items = built.labels.filter((x) => x.layer === i);
-        l.items.forEach((it, k) => {
-          const lab = items[k]!;
-          lab.at.set(...it.at);
-          if (lab.el.textContent !== it.text) lab.el.textContent = it.text;
-        });
-        return;
-      }
-      if (l.kind === 'mesh' && old.kind === 'mesh' && meshInPlace(built.perLayer[i]!, l, old)) return;
-      // rebuild this one layer
-      const fresh = buildLayers([l], this.lastTheme, doc, this.highlighted);
+    layers.forEach((l, i) => {
+      const old = prev[i]!;
+      if (sameLayer(l, old) || moveGraph(built.perLayer[i]!, l, old)) return;
+      const fresh = buildFigure([l], this.lastTheme, doc, this.highlighted, this.unit, this.shared);
       const gone = new Set(built.perLayer[i]);
       for (const o of gone) {
         built.root.remove(o);
         disposeTree(o);
       }
-      const list = built.groups.get(l.group) ?? [];
-      built.groups.set(
-        l.group,
-        list.filter((o) => !gone.has(o)),
-      );
-      built.pickables = built.pickables.filter((o) => !gone.has(o));
       const objs = fresh.perLayer[0] ?? [];
       for (const o of objs) {
         built.root.add(o);
         o.visible = this.isVisible(l.group);
-        built.groups.get(l.group)!.push(o);
       }
-      built.pickables.push(...fresh.pickables);
+      built.groups.set(l.group, [...(built.groups.get(l.group) ?? []).filter((o) => !gone.has(o)), ...objs]);
+      built.pickables = [...built.pickables.filter((o) => !gone.has(o)), ...fresh.pickables];
       built.perLayer[i] = objs;
+      if (l.kind === 'labels') {
+        const at = built.labels.findIndex((x) => x.layer === i);
+        const out = built.labels.filter((x) => x.layer === i);
+        for (const x of out) x.el.remove();
+        for (const x of fresh.labels) {
+          x.layer = i;
+          this.overlay?.appendChild(x.el);
+        }
+        if (at >= 0) built.labels.splice(at, out.length, ...fresh.labels);
+      }
     });
+    this.shownNow = layers;
+  }
+
+  /** Show new numbers of the current picture (a slider, a step, time) without a transition or a camera move. */
+  updateFrame(frame: SceneFrame): void {
+    if (!this.built || !this.ready) return this.setFrame(frame, null, false);
+    this.morph = undefined;
     this.frame = frame;
-    this.applyEmphasis();
+    this.ready = dressStage(frame, this.visible ? [...this.visible] : null, this.lastSpec);
+    this.blockers = undefined;
+    this.updateLayers(this.ready.layers);
     this.loop.invalidate();
-  }
-
-  /** Draw these groups at full strength and dim every other one (explainers light a term's shapes); null clears. */
-  emphasize(groups: readonly string[] | null): void {
-    this.emphasis = groups && groups.length ? new Set(groups) : null;
-    this.applyEmphasis();
-    this.loop.invalidate();
-  }
-
-  get emphasized(): string[] | null {
-    return this.emphasis ? [...this.emphasis] : null;
-  }
-
-  private applyEmphasis(): void {
-    if (!this.built) return;
-    const on = this.emphasis;
-    for (const [g, objs] of this.built.groups) {
-      const dim = !!on && !on.has(g);
-      for (const o of objs) o.traverse((x) => dimObject(x, dim));
-    }
-    for (const l of this.built.labels) {
-      const dim = !!on && !on.has(l.group);
-      if (dim) l.el.classList.add('is-dim');
-      else l.el.classList.remove('is-dim');
-    }
   }
 
   private retheme(): void {
-    if (this.frame && this.themeOf() !== this.lastTheme)
-      this.setFrame(this.frame, this.visible ? [...this.visible] : null, false);
+    if (this.themeOf() !== this.lastTheme) this.refresh();
   }
 
   /** What is under the screen point (client pixels): an atom, a point, a mesh value. */
@@ -685,72 +716,132 @@ export class Viewer3D {
       if (k >= 1) this.tween = undefined;
       else more = true;
     } else if (this.controls.coasting(dt)) more = true;
-    if (this.morph && this.applyMorph(Math.min(1, (this.env.now() - this.morph.t0) / MORPH_MS))) more = true;
+    if (this.morph) {
+      const k = Math.min(1, (this.env.now() - this.morph.t0) / TWEEN_MS);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const { from, to } = this.morph;
+      if (k >= 1) this.morph = undefined;
+      else more = true;
+      this.updateLayers(k >= 1 ? to : mixLayers(from, to, e));
+    }
     this.syncOrtho();
+    this.shareView();
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
+    if (!this.drawn) {
+      this.drawn = true;
+      this.onFirstFrame?.();
+    }
     if (this.gizmo) updateGizmo(this.gizmo, this.camera, this.frame?.lattice);
     this.container.setAttribute('data-frames', String(this.loop.frames));
     return more;
   }
 
+  /** What the materials need to know about this frame: figure pixels, scale, depth of the scene. */
+  private shareView(): void {
+    const { W, H } = this.page;
+    this.shared.uRes.value.set(W, H);
+    const half = this.useOrtho ? this.orthoHalf : this.state.dist * TAN;
+    this.shared.uPx.value = H / 2 / half;
+    // haze: how near a point is among all points and atoms, as in the still
+    const V = viewDirection(this.state);
+    const s = this.state;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const l of this.shownNow) {
+      if ((l.kind !== 'points' && l.kind !== 'atoms') || !this.isVisible(l.group)) continue;
+      const step = Math.max(1, Math.floor(l.positions.length / 2000));
+      for (let i = 0; i < l.positions.length; i += step) {
+        const p = l.positions[i]!;
+        const z =
+          -((p[0] - s.target[0]) * V[0] + (p[1] - s.target[1]) * V[1] + (p[2] - s.target[2]) * V[2]) - s.dist;
+        lo = Math.min(lo, z);
+        hi = Math.max(hi, z);
+      }
+    }
+    if (hi - lo > 1e-6) this.shared.uZ.value.set(lo, hi);
+    else this.shared.uZ.value.set(-1e9, -1e8);
+  }
+
+  /** What can cover a label in the current picture, gathered when first needed. */
+  private blockers: Blockers | undefined;
+
+  /** Labels by the rules of the still: inside the box, at one size, never over a solid that hides their place, moved
+   *  apart when two would cover each other. */
   private placeLabels(): void {
     if (!this.built?.labels.length) return;
-    // labels are placed from unscaled positions, so they wait until a morph ends
-    if (this.morph) {
-      for (const l of this.built.labels) l.el.style.display = 'none';
-      return;
-    }
-    const w = this.container.clientWidth;
-    const h = this.container.clientHeight;
+    const { W, H, k } = this.page;
     const v = new Vector3();
+    const shown: Built['labels'] = [];
+    const at: Vec3[] = [];
+    this.blockers ??= blockersOf((this.ready?.layers ?? []).filter((l) => this.isVisible(l.group)));
+    const eye = viewDirection(this.state).map((x) => -x) as Vec3;
     for (const l of this.built.labels) {
-      if (!this.isVisible(l.group)) {
-        l.el.style.display = 'none';
-        continue;
-      }
       v.copy(l.at).project(this.camera);
-      const show = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
-      l.el.style.display = show ? '' : 'none';
-      if (show)
-        l.el.style.transform = `translate(-50%, -50%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
+      const x = (v.x * W) / 2;
+      const y = (v.y * H) / 2;
+      const show =
+        this.isVisible(l.group) &&
+        v.z < 1 &&
+        v.z > -1 &&
+        Math.abs(x) < W / 2 + 16 &&
+        Math.abs(y) < H / 2 + 16 &&
+        shown.length < 24;
+      const from = this.useOrtho
+        ? eye
+        : (this.camera.position.clone().sub(l.at).normalize().toArray() as Vec3);
+      const seen = show && (l.front || !isHidden(this.blockers, l.at.toArray() as Vec3, from));
+      l.el.style.display = seen ? '' : 'none';
+      if (!seen) continue;
+      shown.push(l);
+      at.push([x, y, 0]);
     }
+    const items = shown.map((l, i) => ({ text: l.text, at: at[i]!, size: l.size, anchor: l.anchor }));
+    const prims = drawScene(
+      { layers: [{ kind: 'labels', group: '', items }], describe: '' },
+      {
+        W,
+        H,
+        view: { R: [1, 0, 0], U: [0, 1, 0], E: [0, 0, 1], c: [0, 0, 0], ox: 0, oy: 0, s: 1 },
+      },
+    );
+    shown.forEach((l, i) => {
+      const p = prims[i];
+      if (p?.k !== 'text') return;
+      l.el.style.fontSize = `${(l.size * k).toFixed(2)}px`;
+      l.el.style.transform = `translate(-50%, -50%) translate(${(p.x * k).toFixed(1)}px, ${((p.y - l.size * 0.34) * k).toFixed(1)}px)`;
+    });
   }
 
-  /** Scale a root about a point: s = 1 is the picture as built. */
-  private static scaleAbout(root: Built['root'], s: number, c: Vec3): void {
-    root.scale.setScalar(Math.max(s, 1e-4));
-    root.position.set(c[0] * (1 - s), c[1] * (1 - s), c[2] * (1 - s));
+  /** Keep a copy of the picture on top and let it fade out (CSS), so the change is one calm dissolve. */
+  private leaveGhost(): void {
+    this.dropGhost();
+    const src = this.renderer?.domElement;
+    const doc = this.container.ownerDocument;
+    if (!src || !this.drawn || !this.built || !this.onScreen) return;
+    const copy = doc.createElement('canvas');
+    const ctx = copy.getContext?.('2d');
+    if (!ctx) return;
+    // the buffer is only sure to hold the picture right after a draw
+    this.renderer!.render(this.scene, this.camera);
+    copy.width = src.width;
+    copy.height = src.height;
+    ctx.drawImage(src, 0, 0);
+    const el = doc.createElement('div');
+    el.className = 'v3d-ghost';
+    el.append(copy);
+    if (this.overlay) el.append(this.overlay.cloneNode(true));
+    this.container.appendChild(el);
+    void el.offsetWidth;
+    el.classList.add('is-gone');
+    this.ghost = { el, timer: setTimeout(() => this.dropGhost(), FADE_MS + 60) };
   }
 
-  /** One step of the morph at progress k in [0, 1]; returns true while it runs. */
-  private applyMorph(k: number): boolean {
-    const m = this.morph;
-    if (!m) return false;
-    const c = this.bounds.center;
-    // the old picture shrinks over the first 45 %, the new one grows with a small overshoot (ease out back)
-    const ko = Math.min(1, k / 0.45);
-    if (m.out) Viewer3D.scaleAbout(m.out.root, 1 - ko * ko * ko, m.center);
-    const ki = Math.max(0, Math.min(1, (k - 0.2) / 0.8));
-    const s1 = 1.4;
-    const ein = 1 + (s1 + 1) * (ki - 1) ** 3 + s1 * (ki - 1) ** 2;
-    if (this.built) Viewer3D.scaleAbout(this.built.root, ein, c);
-    if (k >= 1) {
-      this.finishMorph();
-      return false;
-    }
-    return true;
-  }
-
-  private finishMorph(): void {
-    const m = this.morph;
-    if (!m) return;
-    this.morph = undefined;
-    if (m.out) {
-      this.scene.remove(m.out.root);
-      disposeTree(m.out.root);
-    }
-    if (this.built) Viewer3D.scaleAbout(this.built.root, 1, [0, 0, 0]);
+  private dropGhost(): void {
+    if (!this.ghost) return;
+    clearTimeout(this.ghost.timer);
+    this.ghost.el.remove();
+    this.ghost = undefined;
   }
 
   private clearBuilt(): void {
@@ -764,7 +855,8 @@ export class Viewer3D {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.finishMorph();
+    this.morph = undefined;
+    this.dropGhost();
     this.loop.dispose();
     for (const c of this.cleanups.splice(0)) c();
     this.clearBuilt();
@@ -778,373 +870,6 @@ export class Viewer3D {
     this.gizmo?.root.remove();
     this.gizmo = undefined;
     this.renderer = undefined;
-  }
-}
-
-/* Layer builders. Everything is created inside one Group so dispose is one traversal. */
-
-const sphereGeo = (detail: 'high' | 'low') =>
-  detail === 'high' ? new SphereGeometry(1, ...VESTA_SIZES.sphereSegments) : new SphereGeometry(1, 14, 10);
-const Y = new Vector3(0, 1, 0);
-
-function segmentMatrix(a: Vec3, b: Vec3, r: number, m = new Matrix4()): Matrix4 {
-  const va = new Vector3(...a);
-  const d = new Vector3(...b).sub(va);
-  const len = d.length() || 1e-9;
-  const q = new Quaternion().setFromUnitVectors(Y, d.clone().divideScalar(len));
-  return m.compose(va.add(d.multiplyScalar(0.5)), q, new Vector3(r, len, r));
-}
-
-type Finish = keyof typeof VESTA_MATERIAL;
-
-/** A lit material with the Studio viewer's finish for that kind of object (D-122). */
-function std(
-  color: string,
-  opacity = 1,
-  extra: Partial<MeshStandardMaterial> = {},
-  finish: Finish = 'surface',
-): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: new Color(color), ...VESTA_MATERIAL[finish] });
-  if (opacity < 1) {
-    m.transparent = true;
-    m.opacity = opacity;
-    m.depthWrite = false;
-  }
-  Object.assign(m, extra);
-  return m;
-}
-
-function byColor<T>(
-  n: number,
-  color: Tone | Tone[],
-  theme: Theme,
-  f: (hex: string, idx: number[]) => T,
-): T[] {
-  const groups = new Map<string, number[]>();
-  for (let i = 0; i < n; i++) {
-    const hex = resolveColor(Array.isArray(color) ? (color[i] ?? color[0]!) : color, theme);
-    if (!groups.has(hex)) groups.set(hex, []);
-    groups.get(hex)!.push(i);
-  }
-  return [...groups].map(([hex, idx]) => f(hex, idx));
-}
-
-export function buildLayers(
-  layers: readonly Layer[],
-  theme: Theme,
-  doc: Document,
-  highlighted: Set<string> = new Set(),
-): Built {
-  const root = new Group();
-  const groups = new Map<string, Object3D[]>();
-  const labels: Built['labels'] = [];
-  const pickables: Object3D[] = [];
-  const perLayer: Object3D[][] = [];
-  let layer = -1;
-  const add = (group: string, o: Object3D) => {
-    root.add(o);
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group)!.push(o);
-    perLayer[layer]!.push(o);
-  };
-  const m = new Matrix4();
-  const ink = resolveColor('ink', theme);
-  for (const l of layers) {
-    perLayer[++layer] = [];
-    switch (l.kind) {
-      case 'atoms': {
-        const n = l.positions.length;
-        const detail = n > 400 ? 'low' : 'high';
-        const radius = (i: number) => (typeof l.radius === 'number' ? l.radius : (l.radius[i] ?? 0.3));
-        for (const mesh of byColor(n, l.color, theme, (hex, idx) => {
-          const im = new InstancedMesh(sphereGeo(detail), std(hex, l.opacity ?? 1, {}, 'atom'), idx.length);
-          idx.forEach((i, k) => {
-            const r = radius(i);
-            im.setMatrixAt(
-              k,
-              m.compose(new Vector3(...l.positions[i]!), new Quaternion(), new Vector3(r, r, r)),
-            );
-          });
-          im.instanceMatrix.needsUpdate = true;
-          im.computeBoundingSphere();
-          im.userData = {
-            group: l.group,
-            kind: 'atoms',
-            indices: idx,
-            labels: l.labels,
-            positions: l.positions,
-          };
-          pickables.push(im);
-          return im;
-        }))
-          add(l.group, mesh);
-        const hi = [
-          ...(l.highlight ?? []),
-          ...[...highlighted].filter((k) => k.startsWith(`${l.group}:`)).map((k) => Number(k.split(':')[1])),
-        ].filter((i) => i >= 0 && i < n);
-        if (hi.length) {
-          const shell = new InstancedMesh(
-            sphereGeo('low'),
-            new MeshBasicMaterial({ color: new Color(ink), side: BackSide }),
-            hi.length,
-          );
-          hi.forEach((i, k) => {
-            const r = radius(i) * 1.22;
-            shell.setMatrixAt(
-              k,
-              m.compose(new Vector3(...l.positions[i]!), new Quaternion(), new Vector3(r, r, r)),
-            );
-          });
-          shell.instanceMatrix.needsUpdate = true;
-          add(l.group, shell);
-        }
-        break;
-      }
-      case 'points': {
-        const n = l.positions.length;
-        for (const mesh of byColor(n, l.color, theme, (hex, idx) => {
-          const im = new InstancedMesh(
-            new IcosahedronGeometry(1, n > 1500 ? 0 : 1),
-            std(hex, 1, {}, 'atom'),
-            idx.length,
-          );
-          idx.forEach((i, k) =>
-            im.setMatrixAt(
-              k,
-              m.compose(
-                new Vector3(...l.positions[i]!),
-                new Quaternion(),
-                new Vector3(l.size, l.size, l.size),
-              ),
-            ),
-          );
-          im.instanceMatrix.needsUpdate = true;
-          im.computeBoundingSphere();
-          im.userData = {
-            group: l.group,
-            kind: 'points',
-            indices: idx,
-            labels: l.labels,
-            positions: l.positions,
-          };
-          if (l.labels) pickables.push(im);
-          return im;
-        }))
-          add(l.group, mesh);
-        break;
-      }
-      case 'lines': {
-        const hex = resolveColor(l.color, theme);
-        if (l.tube) {
-          const im = new InstancedMesh(
-            new CylinderGeometry(1, 1, 1, 14, 1, true),
-            std(hex, 1, {}, 'bond'),
-            l.segments.length,
-          );
-          l.segments.forEach(([a, b], k) => im.setMatrixAt(k, segmentMatrix(a, b, l.tube!, m)));
-          im.instanceMatrix.needsUpdate = true;
-          add(l.group, im);
-        } else {
-          const g = new BufferGeometry();
-          g.setAttribute(
-            'position',
-            new Float32BufferAttribute(
-              l.segments.flatMap(([a, b]) => [...a, ...b]),
-              3,
-            ),
-          );
-          const mat = l.dashed
-            ? new LineDashedMaterial({ color: new Color(hex), dashSize: 0.18, gapSize: 0.12 })
-            : new LineBasicMaterial({ color: new Color(hex) });
-          const seg = new LineSegments(g, mat);
-          if (l.dashed) seg.computeLineDistances();
-          add(l.group, seg);
-        }
-        break;
-      }
-      case 'curve': {
-        const hex = resolveColor(l.color, theme);
-        const pts = l.closed ? [...l.points, l.points[0]!] : l.points;
-        if (l.tube) {
-          const im = new InstancedMesh(
-            new CylinderGeometry(1, 1, 1, 8, 1, true),
-            std(hex, 1, {}, 'bond'),
-            pts.length - 1,
-          );
-          for (let k = 0; k + 1 < pts.length; k++)
-            im.setMatrixAt(k, segmentMatrix(pts[k]!, pts[k + 1]!, l.tube, m));
-          im.instanceMatrix.needsUpdate = true;
-          add(l.group, im);
-          const joints = new InstancedMesh(new SphereGeometry(1, 8, 6), std(hex, 1, {}, 'bond'), pts.length);
-          pts.forEach((p, k) =>
-            joints.setMatrixAt(
-              k,
-              m.compose(new Vector3(...p), new Quaternion(), new Vector3(l.tube!, l.tube!, l.tube!)),
-            ),
-          );
-          joints.instanceMatrix.needsUpdate = true;
-          add(l.group, joints);
-        } else {
-          const g = new BufferGeometry();
-          g.setAttribute('position', new Float32BufferAttribute(pts.flat(), 3));
-          add(l.group, new Line(g, new LineBasicMaterial({ color: new Color(hex) })));
-        }
-        break;
-      }
-      case 'arrows': {
-        const n = l.from.length;
-        const heads = (i: number) => (Array.isArray(l.head) ? (l.head[i] ?? 'solid') : (l.head ?? 'solid'));
-        const th = l.thickness ?? 0.04;
-        for (const objs of byColor(n, l.color, theme, (hex, idx) => {
-          const shafts = new InstancedMesh(
-            new CylinderGeometry(1, 1, 1, 10),
-            std(hex, 1, {}, 'arrow'),
-            idx.length,
-          );
-          const solid = idx.filter((i) => heads(i) === 'solid');
-          const open = idx.filter((i) => heads(i) === 'open');
-          const solidHeads = new InstancedMesh(
-            new ConeGeometry(1, 1, 16),
-            std(hex, 1, {}, 'arrow'),
-            Math.max(1, solid.length),
-          );
-          const openHeads = new InstancedMesh(
-            new ConeGeometry(1, 1, 12, 1, true),
-            std(hex, 1, { wireframe: true }, 'arrow'),
-            Math.max(1, open.length),
-          );
-          solidHeads.count = solid.length;
-          openHeads.count = open.length;
-          let s = 0;
-          let o = 0;
-          idx.forEach((i, k) => {
-            const a = l.from[i]!;
-            const v = l.vectors[i]!;
-            const len = Math.hypot(...v);
-            if (len < 1e-12) {
-              shafts.setMatrixAt(k, m.makeScale(0, 0, 0));
-              return;
-            }
-            const r = th * len;
-            const headLen = Math.min(0.35 * len, 6 * r);
-            const tipBase: Vec3 = [
-              a[0] + (v[0] * (len - headLen)) / len,
-              a[1] + (v[1] * (len - headLen)) / len,
-              a[2] + (v[2] * (len - headLen)) / len,
-            ];
-            shafts.setMatrixAt(k, segmentMatrix(a, tipBase, r, m));
-            const tip: Vec3 = [a[0] + v[0], a[1] + v[1], a[2] + v[2]];
-            const hm = segmentMatrix(tipBase, tip, 2.6 * r, new Matrix4());
-            if (heads(i) === 'solid') solidHeads.setMatrixAt(s++, hm);
-            else openHeads.setMatrixAt(o++, hm);
-          });
-          for (const im of [shafts, solidHeads, openHeads]) im.instanceMatrix.needsUpdate = true;
-          return [shafts, solidHeads, openHeads];
-        }))
-          for (const o of objs) add(l.group, o);
-        break;
-      }
-      case 'mesh': {
-        const g = new BufferGeometry();
-        g.setAttribute('position', new Float32BufferAttribute(l.positions, 3));
-        if (l.indices) g.setIndex(l.indices);
-        g.computeVertexNormals();
-        const hex = resolveColor(l.color, theme);
-        const mat = std(hex, l.opacity ?? 1, { side: DoubleSide, wireframe: !!l.wireframe });
-        if (l.values && l.colormap) {
-          g.setAttribute('color', new Float32BufferAttribute(colormap(l.values, l.colormap, l.range), 3));
-          mat.vertexColors = true;
-          mat.color = new Color(0xffffff);
-        }
-        const mesh = new Mesh(g, mat);
-        mesh.userData = { group: l.group, kind: 'mesh', values: l.values };
-        if (l.values) pickables.push(mesh);
-        add(l.group, mesh);
-        if (l.edges)
-          add(
-            l.group,
-            new LineSegments(
-              new EdgesGeometry(g, 20),
-              new LineBasicMaterial({ color: new Color(resolveColor('muted', theme)) }),
-            ),
-          );
-        break;
-      }
-      case 'labels': {
-        for (const it of l.items) {
-          const el = doc.createElement('span');
-          el.className = 'v3d-label';
-          el.textContent = it.text;
-          labels.push({ el, at: new Vector3(...it.at), group: l.group, layer });
-        }
-        if (!groups.has(l.group)) groups.set(l.group, []);
-        break;
-      }
-    }
-  }
-  return { root, groups, labels, pickables, perLayer };
-}
-
-/** True when two layer lists differ only in their numbers: same kinds and groups in the same order, same label counts. */
-export function sameShape(a: readonly Layer[], b: readonly Layer[]): boolean {
-  if (a.length !== b.length) return false;
-  return a.every((l, i) => {
-    const m = b[i]!;
-    if (l.kind !== m.kind || l.group !== m.group) return false;
-    if (l.kind === 'labels' && m.kind === 'labels') return l.items.length === m.items.length;
-    return true;
-  });
-}
-
-const sameArray = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
-  a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
-
-/** Rewrite a mesh layer's buffers in place when its topology and material are unchanged; false when it cannot. */
-function meshInPlace(
-  objs: Object3D[],
-  l: Extract<Layer, { kind: 'mesh' }>,
-  old: Extract<Layer, { kind: 'mesh' }>,
-): boolean {
-  const mesh = objs[0];
-  if (objs.length !== 1 || !(mesh instanceof Mesh) || l.edges || old.edges) return false;
-  if (l.color !== old.color || l.opacity !== old.opacity || l.wireframe !== old.wireframe) return false;
-  if (!!l.values !== !!old.values || l.colormap !== old.colormap) return false;
-  if (l.positions.length !== old.positions.length || !sameArray(l.indices, old.indices)) return false;
-  const g = mesh.geometry as BufferGeometry;
-  const pos = g.getAttribute('position') as Float32BufferAttribute;
-  (pos.array as Float32Array).set(l.positions);
-  pos.needsUpdate = true;
-  if (l.values && l.colormap) {
-    const col = g.getAttribute('color') as Float32BufferAttribute;
-    (col.array as Float32Array).set(colormap(l.values, l.colormap, l.range));
-    col.needsUpdate = true;
-  }
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  mesh.userData = { ...mesh.userData, values: l.values };
-  return true;
-}
-
-/** Dim or restore one object's material, remembering how it was built. */
-function dimObject(o: Object3D, dim: boolean): void {
-  const mats = (o as Mesh).material as Material | Material[] | undefined;
-  if (!mats) return;
-  for (const m of Array.isArray(mats) ? mats : [mats]) {
-    const base = (m.userData.base ??= {
-      opacity: m.opacity,
-      transparent: m.transparent,
-      depthWrite: m.depthWrite,
-    }) as {
-      opacity: number;
-      transparent: boolean;
-      depthWrite: boolean;
-    };
-    const want = dim ? base.opacity * 0.16 : base.opacity;
-    if (m.opacity === want) continue;
-    m.opacity = want;
-    m.transparent = dim || base.transparent;
-    m.depthWrite = dim ? false : base.depthWrite;
-    m.needsUpdate = true;
   }
 }
 

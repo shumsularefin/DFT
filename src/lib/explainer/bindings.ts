@@ -6,6 +6,9 @@ import type { Params } from '../viewer3d/types';
 import { compile } from './timeline';
 import type { ExplainerDef } from './types';
 
+/** The size a drawing is built at for the checks (the main panel). */
+const ART_SIZE = { W: 600, H: 400 };
+
 const TERM_RE = /\\htmlData\{term=([a-z0-9-]+)\}/g;
 const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -26,6 +29,7 @@ export function groupsAt(def: ExplainerDef, p: Params): Set<string> {
     for (const m of d.markers ?? []) out.add(m.id);
     for (const b of d.bars ?? []) out.add(b.id);
   }
+  for (const a of def.art ?? []) for (const q of a.build(p, ART_SIZE).prims) if (q.g) out.add(q.g);
   for (const t of def.tables ?? []) for (const r of t.build(p).rows) if (r.group) out.add(r.group);
   return out;
 }
@@ -39,7 +43,8 @@ export function checkExplainer(def: ExplainerDef): string[] {
   const say = (s: string) => errs.push(`${def.id}: ${s}`);
   if (!ID_RE.test(def.id)) say('id is not kebab case');
   if (!def.sources.length) say('no sources');
-  if (!def.views.length) say('no 3D view');
+  if (!def.views.length && !def.lead) say('no 3D view and no leading drawing');
+  if (def.lead && !(def.art ?? []).some((a) => a.id === def.lead)) say(`lead names no drawing: ${def.lead}`);
   if (def.beats.length < 3) say('fewer than three beats');
   if (!def.params.some((p) => p.physics)) say('no physics parameter (rule 1)');
   for (const text of [def.title, def.summary, def.banner ?? '', ...def.terms.map((t) => t.meaning)])
@@ -90,6 +95,13 @@ export function checkExplainer(def: ExplainerDef): string[] {
         for (const s of d.series)
           if (!s.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)))
             say(`${w}, plot ${pl.id}: non-finite point in ${s.id}`);
+      }
+      for (const a of def.art ?? []) {
+        const d = a.build(p, ART_SIZE);
+        if (d.describe.trim().length < 20) say(`${w}, drawing ${a.id}: describe missing or too short`);
+        for (const q of d.prims)
+          if (!(q.k === 'path' ? q.p : [q.x, q.y]).every(Number.isFinite))
+            say(`${w}, drawing ${a.id}: non-finite point`);
       }
       for (const t of def.tables ?? []) {
         const d = t.build(p);

@@ -1,0 +1,40 @@
+---
+// The slim bar over a handbook topic or a Workflow step (M18, D-182): one button for the list of topics, which stays shut
+// on all but very wide screens so the text and the picture get the room, and "On this page" as one line that marks the
+// section being read. The reader's choice is kept as dft:rail. Without scripts the list is simply shown.
+interface Props {
+  /** Name of the button, for example "Modules". */
+  label: string;
+}
+const { label } = Astro.props;
+---
+
+<script is:inline>
+  // before the first paint, like the theme and the sidebar in BaseLayout
+  try {
+    const r = JSON.parse(localStorage.getItem('dft:rail'));
+    if (r && r.v === 1 && (r.data === 'open' || r.data === 'closed'))
+      document.documentElement.dataset.rail = r.data;
+  } catch {
+    /* storage unavailable: the width decides */
+  }
+</script>
+<div class="hb-bar" data-reading-bar>
+  <button
+    type="button"
+    class="hb-toggle js-only"
+    data-rail-toggle
+    aria-controls="hb-rail"
+    aria-expanded="false"
+  >
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path d="M2 4h2M2 8h2M2 12h2M6.5 4H14M6.5 8H14M6.5 12H14"></path>
+    </svg>
+    {label}
+  </button>
+  <slot />
+</div>
+
+<script>
+  import '../scripts/reading-bar';
+</script>

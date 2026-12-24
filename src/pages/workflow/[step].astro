@@ -51,8 +51,7 @@ const components = { Section, Cite, VaspFile, Callout, PresetIncar };
 ---
 
 <WorkflowLayout id={entry.id} title={d.title} description={d.summary} group={d.group}>
-  <nav class="card toc" aria-label="On this page" slot="rail">
-    <p class="card-h">On this page</p>
+  <nav class="toc" aria-label="On this page" slot="rail">
     <ol>
       {sections.map((s) => (
         <li>
@@ -61,34 +60,6 @@ const components = { Section, Cite, VaspFile, Callout, PresetIncar };
       ))}
     </ol>
   </nav>
-  {(d.learn.length > 0 || d.tools.length > 0) && (
-    <nav class="card wf-links" aria-label="Theory and tools for this step" slot="rail">
-      {d.learn.length > 0 && (
-        <>
-          <p class="wf-links-h">Learn why</p>
-          <ul>
-            {d.learn.map((l) => (
-              <li>
-                <a href={l.href}>{l.label}</a>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {d.tools.length > 0 && (
-        <>
-          <p class="wf-links-h">Tools</p>
-          <ul>
-            {d.tools.map((l) => (
-              <li>
-                <a href={l.href}>{l.label}</a>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </nav>
-  )}
   <div
     class="topic-row"
     data-stage-row={stage ? '' : undefined}
@@ -153,6 +124,27 @@ const components = { Section, Cite, VaspFile, Callout, PresetIncar };
               </dd>
             </div>
           </dl>
+          {(d.learn.length > 0 || d.tools.length > 0) && (
+            <nav class="wf-links" aria-label="Theory and tools for this step">
+              {[
+                { name: 'Learn why', items: d.learn },
+                { name: 'Tools', items: d.tools },
+              ]
+                .filter((g) => g.items.length > 0)
+                .map((g) => (
+                  <div>
+                    <p>{g.name}</p>
+                    <ul>
+                      {g.items.map((l) => (
+                        <li>
+                          <a href={l.href}>{l.label}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+            </nav>
+          )}
         </section>
         {d.protocolStep && <Protocol step={d.protocolStep} />}
         <Content components={components} />
@@ -219,7 +211,7 @@ const components = { Section, Cite, VaspFile, Callout, PresetIncar };
         aria-label="Width of the 3D view"
         aria-valuemin="28"
         aria-valuemax="66"
-        aria-valuenow="42"
+        aria-valuenow="45"
       />
     )}
     {stage && (

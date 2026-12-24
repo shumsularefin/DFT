@@ -110,7 +110,7 @@ describe('m05s-ground-state: Heisenberg energies on one cell (S-059, S-060)', ()
     const f = build('m05s-ground-state', { j1: 4, j2: -2 });
     const plates = layersOf(f, 'mesh', 'ladder') as MeshLayer[];
     const z = plates.map((q) => q.positions[2]! + 0.9);
-    ladderEnergies(4, -2).forEach((x, i) => expect(z[i]).toBeCloseTo(x.meV * 0.12, 9));
+    ladderEnergies(4, -2).forEach((x, i) => expect(z[i]).toBeCloseTo(x.meV * 0.6, 9));
   });
 });
 
@@ -210,10 +210,10 @@ describe('m05s-noncollinear: textures and SAXIS (S-059, S-065)', () => {
   it('a helix at q = 0 is ferromagnetic along SAXIS; SAXIS 1 0 0 turns every spin to x', () => {
     const z = build('m05s-noncollinear', { texture: 'helix', q: 0 });
     const az = layersOf(z, 'arrows', 'spins')[0] as ArrowsLayer;
-    for (const v of az.vectors) expect(v[2]).toBeCloseTo(1.6, 12);
+    for (const v of az.vectors) expect(v[2]).toBeCloseTo(4, 12);
     const x = build('m05s-noncollinear', { texture: 'helix', q: 0, saxis: '100' });
     const ax = layersOf(x, 'arrows', 'spins')[0] as ArrowsLayer;
-    for (const v of ax.vectors) expect(v[0]).toBeCloseTo(1.6, 12);
+    for (const v of ax.vectors) expect(v[0]).toBeCloseTo(4, 12);
     // MAGMOM is written in the SAXIS frame: the same numbers for both
     expect(readout(x, 'MAGMOM, sites 1 and 2 (3 μB)')).toBe(readout(z, 'MAGMOM, sites 1 and 2 (3 μB)'));
     expect(readout(x, 'Energy per spin')).toBe(readout(z, 'Energy per spin'));

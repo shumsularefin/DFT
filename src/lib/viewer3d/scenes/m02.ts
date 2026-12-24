@@ -47,11 +47,10 @@ import {
   lines,
   points,
   quadLayer,
-  sliceLayer,
   sphereLayer,
   surfaceLayer,
 } from '../kit';
-import type { Color, Layer, SceneDef, Vec3 } from '../types';
+import type { Color, Layer, MeshLayer, SceneDef, Vec3 } from '../types';
 
 const ORBITALS = listOrbitals(4);
 
@@ -60,6 +59,39 @@ function psi(n: number, l: number, m: number): (x: number, y: number, z: number)
     const r = Math.hypot(x, y, z);
     if (r < 1e-9) return l === 0 ? radial(n, 0, 0) * realYlm(0, 0, 0, 0, 1) : 0;
     return radial(n, l, r) * realYlm(l, m, x / r, y / r, z / r);
+  };
+}
+
+/** The cut through the nucleus at y = 0, a disc coloured by the wavefunction itself. */
+function cutDisc(f: (x: number, y: number, z: number) => number, R: number): MeshLayer {
+  const nr = 18;
+  const na = 32;
+  const positions: number[] = [];
+  const values: number[] = [];
+  for (let j = 0; j <= na; j++)
+    for (let i = 0; i <= nr; i++) {
+      const a = (2 * Math.PI * j) / na;
+      const r = (R * i) / nr;
+      const [x, z] = [r * Math.cos(a), r * Math.sin(a)];
+      positions.push(x, 0, z);
+      values.push(f(x, 0, z));
+    }
+  const indices: number[] = [];
+  for (let j = 0; j < na; j++)
+    for (let i = 0; i < nr; i++) {
+      const a = j * (nr + 1) + i;
+      indices.push(a, a + 1, a + nr + 2, a, a + nr + 2, a + nr + 1);
+    }
+  return {
+    kind: 'mesh',
+    group: 'cut',
+    name: 'Cut plane (psi)',
+    positions,
+    indices,
+    color: 'accent',
+    values,
+    colormap: 'diverging',
+    flat: true,
   };
 }
 
@@ -90,7 +122,13 @@ const orbital: SceneDef = {
     },
     { kind: 'toggle', id: 'cloud', label: 'Probability cloud', value: false },
     { kind: 'toggle', id: 'nodes', label: 'Radial nodes', value: true },
-    { kind: 'toggle', id: 'clip', label: 'Cut away the front half', value: false, physics: true },
+    {
+      kind: 'toggle',
+      id: 'clip',
+      label: 'Cut away the front half (s orbitals always are)',
+      value: false,
+      physics: true,
+    },
   ],
   build(p) {
     const o = ORBITALS.find((x) => x.label === p.orbital) ?? ORBITALS[2]!;
@@ -110,8 +148,10 @@ const orbital: SceneDef = {
         }
     const level = Number(p.level) * peak;
     // the clip plane y = 0 removes the half nearer the front and iso cameras; the cut face shows psi itself
-    const clip = Boolean(p.clip);
-    const lo: Vec3 = [-R, clip ? 0 : -R, -R];
+    // an s orbital is a ball inside a ball: closed, it hides its nodes and the nucleus, so it is always shown cut
+    const clip = Boolean(p.clip) || l === 0;
+    // a little behind the cut, so the painted disc covers its rim
+    const lo: Vec3 = [-R, clip ? 0.05 * R : -R, -R];
     const hi: Vec3 = [R, R, R];
     const N = n >= 3 ? 46 : 40;
     const grid: [number, number, number] = clip ? [N, Math.ceil(N / 2) + 1, N] : [N, N, N];
@@ -129,18 +169,30 @@ const orbital: SceneDef = {
       }),
       ...axesLayers(R * 0.9, ['x', 'y', 'z']),
     ];
-    if (clip)
-      layers.push(
-        sliceLayer((q) => f(q[0], q[1], q[2]), [-R, 0, -R], [2 * R, 0, 0], [0, 0, 2 * R], 64, {
-          group: 'cut',
-          name: 'Cut plane (psi)',
-          colormap: 'diverging',
-          range: [-peak, peak],
-          opacity: 0.9,
-        }),
-      );
     const nodes = radialNodeRadii(n, l);
-    if (p.nodes && nodes.length)
+    // a name outside the disc with a line to the place it names, at radius r on the cut
+    const pointer = (r: number, degrees: number, text: string, group: string): Layer[] => {
+      const a = (degrees * Math.PI) / 180;
+      const p = (q: number): Vec3 => [q * Math.cos(a), -0.07 * R, q * Math.sin(a)];
+      return [
+        lines([[p(r), p(1.06 * R)]], 'ink', group),
+        labels([{ text, at: p(1.1 * R), anchor: Math.cos(a) > 0 ? 'start' : 'end' }], group),
+      ];
+    };
+    if (clip) {
+      layers.push({ ...cutDisc(f, R), range: [-peak, peak] });
+      // the nodes are circles on the cut
+      if (p.nodes)
+        for (const r of nodes) {
+          const ring = Array.from({ length: 73 }, (_, i): Vec3 => {
+            const a = (2 * Math.PI * i) / 72;
+            return [r * Math.cos(a), -0.06 * R, r * Math.sin(a)];
+          });
+          layers.push(curve(ring, 'ink', 'nodes', { name: 'Radial nodes', tube: 0.01 * R }));
+          layers.push(...pointer(r, nodes.indexOf(r) * 28 - 10, 'node', 'nodes'));
+        }
+      layers.push(...pointer(0, 205, 'nucleus', 'labels'));
+    } else if (p.nodes)
       for (const r of nodes)
         layers.push(
           sphereLayer([0, 0, 0], r, {
@@ -162,7 +214,19 @@ const orbital: SceneDef = {
       }
       layers.push(points(pos, col, R * 0.006, 'cloud', { name: 'Probability cloud' }));
     }
-    layers.push(labels([{ text: 'nucleus', at: [0, 0, 0] }], 'labels'));
+    layers.push(
+      labels(
+        [
+          ...(clip ? [] : [{ text: 'nucleus', at: [0, 0, 0] as Vec3 }]),
+          {
+            text: `surface at ${fmt(Number(p.level) * 100, 0)}% of the largest |psi|`,
+            at: [0.35 * R, -R * 1.1, -R],
+          },
+          ...(clip ? [{ text: 'cut open at y = 0', at: [0, 0, R * 1.12] as Vec3 }] : []),
+        ],
+        'labels',
+      ),
+    );
     const angular = l;
     const describe =
       `The ${o.label.replace('_', ' ')} orbital of hydrogen, drawn as the surface where the wavefunction equals ` +
@@ -176,6 +240,7 @@ const orbital: SceneDef = {
       layers,
       describe,
       camera: 'iso',
+      ...(clip ? { iso: { eye: [0.55, -1.5, 0.6] as Vec3 } } : {}),
       readouts: [
         { label: 'n, l', value: `${n}, ${l}` },
         { label: 'Radial nodes', value: String(nodes.length) },
@@ -438,7 +503,7 @@ const packet: SceneDef = {
         [0, 6],
         150,
         48,
-        { group: 'surface', name: '|psi|^2 over x and t', opacity: 0.8 },
+        { group: 'surface', name: '|psi|^2 over x and t', colormap: 'density', opacity: 0.8 },
       ),
     ];
     const now = graph1d(
@@ -590,7 +655,7 @@ const helix: SceneDef = {
         positions,
         indices,
         values,
-        colormap: 'sequential',
+        colormap: 'density',
         color: 'accent',
         opacity: 0.85,
       },

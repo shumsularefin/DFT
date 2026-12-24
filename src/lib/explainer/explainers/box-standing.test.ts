@@ -2,7 +2,8 @@
 // energy is the library's E_n.
 import { describe, expect, it } from 'vitest';
 import { boxEnergyEV } from '../../physics/box';
-import { boxState, explainer, parts } from './box-standing';
+import { PLANCK_EV_S } from '../../physics/constants';
+import { boxState, explainer, parts, periodFs } from './box-standing';
 
 const at = (n: number, L: number) => boxState({ n, L, t: 0 });
 
@@ -26,6 +27,11 @@ describe('box-standing numbers', () => {
     expect(at(1, 5).energy).toBeCloseTo(boxEnergyEV(1, 5), 12);
     expect(at(3, 5).energy / at(1, 5).energy).toBeCloseTo(9, 12);
     expect(at(1, 10).energy / at(1, 5).energy).toBeCloseTo(0.25, 12);
+  });
+  it('one real period is h / E_1 (S-031: h = 4.135668e-15 eV s, E_1 = 1.5042 eV in a 5 Angstrom box)', () => {
+    expect(PLANCK_EV_S).toBeCloseTo(4.135667696e-15, 23);
+    expect(periodFs(at(1, 5))).toBeCloseTo(4.135667696 / 1.50413, 2);
+    expect(explainer.beats[0]!.narration).toContain(`${periodFs(at(1, 5)).toFixed(2)} fs`);
   });
   it('narration numbers match', () => {
     const text = explainer.beats.map((b) => b.narration).join(' ');

@@ -2,7 +2,8 @@
 // whose parameter values drive every panel at once (3D views, plots, tables), with an equation whose terms name the
 // shapes they draw. Like a scene, it is pure data and pure functions, so every frame of every beat is built and checked
 // in Node before it reaches a browser.
-import type { Badge, CameraSpec, Color, ParamDef, Params, SceneFrame } from '../viewer3d/types';
+import type { Prim } from '../figure/prim';
+import type { Badge, CameraSpec, Color, ParamDef, Params, Readout, SceneFrame } from '../viewer3d/types';
 
 export type { Badge, Params };
 
@@ -18,6 +19,8 @@ export interface Term {
   label: string;
   meaning: string;
   groups: string[];
+  /** The tone of the term in the equation and its legend: the same tone as the shapes it draws (M18). */
+  color?: Color;
 }
 
 /** One step of the story. `to` sets parameter targets; values not named carry over from the previous beat. */
@@ -44,6 +47,18 @@ export interface View3D {
   id: string;
   title: string;
   build(p: Params): SceneFrame;
+  /** Slow turn to and fro that shows the depth, in degrees each way (default 7; 0 for a view seen head on). */
+  sway?: number;
+  /** `story` frames every beat at once, so growth is seen as growth (default); `beat` frames each beat on its own. */
+  fit?: 'story' | 'beat';
+}
+
+/** A drawing made of flat shapes: a matrix with a moving cell, a level ladder, a circle construction (M18). */
+export interface ArtPanel {
+  id: string;
+  title: string;
+  /** Shapes in panel pixels for the given size. */
+  build(p: Params, size: { W: number; H: number }): { prims: Prim[]; describe: string; readouts?: Readout[] };
 }
 
 export interface PlotSeries {
@@ -77,6 +92,10 @@ export interface PlotData {
   markers?: PlotMarker[];
   /** Bars at x positions (coefficient lists, histograms). */
   bars?: { id: string; x: number; y: number; color: Color; label?: string }[];
+  /** Named places on the x axis instead of round numbers (Gamma, X, M), or none at all. */
+  xTicks?: [number, string][];
+  /** One unit is as long up as across (a circle stays round). */
+  equal?: boolean;
   /** What this plot shows right now, from the same numbers (read by screen readers). */
   describe: string;
 }
@@ -92,6 +111,9 @@ export interface TableData {
   columns: string[];
   rows: { cells: string[]; group?: string }[];
   caption: string;
+  /** The row being read now (highlighted), and single cells [row, column] (M18). */
+  hot?: number;
+  cells?: [number, number][];
 }
 
 /** A table panel: an index table, a log of iterations, a list of G vectors. Rows may name the group they light. */
@@ -116,10 +138,13 @@ export interface ExplainerDef {
   /** TeX with every term wrapped in `\htmlData{term=<id>}{...}`. */
   equation: string;
   terms: Term[];
-  /** The first view is the main one; its camera follows the beats. */
+  /** The 3D view; its camera follows the beats. It fills the main panel unless `lead` names a drawing. */
   views: View3D[];
+  /** A drawing that takes the main panel (a matrix product is flat by nature); the 3D view, if any, moves beside it. */
+  lead?: string;
   plots?: PlotPanel[];
   tables?: TablePanel[];
+  art?: ArtPanel[];
   beats: Beat[];
 }
 

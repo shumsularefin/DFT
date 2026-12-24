@@ -13,6 +13,9 @@ import {
 } from '../types';
 import { Viewer3D } from '../Viewer3D';
 import { parseIndices } from '../views';
+import { shownGroups } from '../stageView';
+import { formatValue } from './params';
+import { proseHtml } from './prose';
 import { activeState, stepState } from './sync';
 
 export interface StageStateData {
@@ -59,10 +62,9 @@ export class StageApp {
   private params: Params = {};
   private stateIndex = -1;
   private pinned = false;
-  /** An explainer has borrowed the view (M17.3): scroll sync and the stage's own step keys stand aside. */
-  private explaining = false;
   private frame: SceneFrame | undefined;
   private pending = false;
+  private gliding = false;
   private playing: string | null = null;
   private playTimer = 0;
   private lastTick = 0;
@@ -84,19 +86,20 @@ export class StageApp {
   async start(): Promise<void> {
     this.def = await loadScene(this.data.scene);
     await yieldTask();
-    this.buildControls();
+    this.wireControls();
     this.buildLayersMenu();
     this.wireToolbar();
     this.wireStates();
     this.wireKeys();
     this.wirePick();
+    // the still covers the canvas until the first picture is drawn, and again if the browser takes the context away
+    this.viewer.onFirstFrame = () => this.root.classList.add('is-live');
     this.viewer.onContextLost = () => this.root.classList.remove('is-live');
     this.viewer.onCamera = () => this.updateCameraReadout();
     this.viewer.start();
     await yieldTask();
     const initial = this.pickFromScroll();
     this.applyState(initial, false);
-    this.root.classList.add('is-live');
     this.root.setAttribute('data-stage-ready', 'true');
     this.wireSync();
   }
@@ -110,14 +113,16 @@ export class StageApp {
     this.params = withDefaults(this.def, st.params);
     for (const p of this.def.params) this.setInput(p);
     this.stopPlay();
-    this.rebuild(st.camera ?? true, st.layers ?? null, animate);
+    this.rebuild(st.camera ?? true, shownGroups(this.def, st.layers), animate);
     for (const b of this.root.querySelectorAll<HTMLButtonElement>('[data-state]'))
       b.setAttribute('aria-current', b.dataset.state === String(i) ? 'step' : 'false');
     const cap = q<HTMLElement>(this.root, '[data-stage-caption]');
-    if (cap) cap.textContent = st.caption;
+    if (cap) cap.innerHTML = proseHtml(st.caption); // proseHtml escapes its input
     this.root.setAttribute('data-state', st.id);
     const count = q<HTMLElement>(this.root, '[data-stage-count]');
-    if (count) count.textContent = `${i + 1} of ${this.data.states.length}`;
+    if (count)
+      count.textContent =
+        q<HTMLElement>(this.root, `[data-state="${i}"]`)?.getAttribute('data-name') ?? st.id;
   }
 
   private rebuild(camera: CameraSpec | boolean, groups: string[] | null | undefined, animate: boolean): void {
@@ -126,14 +131,9 @@ export class StageApp {
     const ms = performance.now() - t0;
     this.root.setAttribute('data-build-ms', ms.toFixed(1));
     const vis = groups === undefined ? (this.viewer.groupList.length ? this.currentGroups() : null) : groups;
-    // a parameter change keeps the reader's direction and zoom but frames the new picture (M16.5)
-    if (camera === false || camera === true)
-      this.viewer.setFrame(this.frame, vis, camera === true ? true : 'refit', true);
-    else {
-      this.viewer.setFrame(this.frame, vis, false);
-      if (this.frame.ortho !== undefined) this.viewer.setOrtho(this.frame.ortho);
-      this.viewer.goTo(camera, animate);
-    }
+    // time runs in place; any other new value keeps the reader's direction and zoom but frames the new picture (M16.5)
+    if (camera === false && this.playing) this.viewer.updateFrame(this.frame);
+    else this.viewer.setFrame(this.frame, vis, camera === false ? 'refit' : camera, animate);
     this.syncLayersMenu();
     this.updateText();
   }
@@ -148,13 +148,16 @@ export class StageApp {
     const f = this.frame;
     if (!f) return;
     const d = q<HTMLElement>(this.root, '[data-stage-describe]');
-    if (d) d.textContent = f.describe;
+    if (d) d.innerHTML = proseHtml(f.describe);
     const dl = q<HTMLElement>(this.root, '[data-stage-readouts]');
     if (dl) {
       dl.replaceChildren();
       for (const r of f.readouts ?? []) {
         const div = el(this.doc, 'div');
-        div.append(el(this.doc, 'dt', {}, r.label), el(this.doc, 'dd', {}, r.value));
+        const [dt, dd] = [el(this.doc, 'dt'), el(this.doc, 'dd')];
+        dt.innerHTML = proseHtml(r.label);
+        dd.innerHTML = proseHtml(r.value);
+        div.append(dt, dd);
         dl.append(div);
       }
     }
@@ -171,81 +174,37 @@ export class StageApp {
     this.pending = true;
     requestAnimationFrame(() => {
       this.pending = false;
-      this.rebuild(false, undefined, false);
+      this.rebuild(false, undefined, this.gliding);
+      this.gliding = false;
     });
   }
 
-  /* Controls generated from the scene's parameters */
+  /* Controls: printed by the server from the scene's parameters, woken up here */
 
-  private buildControls(): void {
-    const box = q<HTMLElement>(this.root, '[data-stage-controls]');
-    if (!box) return;
-    box.replaceChildren();
-    const uid = this.root.id || 'stage';
+  private wireControls(): void {
     for (const p of this.def.params) {
-      const id = `${uid}-p-${p.id}`;
-      const row = el(this.doc, 'div', { class: `stage-param stage-param-${p.kind}` });
-      const label = el(this.doc, 'label', { for: id }, p.label);
-      if (p.kind === 'select') {
-        const s = el(this.doc, 'select', { id });
-        for (const o of p.options) s.append(el(this.doc, 'option', { value: o.value }, o.label));
-        s.addEventListener('change', () => this.change(p.id, s.value));
-        row.append(label, s);
-        this.inputs.set(p.id, s);
-      } else if (p.kind === 'toggle') {
-        const c = el(this.doc, 'input', { id, type: 'checkbox' });
-        c.addEventListener('change', () => this.change(p.id, c.checked));
-        row.append(c, label);
-        this.inputs.set(p.id, c);
-      } else {
-        const min = p.kind === 'time' ? 0 : p.min;
-        const max = p.kind === 'time' ? p.period : p.max;
-        const step = p.kind === 'slider' ? p.step : p.kind === 'step' ? 1 : p.period / 100;
-        const r = el(this.doc, 'input', {
-          id,
-          type: 'range',
-          min: String(min),
-          max: String(max),
-          step: String(step),
-        });
-        const out = el(this.doc, 'output', { for: id });
-        r.addEventListener('input', () => this.change(p.id, Number(r.value)));
-        row.append(label, r, out);
-        this.inputs.set(p.id, r);
-        this.outputs.set(p.id, out);
-        if (p.kind === 'step' || p.kind === 'time') {
-          const play = el(
-            this.doc,
-            'button',
-            { type: 'button', class: 'btn btn-small', 'aria-pressed': 'false', 'data-play': p.id },
-            'Play',
-          );
-          play.addEventListener('click', () => (this.playing === p.id ? this.stopPlay() : this.startPlay(p)));
-          if (p.kind === 'step') {
-            const prev = el(
-              this.doc,
-              'button',
-              { type: 'button', class: 'btn btn-small', 'aria-label': `${p.label}: previous` },
-              'Previous',
-            );
-            const next = el(
-              this.doc,
-              'button',
-              { type: 'button', class: 'btn btn-small', 'aria-label': `${p.label}: next` },
-              'Next',
-            );
-            prev.addEventListener('click', () =>
-              this.change(p.id, Math.max(p.min, Number(this.params[p.id]) - 1)),
-            );
-            next.addEventListener('click', () =>
-              this.change(p.id, Math.min(p.max, Number(this.params[p.id]) + 1)),
-            );
-            row.append(prev, play, next);
-          } else row.append(play);
-        }
-      }
-      if (p.physics) row.dataset.physics = 'true';
-      box.append(row);
+      const row = q<HTMLElement>(this.root, `[data-param="${p.id}"]`);
+      const input = row && q<HTMLInputElement | HTMLSelectElement>(row, 'input, select');
+      if (!row || !input) continue;
+      this.inputs.set(p.id, input);
+      const out = q<HTMLOutputElement>(row, 'output');
+      if (out) this.outputs.set(p.id, out);
+      if (p.kind === 'select') input.addEventListener('change', () => this.change(p.id, input.value, true));
+      else if (p.kind === 'toggle')
+        input.addEventListener('change', () => this.change(p.id, (input as HTMLInputElement).checked, true));
+      else input.addEventListener('input', () => this.change(p.id, Number(input.value)));
+      if (p.kind === 'step' || p.kind === 'time')
+        q<HTMLElement>(row, '[data-play]')?.addEventListener('click', () =>
+          this.playing === p.id ? this.stopPlay() : this.startPlay(p),
+        );
+      if (p.kind === 'step')
+        for (const b of row.querySelectorAll<HTMLElement>('[data-nudge]'))
+          b.addEventListener('click', () => {
+            const n = Number(this.params[p.id]) + Number(b.dataset.nudge);
+            this.change(p.id, Math.max(p.min, Math.min(p.max, n)));
+          });
+      for (const c of row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('input, select, button'))
+        c.disabled = false;
     }
   }
 
@@ -256,22 +215,16 @@ export class StageApp {
     if (input instanceof HTMLInputElement && input.type === 'checkbox') input.checked = !!v;
     else input.value = String(v);
     const out = this.outputs.get(p.id);
-    if (out) out.textContent = this.formatValue(p, v);
+    if (out) out.textContent = formatValue(p, v);
   }
 
-  private formatValue(p: ParamDef, v: Params[string]): string {
-    if (p.kind === 'slider')
-      return `${Number(v).toFixed(p.digits ?? Math.max(0, -Math.floor(Math.log10(p.step || 1))))}${p.unit ? ` ${p.unit}` : ''}`;
-    if (p.kind === 'step') return `${v} of ${p.max}`;
-    if (p.kind === 'time') return `${((Number(v) / p.period) * 100).toFixed(0)}%`;
-    return String(v);
-  }
-
-  private change(id: string, v: Params[string]): void {
+  /** `glide`: a choice changes the picture with a transition; a slider follows the hand. */
+  private change(id: string, v: Params[string], glide = false): void {
     const p = this.def.params.find((x) => x.id === id);
     if (!p) return;
     this.params[id] = v;
     this.setInput(p);
+    this.gliding ||= glide;
     this.scheduleRebuild();
   }
 
@@ -280,7 +233,7 @@ export class StageApp {
     this.playing = p.id;
     const btn = q<HTMLButtonElement>(this.root, `[data-play="${p.id}"]`);
     btn?.setAttribute('aria-pressed', 'true');
-    if (btn) btn.textContent = 'Pause';
+    btn?.setAttribute('title', 'Pause');
     this.lastTick = performance.now();
     const tick = (now: number) => {
       if (this.playing !== p.id) return;
@@ -303,7 +256,7 @@ export class StageApp {
     if (!this.playing) return;
     const btn = q<HTMLButtonElement>(this.root, `[data-play="${this.playing}"]`);
     btn?.setAttribute('aria-pressed', 'false');
-    if (btn) btn.textContent = 'Play';
+    btn?.setAttribute('title', 'Play');
     this.playing = null;
     cancelAnimationFrame(this.playTimer);
   }
@@ -347,14 +300,15 @@ export class StageApp {
       for (const b of this.root.querySelectorAll<HTMLElement>(sel)) b.addEventListener('click', () => fn(b));
     };
     on('[data-act="reset"]', () => this.viewer.reset());
+    on('[data-act="in"]', () => this.viewer.zoom(1 / 1.25));
+    on('[data-act="out"]', () => this.viewer.zoom(1.25));
     on('[data-view]', (b) => {
       this.viewer.goTo(b.dataset.view as CameraSpec);
       this.announce(`View ${b.getAttribute('aria-label') ?? b.textContent ?? ''}.`);
     });
-    on('[data-act="ortho"]', (b) => {
-      const on = !this.viewer.isOrtho;
-      this.viewer.setOrtho(on);
-      b.setAttribute('aria-pressed', String(on));
+    on('[data-act="depth"]', () => {
+      this.viewer.setOrtho(!this.viewer.isOrtho);
+      this.announce(this.viewer.isOrtho ? 'Orthographic view.' : 'Perspective view.');
     });
     on('[data-act="pin"]', (b) => {
       this.pinned = !this.pinned;
@@ -382,13 +336,12 @@ export class StageApp {
           ? `Looking along ${kind === 'direction' ? `[${idx.join(' ')}]` : `the normal of (${idx.join(' ')})`}.`
           : 'This view has no lattice.';
     });
-    const proj = q<HTMLElement>(this.root, '[data-act="ortho"]');
-    proj?.setAttribute('aria-pressed', String(this.viewer.isOrtho));
+    for (const b of this.root.querySelectorAll<HTMLButtonElement>('[data-act]')) b.disabled = false;
   }
 
   private updateCameraReadout(): void {
-    const b = q<HTMLElement>(this.root, '[data-act="ortho"]');
-    b?.setAttribute('aria-pressed', String(this.viewer.isOrtho));
+    const b = q<HTMLElement>(this.root, '[data-act="depth"]');
+    b?.setAttribute('aria-pressed', String(!this.viewer.isOrtho));
   }
 
   private wireStates(): void {
@@ -438,8 +391,6 @@ export class StageApp {
       else if (k === 'o' || k === 'O') {
         v.setOrtho(!v.isOrtho);
         this.announce(v.isOrtho ? 'Orthographic view.' : 'Perspective view.');
-      } else if (this.explaining && (k === 'PageDown' || k === ']' || k === 'PageUp' || k === '[')) {
-        return;
       } else if (k === 'PageDown' || k === ']') {
         this.applyState(stepState(this.data.states.length, this.stateIndex, 1), true);
         this.announce(this.data.states[this.stateIndex]?.caption ?? '');
@@ -500,7 +451,7 @@ export class StageApp {
     if (!win) return;
     let queued = false;
     const onScroll = () => {
-      if (queued || this.pinned || this.explaining) return;
+      if (queued || this.pinned) return;
       queued = true;
       win.requestAnimationFrame(() => {
         queued = false;
@@ -512,40 +463,6 @@ export class StageApp {
     this.cleanups.push(() => win.removeEventListener('scroll', onScroll));
   }
 
-  /**
-   * Lend the live view to an animated explainer (M17.3, D-177; one canvas per page, D-058). The stage hides its own
-   * states and controls, stops following the scroll, and gives the explainer the viewer and two empty slots (above and
-   * below the view). `release()` hands everything back and restores the stage's current state.
-   */
-  hostExplainer(): ExplainerHost {
-    this.stopPlay();
-    this.explaining = true;
-    this.root.classList.add('is-explaining');
-    const top = q<HTMLElement>(this.root, '[data-stage-xp-top]')!;
-    const bottom = q<HTMLElement>(this.root, '[data-stage-xp]')!;
-    top.hidden = false;
-    bottom.hidden = false;
-    let released = false;
-    return {
-      viewer: this.viewer,
-      root: this.root,
-      top,
-      bottom,
-      release: () => {
-        if (released) return;
-        released = true;
-        top.replaceChildren();
-        bottom.replaceChildren();
-        top.hidden = true;
-        bottom.hidden = true;
-        this.viewer.emphasize(null);
-        this.explaining = false;
-        this.root.classList.remove('is-explaining');
-        this.applyState(Math.max(0, this.stateIndex), false);
-      },
-    };
-  }
-
   dispose(): void {
     this.stopPlay();
     for (const c of this.cleanups.splice(0)) c();
@@ -554,18 +471,9 @@ export class StageApp {
   }
 }
 
-/** What a stage lends to an explainer. */
-export interface ExplainerHost {
-  viewer: Viewer3D;
-  root: HTMLElement;
-  top: HTMLElement;
-  bottom: HTMLElement;
-  release(): void;
-}
-
 const mounted = new WeakMap<HTMLElement, Promise<StageApp | null>>();
 
-/** The one live stage of a root, started once however many callers ask (the boot script and an explainer). */
+/** The one live stage of a root, started once however many callers ask. */
 export function stageFor(root: HTMLElement): Promise<StageApp | null> {
   let p = mounted.get(root);
   if (!p) {

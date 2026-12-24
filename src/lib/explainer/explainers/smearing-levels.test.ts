@@ -1,7 +1,7 @@
 // E26 numbers: the nearest levels and their filling under Gaussian and Fermi-Dirac smearing, the levels on the Fermi
 // level half full, and the electron count fixed at 12 for these symmetric schemes.
 import { describe, expect, it } from 'vitest';
-import { electrons, LEVELS, occupations } from './smearing-levels';
+import { electrons, explainer, LEVELS, occupations } from './smearing-levels';
 
 describe('smearing-levels numbers', () => {
   it('the levels: two on the Fermi level, the nearest others 0.52 eV away', () => {
@@ -21,5 +21,9 @@ describe('smearing-levels numbers', () => {
       expect(electrons(occupations('gaussian', s))).toBeCloseTo(12, 9);
       expect(electrons(occupations('fermi', s))).toBeCloseTo(12, 9);
     }
+  });
+  it('is marked as a model band', () => {
+    expect(explainer.badge).toBe('toy-model');
+    expect(explainer.banner).toContain('not a real metal');
   });
 });

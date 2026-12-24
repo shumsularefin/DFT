@@ -1,7 +1,7 @@
 // E22 numbers: b_i . a_j = 2 pi delta_ij, the zone has the textbook shape (square, hexagon) and area (2 pi)^2 / A_cell,
 // and every point inside is nearer Gamma than any G.
 import { describe, expect, it } from 'vitest';
-import { area, explainer, gList, reciprocal2d, zone } from './brillouin-build';
+import { area, explainer, gList, probe, reciprocal2d, zone } from './brillouin-build';
 
 const cellArea = (a: number, g: number) => a * a * Math.sin((g * Math.PI) / 180);
 
@@ -40,5 +40,19 @@ describe('brillouin-build numbers', () => {
     const text = explainer.beats.map((b) => b.narration).join(' ');
     expect(text).toContain(area(zone(reciprocal2d(4, 90), 4, 5)).toFixed(3));
     expect(text).toContain(area(zone(reciprocal2d(4, 60), 6, 5)).toFixed(3));
+  });
+  it('the wandering k never comes nearer to another G than to Gamma', () => {
+    for (const [g, n] of [
+      [90, 4],
+      [60, 6],
+      [75, 6],
+    ] as const) {
+      const b = reciprocal2d(4, g);
+      for (let t = 0; t < 40; t += 0.37) {
+        const { k } = probe(b, n, t);
+        for (const q of gList(b))
+          expect(Math.hypot(...k)).toBeLessThan(Math.hypot(k[0] - q.g[0], k[1] - q.g[1]) + 1e-9);
+      }
+    }
   });
 });

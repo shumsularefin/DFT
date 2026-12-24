@@ -1,0 +1,216 @@
+/* Drawn figures (M18, D-182): the tones of the figure palette (src/lib/viewer3d/palette3d.ts; a unit test keeps the two in
+   step) and the text styles of an SVG still. The live canvas reads the same tones from the palette module. */
+:root {
+  --fg-accent: #1463d1;
+  --fg-pos: #d55e00;
+  --fg-neg: #0072b2;
+  --fg-rust: #c4472b;
+  --fg-orange: #d9731a;
+  --fg-amber: #dda21a;
+  --fg-green: #2b8a57;
+  --fg-blue: #2f62c4;
+  --fg-crimson: #c8203f;
+  --fg-teal: #0b7f83;
+  --fg-purple: #7a2f91;
+  /* words in these tones need a darker shade on a white page (textColor in palette3d.ts) */
+  --fg-pos-t: #b04c00;
+  --fg-orange-t: #a4520a;
+  --fg-amber-t: #855d00;
+  --fg-green-t: #1f7446;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --fg-accent: #6cb4ff;
+    --fg-pos: #f08a3c;
+    --fg-neg: #56b4e9;
+    --fg-rust: #e0694b;
+    --fg-orange: #ec8f3e;
+    --fg-amber: #e8b84a;
+    --fg-green: #53b581;
+    --fg-blue: #7ba3f0;
+    --fg-crimson: #f0667f;
+    --fg-teal: #43b9b9;
+    --fg-purple: #c48bd8;
+    --fg-pos-t: #f08a3c;
+    --fg-orange-t: #ec8f3e;
+    --fg-amber-t: #e8b84a;
+    --fg-green-t: #53b581;
+  }
+}
+:root[data-theme='dark'] {
+  --fg-accent: #6cb4ff;
+  --fg-pos: #f08a3c;
+  --fg-neg: #56b4e9;
+  --fg-rust: #e0694b;
+  --fg-orange: #ec8f3e;
+  --fg-amber: #e8b84a;
+  --fg-green: #53b581;
+  --fg-blue: #7ba3f0;
+  --fg-crimson: #f0667f;
+  --fg-teal: #43b9b9;
+  --fg-purple: #c48bd8;
+  --fg-pos-t: #f08a3c;
+  --fg-orange-t: #ec8f3e;
+  --fg-amber-t: #e8b84a;
+  --fg-green-t: #53b581;
+}
+.ff-ink {
+  fill: var(--text);
+}
+.fs-ink {
+  stroke: var(--text);
+}
+.ff-muted {
+  fill: var(--border-strong);
+}
+.fg-t.ff-muted {
+  fill: var(--text-muted);
+}
+.fs-muted {
+  stroke: var(--border-strong);
+}
+.ff-accent {
+  fill: var(--fg-accent);
+}
+.fs-accent {
+  stroke: var(--fg-accent);
+}
+.ff-pos {
+  fill: var(--fg-pos);
+}
+.fs-pos {
+  stroke: var(--fg-pos);
+}
+.ff-neg {
+  fill: var(--fg-neg);
+}
+.fs-neg {
+  stroke: var(--fg-neg);
+}
+.ff-paper {
+  fill: var(--fg-page, var(--surface));
+}
+.fs-paper {
+  stroke: var(--fg-page, var(--surface));
+}
+.ff-rust {
+  fill: var(--fg-rust);
+}
+.fs-rust {
+  stroke: var(--fg-rust);
+}
+.ff-orange {
+  fill: var(--fg-orange);
+}
+.fs-orange {
+  stroke: var(--fg-orange);
+}
+.ff-amber {
+  fill: var(--fg-amber);
+}
+.fs-amber {
+  stroke: var(--fg-amber);
+}
+.ff-green {
+  fill: var(--fg-green);
+}
+.fs-green {
+  stroke: var(--fg-green);
+}
+.ff-blue {
+  fill: var(--fg-blue);
+}
+.fs-blue {
+  stroke: var(--fg-blue);
+}
+.ff-crimson {
+  fill: var(--fg-crimson);
+}
+.fs-crimson {
+  stroke: var(--fg-crimson);
+}
+.ff-teal {
+  fill: var(--fg-teal);
+}
+.fs-teal {
+  stroke: var(--fg-teal);
+}
+.ff-purple {
+  fill: var(--fg-purple);
+}
+.fs-purple {
+  stroke: var(--fg-purple);
+}
+.xc-accent {
+  color: var(--fg-accent);
+}
+.fg-t.ff-pos {
+  fill: var(--fg-pos-t);
+}
+.xc-pos {
+  color: var(--fg-pos-t);
+}
+.xc-neg {
+  color: var(--fg-neg);
+}
+.xc-rust {
+  color: var(--fg-rust);
+}
+.fg-t.ff-orange {
+  fill: var(--fg-orange-t);
+}
+.xc-orange {
+  color: var(--fg-orange-t);
+}
+.fg-t.ff-amber {
+  fill: var(--fg-amber-t);
+}
+.xc-amber {
+  color: var(--fg-amber-t);
+}
+.fg-t.ff-green {
+  fill: var(--fg-green-t);
+}
+.xc-green {
+  color: var(--fg-green-t);
+}
+.xc-blue {
+  color: var(--fg-blue);
+}
+.xc-crimson {
+  color: var(--fg-crimson);
+}
+.xc-teal {
+  color: var(--fg-teal);
+}
+.xc-purple {
+  color: var(--fg-purple);
+}
+.fg-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fg-t {
+  font-family: -apple-system, BlinkMacSystemFont, 'IBM Plex Sans', system-ui, sans-serif;
+  stroke: none;
+}
+.fg-m {
+  font-family: 'STIX Two Text', 'Latin Modern Roman', Cambria, 'Times New Roman', serif;
+  font-style: italic;
+}
+.fg-b {
+  font-family: 'STIX Two Text', 'Latin Modern Roman', Cambria, 'Times New Roman', serif;
+  font-weight: 700;
+}
+.fg-halo {
+  paint-order: stroke;
+  stroke: var(--fg-page, var(--surface));
+  stroke-width: 3.5px;
+}
+.mv {
+  font-family: 'STIX Two Text', 'Latin Modern Roman', Cambria, 'Times New Roman', serif;
+  font-size: 1.08em;
+}

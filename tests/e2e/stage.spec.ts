@@ -23,6 +23,51 @@ async function openStage(page: Page, url: string) {
   return stage;
 }
 
+/** Where the drawing lies in a screenshot: the extents and the centre of every pixel that is not paper. */
+async function inkOf(page: Page, png: Buffer) {
+  const blank = await page.context().newPage();
+  const r = await blank.evaluate(
+    async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [img.width, img.height];
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      // the paper, read just inside the frame of the box
+      const at = (x: number, y: number) => 4 * (y * c.width + x);
+      const p = at(8, 8);
+      const box = { left: c.width, right: 0, top: c.height, bottom: 0, cx: 0, cy: 0, share: 0 };
+      let n = 0;
+      for (let y = 6; y < c.height - 6; y++)
+        for (let x = 6; x < c.width - 6; x++) {
+          const i = at(x, y);
+          if (
+            Math.abs(d[i]! - d[p]!) + Math.abs(d[i + 1]! - d[p + 1]!) + Math.abs(d[i + 2]! - d[p + 2]!) <
+            60
+          )
+            continue;
+          n++;
+          box.cx += x;
+          box.cy += y;
+          box.left = Math.min(box.left, x);
+          box.right = Math.max(box.right, x);
+          box.top = Math.min(box.top, y);
+          box.bottom = Math.max(box.bottom, y);
+        }
+      box.cx /= n;
+      box.cy /= n;
+      box.share = n / (c.width * c.height);
+      return box;
+    },
+    `data:image/png;base64,${png.toString('base64')}`,
+  );
+  await blank.close();
+  return r;
+}
+
 test.describe('topic stage', () => {
   test.skip(
     ({ isMobile }) => isMobile,
@@ -49,6 +94,68 @@ test.describe('topic stage', () => {
       await view.screenshot({ path: `${SHOTS}/${t.name}-3-turned.png` });
     });
 
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1024, height: 768 },
+  ])
+    for (const colorScheme of ['light', 'dark'] as const)
+      test(`going live moves neither the box nor the object: ${size.width}, ${colorScheme}`, async ({
+        page,
+      }) => {
+        test.slow();
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme });
+        for (const t of [TOPICS[0]!, TOPICS[1]!]) {
+          // hold the live view back until the still has been measured
+          let release = () => {};
+          const held = new Promise<void>((ok) => (release = ok));
+          await page.route(/stageApp[^/]*\.js/, async (route) => {
+            await held;
+            await route.continue();
+          });
+          await page.goto(t.url);
+          const stage = page.locator('[data-stage]').first();
+          const view = stage.locator('[data-stage-view]');
+          await view.scrollIntoViewIfNeeded();
+          await page.mouse.move(0, 0);
+          await expect(view.locator('.stage-poster svg')).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          const [box, aside] = [await view.boundingBox(), await stage.boundingBox()];
+          const still = await inkOf(page, await view.screenshot());
+          release();
+          await expect(stage).toHaveClass(/is-live/, { timeout: 30_000 });
+          await page.waitForTimeout(700);
+          expect(await view.boundingBox(), t.name).toEqual(box);
+          expect(await stage.boundingBox(), t.name).toEqual(aside);
+          await expect(view.locator('.stage-poster')).toHaveCSS('opacity', '0');
+          const live = await inkOf(page, await view.screenshot());
+          expect(still.share, t.name).toBeGreaterThan(0.02);
+          for (const k of ['left', 'right', 'top', 'bottom', 'cx', 'cy'] as const)
+            expect(Math.abs(live[k] - still[k]), `${t.name} ${k}`).toBeLessThanOrEqual(3);
+          await page.unroute(/stageApp[^/]*\.js/);
+        }
+      });
+
+  test('without WebGL the still picture stays, with a note', async ({ page }) => {
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        id: string,
+        ...rest: never[]
+      ) {
+        return /webgl/i.test(id) ? null : get.call(this, id as '2d', ...rest);
+      } as typeof get;
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TOPICS[0]!.url);
+    const stage = page.locator('[data-stage]').first();
+    await stage.locator('[data-stage-view]').hover();
+    await expect(stage.locator('[data-stage-nogl]')).toBeVisible({ timeout: 30_000 });
+    await expect(stage.locator('.stage-poster svg')).toBeVisible();
+    await expect(stage.locator('.stage-poster')).toHaveCSS('opacity', '1');
+  });
+
   test('keyboard turns, zooms and resets the view; ortho switches projection', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const stage = await openStage(page, TOPICS[1]!.url);
@@ -63,8 +170,17 @@ test.describe('topic stage', () => {
     await expect.poll(camera).toBe(before);
     const projection = () => stage.locator('[data-projection]').first().getAttribute('data-projection');
     const p0 = await projection();
-    await stage.getByRole('button', { name: 'Orthographic' }).click();
-    await expect.poll(projection).not.toBe(p0);
+    // stages open without perspective, as the drawn figures do; the switch lies in the menu
+    expect(p0).toBe('orthographic');
+    const options = stage.locator('[data-stage-menu] summary');
+    await options.focus();
+    await page.keyboard.press('Enter');
+    await stage.getByRole('button', { name: 'Perspective' }).press('Enter');
+    await expect.poll(projection).toBe('perspective');
+    // Escape closes the menu and gives the focus back
+    await page.keyboard.press('Escape');
+    await expect(stage.locator('.stage-panel')).toBeHidden();
+    await expect(options).toBeFocused();
   });
 
   test('the state follows the reading position and the step buttons', async ({ page }) => {
@@ -115,6 +231,7 @@ test.describe('topic stage', () => {
     await expect(row).toHaveAttribute('data-stage-mode', 'focus');
     await page.keyboard.press('Escape');
     await expect(row).toHaveAttribute('data-stage-mode', 'split');
+    await stage.locator('[data-stage-menu] summary').click();
     await stage.getByRole('button', { name: 'Text only' }).click();
     await expect(row).toHaveAttribute('data-stage-mode', 'text');
     await page.locator('[data-stage-show]').first().click();

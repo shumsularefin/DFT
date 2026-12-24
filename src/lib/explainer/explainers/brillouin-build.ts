@@ -3,14 +3,18 @@
 // cuts off is the first Brillouin zone: every k inside is closer to Gamma than to any other G. Its area is always
 // (2 pi)^2 over the area of the real cell; tilting the lattice from square to hexagonal turns the square zone into a
 // hexagon.
+// The plane is drawn solid: each line cuts a piece off and the piece slides away. A point k then wanders in what is left,
+// with its distance to Gamma and to the nearest other G written beside it.
 // @source S-036 (Ashcroft and Mermin: Wigner-Seitz cell of the reciprocal lattice, Bragg planes), S-050 (Kittel:
 // construction of the first Brillouin zone)
-import { fmt, labels, lines, points } from '../../viewer3d/kit';
-import type { Layer, MeshLayer, Params, Vec3 } from '../../viewer3d/types';
+import { grown, seconds, smooth } from '../../figure/board';
+import { arrow2, line, rect, text } from '../../figure/plot2d';
+import type { Prim } from '../../figure/prim';
+import { fmt } from '../../viewer3d/kit';
+import type { Params } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
 type V2 = [number, number];
-const S = 2; // drawn units per 1/Angstrom
 const TAU = 2 * Math.PI;
 
 /** Reciprocal vectors of the 2D cell a1 = (a, 0), a2 = (a cos gamma, a sin gamma): b_i . a_j = 2 pi delta_ij. */
@@ -85,69 +89,170 @@ export function area(poly: V2[]): number {
   return Math.abs(s) / 2;
 }
 
-const BOX = 2.6; // 1/Angstrom: the drawing window around Gamma
+const BOX = 2.35; // 1/Angstrom: half the height of the drawn part of the plane around Gamma
 
-function build(p: Params) {
+/** The wandering k: a slow loop that comes close to the edge of the zone (0.9 of the way out) and never leaves it. */
+export function probe(b: [V2, V2], count: number, t: number): { k: V2; near: GPoint } {
+  const gs = gList(b);
+  const a = 0.5 + 0.55 * t;
+  const d: V2 = [Math.cos(a), Math.sin(a)];
+  // distance from Gamma to the zone edge in the direction d
+  const edge = Math.min(
+    ...gs.slice(0, count).map((q) => {
+      const c = (q.g[0] * d[0] + q.g[1] * d[1]) / q.len;
+      return c > 1e-6 ? q.len / 2 / c : Infinity;
+    }),
+  );
+  const r = edge * (0.62 + 0.28 * Math.sin(0.9 * t));
+  const k: V2 = [r * d[0], r * d[1]];
+  const far = (q: GPoint) => Math.hypot(k[0] - q.g[0], k[1] - q.g[1]);
+  return { k, near: gs.reduce((m, q) => (far(q) < far(m) ? q : m)) };
+}
+
+function draw(p: Params, { W, H }: { W: number; H: number }) {
   const b = reciprocal2d(Number(p.a), Number(p.gamma));
   const count = Math.round(Number(p.lines));
-  const gs = gList(b).filter((q) => Math.abs(q.g[0]) <= BOX && Math.abs(q.g[1]) <= BOX);
-  const used = gList(b).slice(0, count);
-  const poly = zone(b, count, BOX);
-  const at = (v: V2, z = 0): Vec3 => [S * v[0], S * v[1], z];
-  const fill: MeshLayer = {
-    kind: 'mesh',
-    group: 'zone',
-    name: 'Region nearer Gamma than any G used so far',
-    positions: [at([0, 0], 0.01), ...poly.map((v) => at(v, 0.01))].flatMap((q) => [...q]),
-    indices: poly.flatMap((_, i) => [0, 1 + i, 1 + ((i + 1) % poly.length)]),
-    color: 'accent',
-    opacity: 0.35,
-  };
-  const bragg = used.map((q): [Vec3, Vec3] => {
-    const m: V2 = [q.g[0] / 2, q.g[1] / 2];
-    const d: V2 = [-q.g[1] / q.len, q.g[0] / q.len];
-    const r = 2.2;
-    return [at([m[0] - r * d[0], m[1] - r * d[1]], 0.02), at([m[0] + r * d[0], m[1] + r * d[1]], 0.02)];
-  });
-  const layers: Layer[] = [
-    points([[0, 0, 0], ...gs.map((q) => at(q.g))], 'ink', 0.14, 'g', { name: 'Reciprocal lattice points G' }),
-    lines(
-      used.map((q): [Vec3, Vec3] => [[0, 0, 0.02], at(q.g, 0.02)]),
-      'muted',
-      'spokes',
-      { name: 'From Gamma to each G used' },
-    ),
-    lines(bragg, 'neg', 'bragg', { name: 'Bragg lines, halfway to each G' }),
-    fill,
-    lines(
-      poly.map((v, i): [Vec3, Vec3] => [at(v, 0.03), at(poly[(i + 1) % poly.length]!, 0.03)]),
-      'accent',
-      'edge',
-      { name: 'Zone boundary' },
-    ),
-    labels([{ text: 'Gamma', at: [0.25, -0.35, 0.1] }], 'labels'),
+  const raw = Math.max(count, smooth(p, 'lines'));
+  const s = (H / 2 - 10) / BOX;
+  const bx = (W / 2 - 10) / s;
+  const at = (v: V2): [number, number] => [W / 2 + v[0] * s, H / 2 - v[1] * s];
+  const flat = (poly: V2[]) => poly.flatMap(at);
+  const inBox = (v: V2, m = 0.06) => Math.abs(v[0]) <= bx - m && Math.abs(v[1]) <= BOX - m;
+  const gs = gList(b);
+  const prims: Prim[] = [];
+
+  let poly: V2[] = [
+    [-bx, -BOX],
+    [bx, -BOX],
+    [bx, BOX],
+    [-bx, BOX],
   ];
-  const closed = poly.every((v) => Math.abs(v[0]) < BOX - 1e-9 && Math.abs(v[1]) < BOX - 1e-9);
+  const cuts: Prim[] = [];
+  const spokes: Prim[] = [];
+  gs.slice(0, Math.ceil(raw - 1e-9)).forEach((q, i) => {
+    const x = Math.min(1, raw - i);
+    const reach = grown(x / 0.35, 0); // the arrow to G
+    const slide = grown((x - 0.3) / 0.35, 0); // the line across it
+    const off = grown((x - 0.6) / 0.4, 0); // the piece cut off
+    const u: V2 = [q.g[0] / q.len, q.g[1] / q.len];
+    const rest = clip(poly, q.g);
+    if (off < 1) {
+      const back: V2[] = clip(
+        poly.map((v): V2 => [q.g[0] - v[0], q.g[1] - v[1]]),
+        q.g,
+      ).map((v) => [q.g[0] - v[0] + u[0] * 0.5 * off, q.g[1] - v[1] + u[1] * 0.5 * off]);
+      if (back.length > 2)
+        cuts.push({ k: 'path', p: flat(back), closed: true, fill: 'amber', op: 0.85 * (1 - off), g: 'zone' });
+    }
+    if (rest.length > 2) poly = rest;
+    const m: V2 = [q.g[0] / 2, q.g[1] / 2];
+    const r = 1.45 * slide;
+    spokes.push(
+      ...arrow2(W / 2, H / 2, ...at([q.g[0] * reach, q.g[1] * reach]), 'blue', 1.8, { g: 'spokes' }),
+    );
+    if (slide > 0) {
+      spokes.push(
+        line(
+          ...at([m[0] + r * u[1], m[1] - r * u[0]]),
+          ...at([m[0] - r * u[1], m[1] + r * u[0]]),
+          'crimson',
+          2.4,
+          {
+            g: 'bragg',
+          },
+        ),
+      );
+      // the small square that marks the right angle
+      const e = 0.11;
+      const c = (f: number, g: number): V2 => [
+        m[0] - f * e * u[0] + g * e * u[1],
+        m[1] - f * e * u[1] - g * e * u[0],
+      ];
+      spokes.push({
+        k: 'path',
+        p: flat([c(1, 0), c(1, 1), c(0, 1)]),
+        stroke: 'ink',
+        w: 1.2,
+        op: slide,
+        g: 'bragg',
+      });
+    }
+  });
+  const closed = count > 0 && poly.every((v) => inBox(v, 1e-6));
+  prims.push(
+    { k: 'path', p: flat(poly), closed: true, fill: 'amber', op: 0.85, g: 'zone' },
+    ...cuts,
+    { k: 'path', p: flat(poly), closed: true, stroke: 'ink', w: closed ? 2.2 : 1.2, g: 'edge' },
+    ...spokes,
+  );
+
+  const near: Prim[] = [];
+  if (closed && raw - count < 1e-9 && Number(p.lines) === smooth(p, 'lines')) {
+    const { k, near: q } = probe(b, count, seconds(p));
+    const [kx, ky] = at(k);
+    const [gx, gy] = at(q.g);
+    const d0 = Math.hypot(...k);
+    const d1 = Math.hypot(k[0] - q.g[0], k[1] - q.g[1]);
+    near.push(
+      line(kx, ky, gx, gy, 'purple', 2.6, { dash: [6, 4], g: 'near' }),
+      line(W / 2, H / 2, kx, ky, 'crimson', 4, { g: 'near' }),
+      { k: 'circle', x: kx, y: ky, r: 7, fill: 'crimson', stroke: 'ink', w: 1, ball: true, g: 'near' },
+      text('$*k*$', kx + (20 * k[0]) / d0, ky - (20 * k[1]) / d0 + 6, 18, {
+        anchor: 'middle',
+        fill: 'crimson',
+        halo: true,
+        g: 'near',
+      }),
+      rect(8, 8, 176, 74, { fill: 'paper', g: 'near' }),
+      text(`|$*k*$| = ${fmt(d0)}`, 16, 30, 16, { fill: 'crimson', halo: true, g: 'near' }),
+      text(`|$*k*$ − $*G*$| = ${fmt(d1)}`, 16, 52, 16, { fill: 'purple', halo: true, g: 'near' }),
+      text(d1 >= d0 ? 'Γ is the nearest point' : 'another G is nearer', 16, 74, 13, {
+        halo: true,
+        g: 'near',
+      }),
+    );
+  }
+  const used = new Set(gs.slice(0, Math.ceil(raw - 1e-9)));
+  for (const q of gs) {
+    if (!inBox(q.g)) continue;
+    const [x, y] = at(q.g);
+    prims.push({
+      k: 'circle',
+      x,
+      y,
+      r: used.has(q) ? 9 : 7.5,
+      fill: used.has(q) ? 'blue' : 'muted',
+      stroke: 'ink',
+      w: 1,
+      ball: true,
+      g: 'g',
+    });
+  }
+  const first = gs[0]!;
+  const [fx, fy] = at(first.g);
+  prims.push(
+    { k: 'circle', x: W / 2, y: H / 2, r: 9, fill: 'ink', stroke: 'ink', ball: true, g: 'g' },
+    text('$Gamma$', W / 2 - 13, H / 2 + 24, 19, { anchor: 'middle', halo: true, g: 'g' }),
+    text('$*G*$', fx + 13, fy + 22, 18, { fill: 'blue', halo: true, g: 'g' }),
+    ...near,
+  );
   const A = area(poly);
   return {
-    layers,
+    prims,
     describe:
-      `The reciprocal lattice of a cell with sides ${fmt(Number(p.a), 1)} Angstrom at ${fmt(Number(p.gamma), 0)} degrees, ` +
-      `drawn as dots around Gamma at the centre. ${count} Bragg line${count === 1 ? '' : 's'} cut the plane halfway to the nearest ` +
+      `The reciprocal lattice of a cell with sides ${fmt(Number(p.a), 1)} Å at ${fmt(Number(p.gamma), 0)} degrees, ` +
+      `drawn as balls around Gamma at the centre. ${count} Bragg line${count === 1 ? '' : 's'} cut the plane halfway to the nearest ` +
       `points. ` +
       (closed
-        ? `They close a ${poly.length}-sided region of area ${fmt(A, 3)} per square Angstrom: the first Brillouin zone.`
+        ? `They leave a solid ${poly.length}-sided region of area ${fmt(A, 3)} per square Å: the first Brillouin zone.`
         : count
           ? 'The region around Gamma is not closed yet.'
-          : 'No line is drawn yet.'),
+          : 'No line is drawn yet, so the whole plane is still filled.'),
     readouts: [
       { label: 'lines used', value: String(count) },
       { label: 'zone sides', value: closed ? String(poly.length) : 'open' },
-      { label: 'zone area', value: closed ? `${fmt(A, 3)} 1/A^2` : 'open' },
+      { label: 'zone area', value: closed ? `${fmt(A, 3)} 1/Å^2` : 'open' },
     ],
-    camera: { eye: [0, -0.01, 14] as Vec3, up: [0, 1, 0] as Vec3 },
-    bounds: { center: [0, 0, 0] as Vec3, radius: S * BOX },
-    axes: ['kx', 'ky', ''] as [string, string, string],
   };
 }
 
@@ -180,29 +285,39 @@ export const explainer: ExplainerDef = {
       max: 6,
       step: 0.1,
       value: 4,
-      unit: 'Angstrom',
+      unit: 'Å',
       digits: 1,
       physics: true,
     },
   ],
   equation: String.raw`\htmlData{term=bz}{\text{BZ}} = \{\, \mathbf{k} : |\mathbf{k}| \le |\mathbf{k} - \htmlData{term=g}{\mathbf{G}}| \text{ for every } \mathbf{G} \,\}, \qquad \htmlData{term=area}{A_{\text{BZ}} = \frac{(2\pi)^2}{A_{\text{cell}}}}`,
   terms: [
-    { id: 'g', label: 'G', meaning: 'A point of the reciprocal lattice.', groups: ['g', 'spokes'] },
+    {
+      id: 'g',
+      color: 'blue',
+      label: '$*G*$',
+      meaning: 'A point of the reciprocal lattice.',
+      groups: ['g', 'spokes'],
+    },
     {
       id: 'bz',
+      color: 'crimson',
       label: 'BZ',
       meaning:
         'The first Brillouin zone: every k closer to Gamma than to any other G. Its edges are the Bragg lines.',
-      groups: ['zone', 'edge', 'bragg'],
+      groups: ['edge', 'bragg', 'near'],
     },
     {
       id: 'area',
+      color: 'amber',
       label: 'zone area',
       meaning: 'Always (2 pi)^2 divided by the area of the real cell, whatever the shape.',
       groups: ['zone'],
     },
   ],
-  views: [{ id: 'main', title: 'Reciprocal lattice seen from above', build }],
+  views: [],
+  lead: 'plane',
+  art: [{ id: 'plane', title: 'The reciprocal lattice, cut line by line', build: draw }],
   tables: [
     {
       id: 'used',
@@ -211,13 +326,14 @@ export const explainer: ExplainerDef = {
         const b = reciprocal2d(Number(p.a), Number(p.gamma));
         const count = Math.round(Number(p.lines));
         return {
-          columns: ['G = n1 b1 + n2 b2', '|G| (1/A)', 'line at |G| / 2'],
+          columns: ['$*G* = n_1 *b*_1 + n_2 *b*_2$', '|$*G*$| (1/Å)', 'line at |$*G*$| / 2'],
           rows: gList(b)
             .slice(0, Math.max(count, 1))
             .map((q, i) => ({
               cells: [`(${q.n[0]}, ${q.n[1]})`, fmt(q.len, 3), i < count ? fmt(q.len / 2, 3) : 'next'],
               group: i === count - 1 ? 'row-new' : 'rows',
             })),
+          ...(count > 0 ? { hot: count - 1 } : {}),
           caption:
             'The reciprocal lattice points used so far, ordered by distance from Gamma, with where each Bragg line sits.',
         };
@@ -228,30 +344,30 @@ export const explainer: ExplainerDef = {
     {
       id: 'points',
       narration:
-        'Start from the reciprocal lattice: the dots G around Gamma. For a square cell they form a square grid.',
+        'Start from the reciprocal lattice: the points G around Gamma. For a square cell they form a square grid. The whole plane is still filled.',
       to: { lines: 0, gamma: 90, a: 4 },
       ms: 0,
-      hold: 1800,
+      hold: 2600,
       terms: ['g'],
     },
     {
       id: 'two',
       narration:
-        'Draw the line halfway to each of the nearest points, at right angles to it. Keep only the side that holds Gamma.',
+        'Go to a nearest point, stop halfway, and cut the plane at right angles. Everything beyond the cut is nearer to that G, so it falls away.',
       to: { lines: 2 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2200,
+      ms: 5200,
+      ease: 'linear',
+      hold: 1200,
       terms: ['g', 'bz'],
     },
     {
       id: 'square',
       narration:
-        'Four lines close a square: the first Brillouin zone. Its area is 2.467 per square Angstrom, which is (2 pi)^2 over the 16 square Angstrom cell.',
+        'Four cuts leave a square: the first Brillouin zone. Any k inside is nearer to Gamma than to every other G. Its area is 2.467 per square Å, which is (2 pi)^2 over the 16 square Å cell.',
       to: { lines: 4 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2600,
+      ms: 4400,
+      ease: 'linear',
+      hold: 6000,
       terms: ['bz', 'area'],
     },
     {
@@ -259,7 +375,9 @@ export const explainer: ExplainerDef = {
       narration:
         'Tilt the cell to 60 degrees, a hexagonal lattice, and use six lines: the zone becomes a hexagon of area 2.849, still (2 pi)^2 over the cell.',
       to: { gamma: 60, lines: 6 },
-      ms: 2800,
+      ms: 3400,
+      ease: 'out',
+      hold: 6400,
       terms: ['bz', 'area'],
     },
   ],

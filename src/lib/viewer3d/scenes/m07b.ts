@@ -40,7 +40,7 @@ export const PERF_SYSTEMS: Record<
 const BX = 8;
 const BY = 6;
 const BZ = 4;
-const GAP = 0.08;
+const GAP = 0.05;
 
 export function workInput(p: Record<string, unknown>): WorkInput {
   const sys = PERF_SYSTEMS[String(p.system)] ?? PERF_SYSTEMS.page!;
@@ -61,19 +61,112 @@ function bytes(b: number): string {
   return `${fmt(b / 1e3, 1)} kB`;
 }
 
-function pushBox(pos: number[], idx: number[], lo: Vec3, hi: Vec3): void {
-  const o = pos.length / 3;
-  for (const z of [lo[2], hi[2]])
-    for (const y of [lo[1], hi[1]]) for (const x of [lo[0], hi[0]]) pos.push(x, y, z);
-  for (const [a, b, c, d] of [
-    [0, 1, 3, 2],
-    [4, 6, 7, 5],
-    [0, 4, 5, 1],
-    [2, 3, 7, 6],
-    [0, 2, 6, 4],
-    [1, 5, 7, 3],
-  ] as const)
-    idx.push(o + a, o + b, o + c, o + a, o + c, o + d);
+export interface Tile {
+  /** Three corners: the origin of the tile and its two neighbours. */
+  o: Vec3;
+  u: Vec3;
+  v: Vec3;
+  group: number;
+  rank0: boolean;
+}
+
+/**
+ * The outside of the block of work as tiles that never overlap: one per band group, k-point and plane-wave slice that
+ * reaches the surface, with thin cuts between them. Only a skin is drawn, so no hidden part can show through. Above 16
+ * k-points neighbours of one k group share a tile, and many band groups are drawn in bundles (`bundle` to a column), so
+ * the picture stays readable.
+ */
+export function tiling(
+  npar: number,
+  groupOf: readonly number[],
+  ncore: number,
+): { tiles: Tile[]; cuts: Tile[]; bundle: number } {
+  const nk = groupOf.length;
+  const ys = [0];
+  for (let k = 1; k < nk; k++) if (nk <= 16 || groupOf[k] !== groupOf[k - 1]) ys.push(k);
+  ys.push(nk);
+  const rows = ys.length - 1;
+  let bundle = Math.max(1, npar / 16);
+  while (bundle < npar && 4 * (rows * (npar / bundle + ncore) + (npar / bundle) * ncore) > 2400) bundle *= 2;
+  // rank 0 keeps a column of its own, also when the others are bundled
+  const xs = bundle > 1 ? [0, 1] : [0];
+  for (let j = bundle; j < npar; j += bundle) xs.push(j);
+  xs.push(npar);
+  const zs = Array.from({ length: ncore + 1 }, (_, r) => r);
+  const X = xs.map((j) => (j * BX) / npar);
+  const Y = ys.map((k) => (k * BY) / nk);
+  const Z = zs.map((r) => (r * BZ) / ncore);
+  // neighbours of different k groups differ in colour, so above 16 k-points they need no cut between them
+  const uncut = (c: readonly number[]) => c === Y && nk > 16;
+  const at = (c: readonly number[], i: number, side: number) => {
+    const edge = uncut(c) || (side < 0 ? i === 0 : i === c.length - 2);
+    const gap = Math.min(GAP, (c[i + 1]! - c[i]!) * 0.15);
+    return side < 0 ? c[i]! + (edge ? 0 : gap) : c[i + 1]! - (edge ? 0 : gap);
+  };
+  const tiles: Tile[] = [];
+  const cuts: Tile[] = [];
+  // each pair of opposite faces: the axis across it, and the two axes in it, right-handed for the far face
+  const C = [X, Y, Z];
+  const size = [BX, BY, BZ];
+  for (const n of [0, 1, 2]) {
+    const [a, b] = [(n + 1) % 3, (n + 2) % 3];
+    for (const far of [false, true]) {
+      const rect = (a0: number, a1: number, b0: number, b1: number, group: number, rank0: boolean): Tile => {
+        const p = (x: number, y: number): Vec3 => {
+          const q: Vec3 = [0, 0, 0];
+          q[n] = far ? size[n]! : 0;
+          q[a] = x;
+          q[b] = y;
+          return q;
+        };
+        const [u, v] = [p(a1, b0), p(a0, b1)];
+        return { o: p(a0, b0), u: far ? u : v, v: far ? v : u, group, rank0 };
+      };
+      for (let i = 0; i + 1 < C[a]!.length; i++)
+        for (let j = 0; j + 1 < C[b]!.length; j++) {
+          const cell = [0, 0, 0];
+          cell[n] = far ? C[n]!.length - 2 : 0;
+          cell[a] = i;
+          cell[b] = j;
+          const group = groupOf[ys[cell[1]!]!]!;
+          tiles.push(
+            rect(
+              at(C[a]!, i, -1),
+              at(C[a]!, i, 1),
+              at(C[b]!, j, -1),
+              at(C[b]!, j, 1),
+              group,
+              cell[0] === 0 && cell[2] === 0 && group === 0,
+            ),
+          );
+        }
+      for (let i = 0; !uncut(C[a]!) && i + 2 < C[a]!.length; i++)
+        cuts.push(rect(at(C[a]!, i, 1), at(C[a]!, i + 1, -1), 0, size[b]!, -1, false));
+      for (let j = 0; !uncut(C[b]!) && j + 2 < C[b]!.length; j++)
+        cuts.push(rect(0, size[a]!, at(C[b]!, j, 1), at(C[b]!, j + 1, -1), -1, false));
+    }
+  }
+  return { tiles, cuts, bundle };
+}
+
+function tileLayer(tiles: readonly Tile[], color: string, group: string, name: string): Layer {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (const { o, u, v } of tiles) {
+    const n = positions.length / 3;
+    positions.push(...o, ...u, ...v, u[0] + v[0] - o[0], u[1] + v[1] - o[1], u[2] + v[2] - o[2]);
+    indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+  }
+  return {
+    kind: 'mesh',
+    group,
+    name,
+    positions,
+    indices,
+    color: color as Color,
+    outline: false,
+    solid: true,
+  };
 }
 
 function boxEdges(lo: Vec3, hi: Vec3): [Vec3, Vec3][] {
@@ -85,6 +178,7 @@ function boxEdges(lo: Vec3, hi: Vec3): [Vec3, Vec3][] {
 
 const parallel: SceneDef = {
   id: 'm07b-parallel',
+  context: ['cuts'],
   title: 'How the work is split over ranks',
   badge: 'toy-model',
   sources: ['S-041', 'S-019', 'S-165'],
@@ -167,42 +261,23 @@ const parallel: SceneDef = {
       };
     }
     // the real bands fill x up to nbands / nbandsUsed of the block; the rest is the padding VASP adds
-    const dxBand = BX / L.npar;
     const dyK = BY / w.nk;
-    const dzPw = BZ / w.ncore;
-    const many = w.nk * L.npar * w.ncore > 600;
+    const groupOf = Array.from({ length: w.nk }, (_, k) => L.kOfGroup.findIndex((ks) => ks.includes(k)));
+    const t3 = tiling(L.npar, groupOf, w.ncore);
     L.kOfGroup.forEach((ks, g) => {
-      if (!ks.length) return;
-      const pos: number[] = [];
-      const idx: number[] = [];
-      for (const k of ks)
-        for (let j = 0; j < L.npar; j++)
-          for (let r = 0; r < w.ncore; r++) {
-            const gx = Math.min(GAP, dxBand * 0.15);
-            const gy = Math.min(GAP, dyK * 0.15);
-            const gz = Math.min(GAP, dzPw * 0.15);
-            pushBox(
-              pos,
-              idx,
-              [j * dxBand + gx, k * dyK + gy, r * dzPw + gz],
-              [(j + 1) * dxBand - gx, (k + 1) * dyK - gy, (r + 1) * dzPw - gz],
-            );
-          }
-      layers.push({
-        kind: 'mesh',
-        group: 'blocks',
-        name: `k group ${g + 1}: ${ks.length} k-points`,
-        positions: pos,
-        indices: idx,
-        color: `c${g % 8}` as Color,
-        opacity: 0.85,
-        edges: !many,
-      });
+      const mine = t3.tiles.filter((t) => t.group === g && !t.rank0);
+      if (!mine.length) return;
+      layers.push(tileLayer(mine, `c${g % 8}`, 'blocks', `k group ${g + 1}: ${ks.length} k-points`));
     });
-    // rank 0: band group 1, plane-wave slice 1, every k-point of k group 1
-    const r0: [Vec3, Vec3][] = [];
-    for (const k of L.kOfGroup[0]!) r0.push(...boxEdges([0, k * dyK, 0], [dxBand, (k + 1) * dyK, dzPw]));
-    layers.push(lines(r0, 'ink', 'rank0', { name: 'What rank 0 holds', tube: 0.03 }));
+    layers.push(
+      tileLayer(t3.cuts, 'paper', 'cuts', 'Cuts between ranks'),
+      tileLayer(
+        t3.tiles.filter((t) => t.rank0),
+        'ink',
+        'rank0',
+        'Rank 0: first bands and plane waves of k group 1',
+      ),
+    );
     if (L.nbandsUsed > w.nbands) {
       const x0 = (BX * w.nbands) / L.nbandsUsed;
       layers.push(
@@ -215,13 +290,14 @@ const parallel: SceneDef = {
     const items = L.kOfGroup.flatMap((ks, g) =>
       ks.length ? [{ text: `k group ${g + 1}`, at: [BX + 0.5, (ks[0]! + 0.5) * dyK, BZ] as Vec3 }] : [],
     );
-    items.push({ text: 'rank 0', at: [dxBand / 2, -0.5, dzPw + 0.3] });
+    items.push({ text: 'rank 0', at: [BX / L.npar / 2, -0.5, BZ / w.ncore + 0.3] });
     layers.push(labels(items, 'labels'), ...axes);
 
     const t = toySpeedup(w, L, s);
     const idle = L.idleGroups ? `, ${L.idleGroups} k group${L.idleGroups > 1 ? 's' : ''} idle` : '';
     const describe =
       `${w.ranks} ranks on ${Number(p.nodes)} node${Number(p.nodes) > 1 ? 's' : ''} split the work into ${w.kpar} k group${w.kpar > 1 ? 's' : ''} of ${L.groupRanks} ranks${idle}; each k group has ${L.npar} band group${L.npar > 1 ? 's' : ''} (NPAR) of NCORE = ${w.ncore} rank${w.ncore > 1 ? 's' : ''}, so every block is ${L.bandsPerGroup} band${L.bandsPerGroup > 1 ? 's' : ''} by ${L.pwPerRank} plane waves for one k-point. ` +
+      `${t3.bundle > 1 ? `Each column drawn stands for ${t3.bundle} band groups. ` : ''}` +
       `NBANDS ${L.nbandsUsed === w.nbands ? `stays at ${w.nbands}` : `is rounded up from ${w.nbands} to ${L.nbandsUsed}`}; wavefunctions take ${bytes(L.totalBytes)} in all and at most ${bytes(L.perRankBytes)} on one rank, with ${w.kpar} cop${w.kpar > 1 ? 'ies' : 'y'} of the shared arrays. ` +
       `Toy speed-up ${fmt(t.speedup, 1)} times, efficiency ${fmt(t.efficiency * 100, 0)} percent at serial fraction ${fmt(s, 2)}.`;
     return {

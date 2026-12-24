@@ -2,72 +2,131 @@
    Pages compose the shared classes in components.css (.card-h, .tile, .bar, .opt, .grid, .split);
    this file only holds their layout and scoped restyles of existing markup. */
 
-/* ---------- Handbook topic: Modules tree on the left, the article on the right ---------- */
+/* ---------- Handbook topic and Workflow step (M18, D-182): a slim reading bar, then the text with its picture. The list
+   of topics is shut by default and opens beside the text; very wide screens have room for it and show it. ---------- */
 .handbook-layout {
+  --hb-bar-h: 2.75rem;
+  --hb-top: calc(var(--topbar-h) + var(--hb-bar-h));
   display: grid;
-  gap: var(--space-4);
+  grid-template: var(--hb-bar-h) auto / auto minmax(0, 1fr);
+  row-gap: var(--space-5);
   align-items: start;
 }
-@media (min-width: 64rem) {
-  .handbook-layout {
-    grid-template-columns: 18.75rem minmax(0, 1fr);
-  }
-  .hb-rail {
-    position: sticky;
-    top: calc(var(--topbar-h) + var(--space-5));
-    max-height: calc(100vh - var(--topbar-h) - var(--statusbar-h) - 2 * var(--space-5));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
+main .handbook-layout.container {
+  padding-top: 0;
 }
-/* Wide screens: "On this page" moves to its own right column, so the article sits between two rails
-   instead of leaving the right side of the page empty. */
-@media (min-width: 100rem) {
-  .handbook-layout {
-    grid-template-columns: 18.75rem minmax(0, 1fr) 15rem;
-  }
-  .handbook-layout > .hb-rail {
-    display: contents;
-  }
-  .hb-rail > * {
-    grid-row: 1;
-    position: sticky;
-    top: calc(var(--topbar-h) + var(--space-5));
-    max-height: calc(100vh - var(--topbar-h) - var(--statusbar-h) - 2 * var(--space-5));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-  .hb-rail > .sidebar {
-    grid-column: 1;
-  }
-  .hb-rail > :not(.sidebar) {
-    grid-column: 3;
-  }
-  .handbook-layout > .handbook-main {
-    grid-column: 2;
-    grid-row: 1;
-  }
+/* the bar spans both rows, so it can stay in view for the whole page */
+.hb-bar {
+  position: sticky;
+  z-index: 20;
+  top: var(--topbar-h);
+  grid-area: 1 / 1 / 3 / 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: var(--hb-bar-h);
+  margin-inline: calc(-1 * var(--space-5));
+  padding-inline: var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.hb-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--step--1);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hb-toggle:hover,
+.hb-toggle[aria-expanded='true'] {
+  background: var(--accent-soft);
+}
+.hb-toggle svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
 }
 .hb-rail {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
+  position: sticky;
+  top: calc(var(--hb-top) + var(--space-4));
+  grid-area: 2 / 1;
+  width: 16.5rem;
+  max-height: calc(100vh - var(--hb-top) - var(--statusbar-h) - 2 * var(--space-4));
+  margin-right: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-/* The page's own rail cards ("On this page", a Workflow step's "Learn why" and "Tools") sit in one column, so on wide
-   screens they stack in the right rail instead of sharing its first grid row and drawing over each other. */
-.hb-aside {
-  display: grid;
-  gap: var(--space-4);
-  align-content: start;
-  min-width: 0;
+.js[data-rail='closed'] .hb-rail {
+  display: none;
+}
+@media (max-width: 104.99rem) {
+  .js:not([data-rail='open']) .hb-rail {
+    display: none;
+  }
+}
+.handbook-layout > .handbook-main {
+  /* what sticks inside the page (the 3D view, a section reached by its link) clears the bar as well */
+  --topbar-h: var(--hb-top);
+  grid-area: 2 / 2;
+}
+/* a narrow window (the site is made for 1024 px and up): the list stacks over the text */
+@media (max-width: 63.99rem) {
+  .handbook-layout {
+    grid-template: var(--hb-bar-h) auto auto / 0 minmax(0, 1fr);
+  }
+  .hb-bar {
+    grid-row-end: 4;
+  }
+  .hb-rail {
+    position: static;
+    grid-area: 2 / 2;
+    width: auto;
+    margin: 0;
+  }
+  .handbook-layout > .handbook-main {
+    grid-area: 3 / 2;
+  }
+}
+@media print {
+  .hb-bar,
+  .handbook-layout > .hb-rail {
+    display: none;
+  }
+}
+/* The text column is about 75 characters wide; the picture takes the rest, more of it the wider the window is. The
+   splitter overrides it. */
+.topic-row {
+  --stage-w: max(45%, 100% - 42rem);
+}
+@media (max-width: 79.99rem) {
+  /* one column: title, picture, text */
+  .topic-row[data-stage-row]:not([data-stage-mode='text']) > .topic-text {
+    display: contents;
+  }
+  .topic-row > .topic-text > .topic-head {
+    order: -2;
+  }
 }
 .handbook-main {
   min-width: 0;
 }
 .handbook-main > .breadcrumbs ol {
-  margin-top: 0;
+  margin: 0 0 var(--space-3);
+}
+/* the button that brings the 3D view back takes no room while the view is shown */
+.stage-show:has(> [hidden]) {
+  display: none;
 }
 .handbook-main > .breadcrumbs a {
   min-height: 0;
@@ -132,36 +191,40 @@
   color: var(--text-muted);
 }
 
-/* "On this page": a small numbered card under the tree */
-.toc ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-width: none;
-  counter-reset: toc;
+/* "On this page": one line in the reading bar; the section being read is marked and kept in view */
+.toc {
+  min-width: 0;
 }
-.toc li {
-  counter-increment: toc;
+.toc ol {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 2rem 4px 4px;
+  list-style: none;
+  overflow-x: auto;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+  scrollbar-width: none;
 }
 .toc a {
   display: flex;
-  gap: var(--space-2);
-  padding: 0.25rem 0.625rem;
-  font-size: var(--step--1);
-  color: var(--text-muted);
-  text-decoration: none;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
   border-radius: var(--radius);
-}
-.toc a::before {
-  content: counter(toc) / '';
-  min-width: 1.1em;
-  font-family: var(--font-mono);
   color: var(--text-muted);
-  opacity: 0.7;
+  font-size: var(--step--1);
+  text-decoration: none;
+  white-space: nowrap;
 }
 .toc a:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.toc a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--accent);
+  border-radius: 0;
 }
 
 /* Header row: title and summary left, Mark complete right */
@@ -171,12 +234,15 @@
 }
 .topic-head h1 {
   margin: 0;
+  font-size: 1.75rem;
 }
 .topic-head .topic-summary {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
 }
 .topic-head .topic-meta {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--step--1);
   color: var(--text-muted);
 }
@@ -186,11 +252,20 @@
   background: var(--ok-soft);
 }
 
-/* The article: every anatomy section is a card with a title row */
+/* The article: every anatomy section is a card with a title row, in reading size */
 .topic .prose {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   max-width: none;
+  font-size: var(--step-1);
+  line-height: 1.65;
+}
+.topic-section.card {
+  padding: var(--space-5);
+}
+.topic-section :is(h3, h4) {
+  margin-top: var(--space-5);
+  font-size: 1rem;
 }
 .topic .prose > :not(.topic-section) {
   margin: 0;
@@ -202,7 +277,7 @@
 }
 main .topic-section > h2.card-h {
   margin: 0 0 var(--space-3);
-  font-size: 1rem;
+  font-size: var(--step-3);
 }
 .topic-section > :last-child {
   margin-bottom: 0;
@@ -244,6 +319,7 @@ main .topic-section > h2.card-h {
   }
 }
 .cite-list {
+  overflow-wrap: anywhere;
   padding-left: var(--space-5);
 }
 
@@ -338,8 +414,21 @@ main .topic-section > h2.card-h {
 .learn-page .page-h {
   margin-bottom: var(--space-4);
 }
+.learn-page .page-h h1 {
+  font-size: 1.75rem;
+}
 .learn-page .page-h h1 ~ p {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
+  font-size: 1rem;
+}
+/* a side road offered before the main one: one line and its button */
+.track-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--step-0);
 }
 .learn-page .card > :last-child {
   margin-bottom: 0;
@@ -426,6 +515,9 @@ main .topic-section > h2.card-h {
 }
 
 /* ---------- Learn track (M17.8) ---------- */
+.track-page .track-station > p {
+  font-size: var(--step-1);
+}
 .track-kicker {
   margin: 0;
   font-size: 0.875rem;
@@ -443,6 +535,10 @@ main .topic-section > h2.card-h {
 }
 .track-station {
   margin-bottom: var(--space-8);
+  scroll-margin-top: calc(var(--topbar-h) + var(--space-4));
+}
+.track-station > h2 {
+  font-size: var(--step-3);
 }
 .track-n {
   display: inline-grid;

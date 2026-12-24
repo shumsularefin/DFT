@@ -15,7 +15,11 @@ const escAttr = (s: string) =>
 export const plainTex = (tex: string): string => tex.replace(TAG, '');
 
 /** MathML of the equation with `data-term` on every tagged term. Throws on a TeX error, so a broken equation fails the build. */
-export function renderEquation(tex: string, labels: Record<string, string> = {}): string {
+export function renderEquation(
+  tex: string,
+  labels: Record<string, string> = {},
+  tones: Record<string, string | undefined> = {},
+): string {
   const ids: string[] = [];
   const swapped = tex.replace(TAG, (_m, id: string) => {
     ids.push(id);
@@ -29,7 +33,9 @@ export function renderEquation(tex: string, labels: Record<string, string> = {})
   });
   ids.forEach((id, i) => {
     const label = labels[id] ? ` title="${escAttr(labels[id])}"` : '';
-    html = html.split(`mathcolor="${sentinel(i)}"`).join(`data-term="${id}" class="xp-term"${label}`);
+    html = html
+      .split(`mathcolor="${sentinel(i)}"`)
+      .join(`data-term="${id}" class="xp-term${tones[id] ? ` xc-${tones[id]}` : ''}"${label}`);
   });
   // the annotation carries the TeX a reader copies: give it without sentinels or tags
   html = html.replace(

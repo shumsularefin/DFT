@@ -6,14 +6,18 @@
 // Kronig-Penney model), S-031 (hbar^2 / 2m in eV Angstrom^2)
 import { HBAR2_OVER_2M_EV_A2 } from '../../physics/constants';
 import { basisIndices, fourier, jacobiEigenvalues, type Potential1D } from '../../physics/kp1d';
-import { fmt, labels, lines, points } from '../../viewer3d/kit';
-import type { Layer, Params, Vec3 } from '../../viewer3d/types';
+import { grown, seconds, smooth } from '../../figure/board';
+import { line, rect, text } from '../../figure/plot2d';
+import type { Prim } from '../../figure/prim';
+import { fmt } from '../../viewer3d/kit';
+import type { Params } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
 export const A = 3; // period, Angstrom
 export const POT: Potential1D = { kind: 'kronig-penney', v0: 12, width: 1 };
-const STEP = 0.9; // drawn spacing of the grid
-const LEVELS = 4;
+const LEVELS = 3;
+const POT_WIDTH = 1; // the barrier width of POT, Angstrom
+const G1 = (2 * Math.PI) / A;
 
 export interface Hamiltonian {
   js: number[];
@@ -24,8 +28,9 @@ export interface Hamiltonian {
   T: number[];
 }
 
-/** The plane-wave Hamiltonian at k = 0 for a cutoff, with or without the potential. */
-export function hamiltonian(encut: number, withV = true): Hamiltonian {
+/** The plane-wave Hamiltonian at k = 0 for a cutoff, with the potential at full strength, a part of it, or none. */
+export function hamiltonian(encut: number, withV: boolean | number = true): Hamiltonian {
+  const strength = Number(withV);
   const js = basisIndices(A, 0, encut);
   const n = js.length;
   const g1 = (2 * Math.PI) / A;
@@ -33,91 +38,233 @@ export function hamiltonian(encut: number, withV = true): Hamiltonian {
   const T = js.map((j) => HBAR2_OVER_2M_EV_A2 * (j * g1) ** 2);
   for (let r = 0; r < n; r++)
     for (let c = 0; c < n; c++)
-      H[r * n + c] = (r === c ? T[r]! : 0) + (withV ? fourier(POT, A, js[r]! - js[c]!) : 0);
+      H[r * n + c] = (r === c ? T[r]! : 0) + strength * fourier(POT, A, js[r]! - js[c]!);
   return { js, n, H, T };
 }
 
 export const levels = (h: Hamiltonian): number[] => jacobiEigenvalues(h.H, h.n);
 
-/** Drawn height of an entry: square root of its size, keeping its sign, so 400 eV and 2 eV both stay readable. */
-const zOf = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v)) * 0.25;
+/** The table is a square of this side and corner, in panel pixels. */
+const SIDE = 296;
+const LEFT = 62;
+const TOP = 74;
 
-function build(p: Params) {
+/** How far plane wave j has come in: its row and column open up just after the cutoff passes its kinetic energy. */
+const opened = (encut: number, j: number) =>
+  j === 0 ? 1 : grown((Math.sqrt(encut / HBAR2_OVER_2M_EV_A2) / G1 - Math.abs(j)) * 5, 0);
+
+/**
+ * The window drawn beside the table, two periods from x = -a/2: position u runs from 0 to 1. The barriers are centred on
+ * x = 0 and x = a, as in the Fourier components V(G - G') of the table, so they sit on the crests of cos(G x).
+ */
+const xAt = (u: number) => (2 * u - 0.5) * A;
+export const waveAt = (j: number, u: number) => Math.cos(j * G1 * xAt(u));
+export const barrierAt = (u: number) => {
+  const x = xAt(u);
+  return Math.abs(x - A * Math.round(x / A)) <= POT_WIDTH / 2 ? POT.v0 : 0;
+};
+
+function draw(p: Params) {
   const encut = Number(p.encut);
-  const fill = Math.round(Number(p.fill));
+  const fill = Number(p.fill);
+  const f = smooth(p, 'fill');
   const h = hamiltonian(encut);
-  const off = (h.n - 1) / 2;
-  const at = (r: number, c: number, z: number): Vec3 => [(c - off) * STEP, (off - r) * STEP, z];
-  const diag: [Vec3, Vec3][] = [];
-  const offd: [Vec3, Vec3][] = [];
-  const dTops: Vec3[] = [];
-  const oTops: Vec3[] = [];
-  for (let r = 0; r < h.n; r++)
-    for (let c = 0; c < h.n; c++) {
-      const v = r === c ? (fill >= 2 ? h.H[r * h.n + c]! : h.T[r]!) : h.H[r * h.n + c]!;
-      if (r === c && fill >= 1) {
-        diag.push([at(r, c, 0), at(r, c, zOf(v))]);
-        dTops.push(at(r, c, zOf(v)));
-      }
-      if (r !== c && fill >= 2 && Math.abs(v) > 1e-9) {
-        offd.push([at(r, c, 0), at(r, c, zOf(v))]);
-        oTops.push(at(r, c, zOf(v)));
-      }
-    }
-  const grid: [Vec3, Vec3][] = [];
-  for (let i = 0; i <= h.n; i++) {
-    const u = (i - off - 0.5) * STEP;
-    grid.push([
-      [u, -(off + 0.5) * STEP, 0],
-      [u, (off + 0.5) * STEP, 0],
-    ]);
-    grid.push([
-      [-(off + 0.5) * STEP, u, 0],
-      [(off + 0.5) * STEP, u, 0],
-    ]);
+  const n = h.n;
+  const w = h.js.map((j) => opened(encut, j));
+  const unit = SIDE / w.reduce((a, b) => a + b, 0);
+  const edge = [0];
+  for (const v of w) edge.push(edge[edge.length - 1]! + v * unit);
+  const nPairs = n * n - n;
+
+  // the entries arrive one at a time; the frame sits on the newest, and walks over the table while a step is held
+  let k = 0;
+  const done: { r: number; c: number; on: number }[] = [];
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      done.push({ r, c, on: r === c ? grown(f * n, r) : grown((f - 1) * nPairs, k++) });
+  const moving = (f > 0 && f < 1) || (f > 1 && f < 2);
+  const ready = done.filter((q) => (f > 0 && f <= 1 ? q.r === q.c : true) && (!moving || q.on > 0));
+  const hot = moving ? ready.reduce((a, b) => (b.on < 1 || a.on === 1 ? b : a)) : undefined;
+  const last = ready.filter((q) => q.on < 1).pop() ?? ready[ready.length - 1]!;
+  const act = hot ? last : ready[Math.floor(seconds(p) / 1.5) % ready.length]!;
+
+  const out: Prim[] = [];
+  const size = Math.min(20, unit * 0.37);
+  const peak = Math.sqrt(h.T[0]!);
+  for (const { r, c, on } of done) {
+    const x = LEFT + edge[c]!;
+    const y = TOP + edge[r]!;
+    const cw = edge[c + 1]! - edge[c]!;
+    const ch = edge[r + 1]! - edge[r]!;
+    const diag = r === c;
+    const g = diag ? 'diag' : 'offdiag';
+    const v = diag ? (f > 1 ? h.H[r * n + c]! : h.T[r]!) : h.H[r * n + c]!;
+    const strength = diag
+      ? 0.25 + 0.6 * (Math.sqrt(h.T[r]!) / peak)
+      : 0.12 + 0.17 * Math.min(4.5, Math.abs(v));
+    out.push(rect(x, y, cw, ch, { fill: diag ? 'purple' : 'amber', op: strength * on, g }));
+    out.push(rect(x, y, cw, ch, { stroke: 'muted', w: 0.8, g: 'grid' }));
+    if (on > 0.05 && cw > 14 && ch > 14)
+      out.push(
+        text(
+          fmt(v, n <= 3 ? 2 : n >= 7 && Math.abs(v) >= 10 ? 0 : 1),
+          x + cw / 2,
+          y + ch / 2 + size * 0.35,
+          size,
+          {
+            anchor: 'middle',
+            weight: diag ? 600 : 400,
+            ...(diag && strength > 0.6 ? { fill: 'paper' as const } : {}),
+            op: on,
+            g,
+          },
+        ),
+      );
   }
-  const layers: Layer[] = [
-    lines(grid, 'muted', 'grid', { name: `A ${h.n} by ${h.n} grid: one row and column per plane wave` }),
-    ...(dTops.length
-      ? [
-          lines(diag, 'accent', 'diag', { name: 'Diagonal: kinetic energy of each plane wave' }),
-          points(dTops, 'accent', 0.16, 'diag', { name: 'Diagonal entries' }),
-        ]
-      : []),
-    ...(oTops.length
-      ? [
-          lines(offd, 'neg', 'offdiag', { name: 'Off the diagonal: the potential couples G and G prime' }),
-          points(oTops, 'neg', 0.11, 'offdiag', { name: 'Off-diagonal entries' }),
-        ]
-      : []),
-    labels(
-      [
-        { text: 'G', at: [0, (off + 1.2) * STEP, 0] },
-        { text: "G'", at: [-(off + 1.3) * STEP, 0, 0] },
-      ],
-      'labels',
-    ),
-  ];
+  // the names of the rows and columns, and the cutoff that sets their number
+  h.js.forEach((j, i) => {
+    const m = (edge[i]! + edge[i + 1]!) / 2;
+    const name = fmt(j, 0).replace('-', '−');
+    out.push(
+      text(name, LEFT + m, TOP - 10, 14, { anchor: 'middle', weight: act.c === i ? 600 : 400, op: w[i]! }),
+      text(name, LEFT - 12, TOP + m + 5, 14, { anchor: 'end', weight: act.r === i ? 600 : 400, op: w[i]! }),
+    );
+  });
+  out.push(
+    text("column $G'$ (in 2 $pi$/$a$)", LEFT + SIDE / 2, TOP - 32, 15, { anchor: 'middle' }),
+    text('row', 20, TOP + SIDE / 2 - 8, 15, { anchor: 'middle' }),
+    text('$G$', 20, TOP + SIDE / 2 + 10, 15, { anchor: 'middle' }),
+    rect(LEFT, TOP, SIDE, SIDE, { stroke: 'crimson', w: 3, g: 'cutoff' }),
+    text(`$E_cut$ = ${fmt(encut, 0)} eV: ${n} plane waves`, LEFT + SIDE / 2, TOP + SIDE + 20, 15, {
+      anchor: 'middle',
+      fill: 'crimson',
+      g: 'cutoff',
+    }),
+  );
+  const ax = LEFT + edge[act.c]!;
+  const ay = TOP + edge[act.r]!;
+  const aw = edge[act.c + 1]! - edge[act.c]!;
+  const ah = edge[act.r + 1]! - edge[act.r]!;
+  out.push(rect(ax, ay, aw, ah, { stroke: 'ink', w: 3.4 }));
+
+  // beside the table: how the framed entry is made, one row wave, the barriers, one column wave
+  const X0 = 392;
+  const PW = 194;
+  const wave = (j: number, y: number, name: string) => {
+    const pts: number[] = [];
+    for (let i = 0; i <= 96; i++) {
+      const u = i / 96;
+      pts.push(X0 + u * PW, y - 17 * waveAt(j, u));
+    }
+    out.push(
+      { k: 'path', p: [X0, y, ...pts, X0 + PW, y], closed: true, fill: 'orange', op: 0.35, g: 'waves' },
+      { k: 'path', p: pts, stroke: 'orange', w: 2.6, g: 'waves' },
+      line(X0, y, X0 + PW, y, 'ink', 0.9, { g: 'waves' }),
+      text(`${name} = ${fmt(j, 0).replace('-', '−')}`, X0, y - 25, 14, { g: 'waves' }),
+    );
+  };
+  const [jr, jc] = [h.js[act.r]!, h.js[act.c]!];
+  wave(jr, 92, 'row wave, $G$');
+  wave(jc, 250, "column wave, $G'$");
+  const by = 184;
+  for (const q of [0, 1]) {
+    const x = X0 + (PW / 2) * (q + 0.5) - (PW / 12) * POT_WIDTH;
+    out.push(
+      rect(x, by - 34, (PW / 6) * POT_WIDTH, 34, { fill: 'amber', stroke: 'ink', w: 1.1, g: 'offdiag' }),
+    );
+  }
+  out.push(
+    line(X0, by, X0 + PW, by, 'ink', 1.4, { g: 'offdiag' }),
+    text('barriers, $V(x)$', X0, by - 41, 14, { g: 'offdiag' }),
+  );
+  const isDiag = act.r === act.c;
+  const T = isDiag ? h.T[act.r]! : 0;
+  const V = h.H[act.r * n + act.c]! - T;
+  const row = (
+    y: number,
+    name: string,
+    v: string,
+    tone: 'purple' | 'amber' | 'ink',
+    g: string,
+    op: number,
+  ) => {
+    out.push(
+      rect(X0, y, PW, 25, { fill: tone === 'ink' ? 'paper' : tone, op: 0.28 * op, g }),
+      text(name, X0 + 7, y + 17.5, 14, { op, g }),
+      text(v, X0 + PW - 7, y + 17.5, 14, { anchor: 'end', weight: 600, op, g }),
+    );
+  };
+  row(290, 'kinetic', isDiag ? `${fmt(T)} eV` : '0', 'purple', 'diag', f > 0 ? 1 : 0.35);
+  row(318, `$V$(${fmt(jr - jc, 0).replace('-', '−')})`, `${fmt(V)} eV`, 'amber', 'offdiag', f > 1 ? 1 : 0.35);
+  out.push(line(X0, 348, X0 + PW, 348, 'ink', 1.4));
+  row(350, "$H_{GG'}$", f > 1 ? `${fmt(T + V)} eV` : f > 0 ? `${fmt(T)} eV` : 'empty', 'ink', 'grid', 1);
+
   const E = levels(h);
   return {
-    layers,
+    prims: out,
     describe:
-      `The Hamiltonian for ENCUT ${fmt(encut, 0)} eV: a ${h.n} by ${h.n} grid, one row and one column per plane wave. ` +
+      `The Hamiltonian for ENCUT ${fmt(encut, 0)} eV: a ${n} by ${n} table, one row and one column per plane wave. ` +
       (fill >= 1
-        ? 'Each diagonal post is the kinetic energy of one plane wave, rising quickly away from the centre. '
-        : '') +
-      (fill >= 2 ? 'The shorter posts off the diagonal are the potential coupling two plane waves. ' : '') +
-      (fill >= 3 ? `Diagonalising gives the levels; the lowest is ${fmt(E[0]!)} eV.` : '') +
-      ' Heights are drawn on a square-root scale.',
+        ? 'The purple diagonal holds the kinetic energy of each plane wave, deeper purple where it is larger. '
+        : 'It is still empty. ') +
+      (fill >= 2 ? 'The amber cells off the diagonal are the potential coupling two plane waves. ' : '') +
+      (fill >= 3 ? `Diagonalising gives the levels; the lowest is ${fmt(E[0]!)} eV. ` : '') +
+      'A frame walks over the cells; beside the table are the two waves and the barriers that make the framed entry.',
     readouts: [
-      { label: 'plane waves', value: String(h.n) },
-      { label: 'matrix entries', value: String(h.n * h.n) },
+      { label: 'plane waves', value: String(n) },
+      { label: 'matrix entries', value: String(n * n) },
       { label: 'lowest level', value: fill >= 3 ? `${fmt(E[0]!)} eV` : 'not yet' },
     ],
-    camera: { eye: [7, -9, 8] as Vec3, up: [0, 0, 1] as Vec3 },
-    bounds: { center: [0, 0, 1.5] as Vec3, radius: Math.max(4.5, h.n * STEP * 0.75) },
-    axes: ['G', "G'", 'H'] as [string, string, string],
   };
+}
+
+/** Levels as solid bars: without the potential, and with the part of it switched on so far. */
+function drawLevels(p: Params, { H }: { W: number; H: number }) {
+  const encut = Number(p.encut);
+  const on = Math.min(1, Math.max(0, smooth(p, 'fill') - 2));
+  const free = levels(hamiltonian(encut, 0)).slice(0, LEVELS);
+  const E = levels(hamiltonian(encut, on)).slice(0, LEVELS);
+  const k = H / 200;
+  const Y = (e: number) => (178 - e * 5.6) * k;
+  const out: Prim[] = [
+    text('$E$ (eV)', 10, 18, 13),
+    text('no potential', 88, 18, 13, { anchor: 'middle' }),
+    text('with potential', 206, 18, 13, { anchor: 'middle', fill: 'purple', op: 0.4 + 0.6 * on }),
+  ];
+  free.forEach((e, i) => {
+    out.push(rect(50, Y(e) - 4, 76, 8, { fill: 'muted', stroke: 'ink', w: 1, g: 'free' }));
+    if (i !== 2) out.push(text(fmt(e, 1), 44, Y(e) + 4, 13, { anchor: 'end', g: 'free' }));
+    if (on > 0)
+      out.push(line(126, Y(e), 168, Y(E[i]!), 'purple', 1.4, { dash: [4, 3], op: on, g: 'levels' }));
+  });
+  if (on > 0)
+    E.forEach((e) =>
+      out.push(
+        rect(168, Y(e) - 4, 76, 8, {
+          fill: 'purple',
+          stroke: 'ink',
+          w: 1,
+          op: Math.min(1, on * 4),
+          g: 'levels',
+        }),
+        text(fmt(e, on < 1 ? 1 : 2), 250, Y(e) + 4, 13, { fill: 'purple', op: on, g: 'levels' }),
+      ),
+    );
+  return {
+    prims: out,
+    describe:
+      `The lowest ${LEVELS} levels at k = 0 without the potential: ${free.map((e) => fmt(e, 1)).join(', ')} eV.` +
+      (on >= 1 ? ` With it, from the diagonalised table: ${E.map((e) => fmt(e, 2)).join(', ')} eV.` : ''),
+  };
+}
+
+const lowest = new Map<number, number>();
+/** The lowest level for a cutoff; it only changes when a plane wave comes in, so one value per table size is kept. */
+export function lowestAt(encut: number): number {
+  const n = basisIndices(A, 0, encut).length;
+  let e = lowest.get(n);
+  if (e === undefined) lowest.set(n, (e = levels(hamiltonian(encut))[0]!));
+  return e;
 }
 
 export const explainer: ExplainerDef = {
@@ -126,7 +273,7 @@ export const explainer: ExplainerDef = {
   summary:
     'In plane waves the Hamiltonian is a square table: kinetic energy on the diagonal, the potential off it. Diagonalising it gives the levels.',
   badge: 'toy-model',
-  banner: 'A model: one electron in a 1D row of barriers 12 eV high, 3 Angstrom apart, at k = 0.',
+  banner: 'A model: one electron in a 1D row of barriers 12 eV high, 3 Å apart, at k = 0.',
   sources: ['S-049', 'S-050', 'S-031'],
   params: [
     { kind: 'step', id: 'fill', label: 'Fill the table', min: 0, max: 3, value: 0, physics: true },
@@ -145,89 +292,64 @@ export const explainer: ExplainerDef = {
   ],
   equation: String.raw`\htmlData{term=h}{H_{\mathbf{G}\mathbf{G}'}} = \htmlData{term=t}{\frac{\hbar^2}{2m}|\mathbf{k}+\mathbf{G}|^2\,\delta_{\mathbf{G}\mathbf{G}'}} + \htmlData{term=v}{V(\mathbf{G}-\mathbf{G}')}`,
   terms: [
-    { id: 'h', label: "H_GG'", meaning: "One entry of the table: row G, column G'.", groups: ['grid'] },
+    {
+      id: 'h',
+      color: 'crimson',
+      label: "H_GG'",
+      meaning: "One entry of the table: row G, column G'.",
+      groups: ['grid', 'cutoff', 'levels'],
+    },
     {
       id: 't',
+      color: 'purple',
       label: 'kinetic term',
       meaning: "The kinetic energy of plane wave G. Only on the diagonal, where G = G'.",
       groups: ['diag', 'free'],
     },
     {
       id: 'v',
+      color: 'amber',
       label: "V(G - G')",
       meaning: "A Fourier component of the potential: it mixes plane waves G and G'.",
-      groups: ['offdiag'],
+      groups: ['offdiag', 'waves'],
     },
   ],
-  views: [{ id: 'main', title: 'The Hamiltonian table', build }],
+  views: [],
+  lead: 'table',
+  art: [
+    { id: 'table', title: 'The Hamiltonian table', build: draw },
+    { id: 'levels', title: 'Energy levels', build: drawLevels },
+  ],
   plots: [
     {
-      id: 'levels',
-      title: 'Energy levels',
+      id: 'conv',
+      title: 'Lowest level against ENCUT',
       build(p) {
-        const fill = Math.round(Number(p.fill));
-        const h = hamiltonian(Number(p.encut));
-        const free = levels(hamiltonian(Number(p.encut), false)).slice(0, LEVELS);
-        const E = levels(h).slice(0, LEVELS);
+        const encut = Number(p.encut);
+        const now = lowestAt(encut);
         return {
-          xLabel: '',
-          yLabel: 'E (eV)',
-          xRange: [0, 1],
-          yRange: [-2, 60],
-          series: [],
+          xLabel: 'ENCUT (eV)',
+          yLabel: '$E_1$ (eV)',
+          xRange: [0, 420],
+          yRange: [2.6, 4.2],
+          series: [
+            {
+              id: 'levels',
+              label: '',
+              points: Array.from({ length: 101 }, (_, i): [number, number] => {
+                const e = 4 + 4.1 * i;
+                return [e, lowestAt(e)];
+              }),
+              color: 'purple',
+            },
+          ],
           markers: [
-            ...free.map((e, i) => ({
-              id: 'free',
-              h: e,
-              label: i ? '' : 'no potential',
-              color: 'muted' as const,
-            })),
-            ...(fill >= 3
-              ? E.map((e, i) => ({
-                  id: 'levels',
-                  h: e,
-                  label: i ? '' : 'with potential',
-                  color: 'accent' as const,
-                }))
-              : []),
+            { id: 'cutoff', x: encut, color: 'crimson' },
+            { id: 'cutoff', x: encut, y: now, label: `${fmt(now)} eV`, color: 'crimson' },
           ],
           describe:
-            `The lowest ${LEVELS} levels at k = 0 without the potential: ${free.map((e) => fmt(e, 1)).join(', ')} eV.` +
-            (fill >= 3
-              ? ` With it, from the diagonalised table: ${E.map((e) => fmt(e, 1)).join(', ')} eV.`
-              : ''),
-        };
-      },
-    },
-  ],
-  tables: [
-    {
-      id: 'entries',
-      title: 'The central entries (eV)',
-      build(p) {
-        const fill = Math.round(Number(p.fill));
-        const h = hamiltonian(Number(p.encut));
-        const mid = (h.n - 1) / 2;
-        const idx = [mid - 1, mid, mid + 1];
-        return {
-          columns: ['row G', ...idx.map((c) => String(h.js[c]))],
-          rows: idx.map((r) => ({
-            cells: [
-              String(h.js[r]),
-              ...idx.map((c) =>
-                r === c
-                  ? fill >= 1
-                    ? fmt(fill >= 2 ? h.H[r * h.n + c]! : h.T[r]!, 2)
-                    : ''
-                  : fill >= 2
-                    ? fmt(h.H[r * h.n + c]!, 2)
-                    : '',
-              ),
-            ],
-            group: 'rows',
-          })),
-          caption:
-            'The three central rows and columns, by plane-wave index (G = index times 2 pi / a). Empty entries are not filled yet.',
+            `The lowest level against ENCUT: it falls in steps, each time a pair of plane waves comes in, and flattens. ` +
+            `At ${fmt(encut, 0)} eV it is ${fmt(now)} eV.`,
         };
       },
     },
@@ -239,7 +361,7 @@ export const explainer: ExplainerDef = {
         'With ENCUT 50 eV, 3 plane waves fit inside the cutoff. The Hamiltonian is a 3 by 3 table, one row and one column for each.',
       to: { fill: 0, encut: 50 },
       ms: 0,
-      hold: 2000,
+      hold: 4500,
       terms: ['h'],
     },
     {
@@ -247,9 +369,9 @@ export const explainer: ExplainerDef = {
       narration:
         'The kinetic energy goes on the diagonal only. It grows as |G| squared, so the outer plane waves cost much more.',
       to: { fill: 1 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2200,
+      ms: 2400,
+      ease: 'linear',
+      hold: 4500,
       terms: ['t'],
     },
     {
@@ -257,9 +379,9 @@ export const explainer: ExplainerDef = {
       narration:
         "The potential fills the rest: each entry off the diagonal is one Fourier component V(G - G'), coupling two plane waves.",
       to: { fill: 2 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2200,
+      ms: 4200,
+      ease: 'linear',
+      hold: 5000,
       terms: ['v'],
     },
     {
@@ -267,9 +389,8 @@ export const explainer: ExplainerDef = {
       narration:
         'Diagonalising the table gives the levels. The lowest rises from 0 eV without the barriers to 2.88 eV with them.',
       to: { fill: 3 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2400,
+      ms: 3000,
+      hold: 3600,
       terms: ['h'],
     },
     {
@@ -277,7 +398,9 @@ export const explainer: ExplainerDef = {
       narration:
         'Raise ENCUT to 400 eV: 9 plane waves and an 81-entry table. The lowest level only moves from 2.88 to 2.84 eV: it is nearly converged.',
       to: { encut: 400 },
-      ms: 2600,
+      ms: 6000,
+      ease: 'linear',
+      hold: 5000,
       terms: ['h', 't'],
     },
   ],

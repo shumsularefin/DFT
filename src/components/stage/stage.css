@@ -23,7 +23,7 @@
 @media (min-width: 80rem) {
   .topic-row[data-stage-mode='split'],
   .topic-row[data-stage-mode='focus'] {
-    grid-template-columns: minmax(0, 1fr) 0.75rem minmax(20rem, var(--stage-w, 42%));
+    grid-template-columns: minmax(0, 1fr) 0.75rem minmax(20rem, var(--stage-w, 45%));
     gap: 0;
   }
   .topic-row .stage-col {
@@ -100,10 +100,6 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.stage-modes {
-  display: flex;
-  gap: var(--space-1);
-}
 .stage-banner {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -111,20 +107,24 @@
   background: var(--warn-soft);
   font-size: var(--step--1);
 }
+/* One size for the still and the live view: 4 to 3, never squeezed by what is above or below it (stageView.ts frames the
+   scene for exactly this box). The column scrolls when it runs out of height; the picture does not shrink. */
 .stage-view {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 18rem;
+  flex: none;
+  align-self: center;
+  width: min(100%, 60vh * 4 / 3);
   aspect-ratio: 4 / 3;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm, 0.4rem);
-  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  background: var(--surface);
   overflow: hidden;
 }
-@media (min-width: 80rem) {
-  .topic-row .stage-view {
-    aspect-ratio: auto;
-    min-height: 16rem;
-  }
+.topic-row[data-stage-mode='focus'] .stage-view {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 16rem;
+  aspect-ratio: auto;
 }
 .stage-view:focus-visible {
   outline: 3px solid var(--focus);
@@ -145,8 +145,18 @@
 .stage.is-live .stage-canvas {
   pointer-events: auto;
 }
+/* the still lies on top until the first live picture is drawn, then fades: same object, same place (stageView.ts) */
+.stage-poster {
+  z-index: 1;
+  background: var(--surface);
+  pointer-events: none;
+}
 .stage.is-live .stage-poster {
   visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 260ms ease-in-out,
+    visibility 0s 260ms;
 }
 .stage-canvas canvas.v3d-canvas {
   width: 100% !important;
@@ -157,20 +167,9 @@
 .stage-canvas canvas.v3d-canvas:active {
   cursor: grabbing;
 }
-.stage-loading {
-  position: absolute;
-  right: var(--space-2);
-  bottom: var(--space-1);
-  margin: 0;
-  font-size: var(--step--1);
-  color: var(--text-muted);
-  display: none;
-}
-.stage.is-loading .stage-loading {
-  display: block;
-}
 .stage-nogl {
   position: absolute;
+  z-index: 2;
   left: var(--space-2);
   right: var(--space-2);
   bottom: var(--space-2);
@@ -180,13 +179,127 @@
   background: var(--surface);
   border-radius: var(--radius-sm, 0.4rem);
 }
+/* One row of icon buttons; everything used less often is behind "View options". */
+.stage-bar {
+  position: relative;
+}
 .stage-toolbar,
+.stage-states,
 .stage-indices,
-.stage-states {
+.stage-play {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+}
+.stage-indices :is(select, input) {
+  height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 0.4rem);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--step--1);
+}
+.stage-icon,
+.stage-chip,
+.stage-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 0.4rem);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--step--1);
+  line-height: 1;
+  cursor: pointer;
+}
+.stage-chip,
+.stage-state {
+  border-color: var(--border);
+}
+:is(.stage-icon, .stage-chip, .stage-state):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+:is(.stage-icon, .stage-chip, .stage-state):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+:is(.stage-icon, .stage-chip)[aria-pressed='true'],
+.stage-state[aria-current='step'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.stage-state {
+  border-radius: 999px;
+}
+.stage-state:disabled {
+  cursor: default;
+}
+.stage-icon svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage-icon .is-play {
+  fill: currentColor;
+}
+.stage-icon[aria-pressed='true'] .is-play,
+.stage-icon:not([aria-pressed='true']) .is-pause {
+  display: none;
+}
+.stage-menu {
+  margin-left: auto;
+}
+.stage-menu summary {
+  list-style: none;
+}
+.stage-menu summary::-webkit-details-marker {
+  display: none;
+}
+.stage-menu[open] summary {
+  background: var(--accent-soft);
+}
+.stage-panel {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 0.25rem) 0 auto;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm, 0.4rem);
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.18);
+}
+.stage-panel fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.stage-panel legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-size: var(--step--1);
+  font-weight: 600;
 }
 .stage-axis {
   font-family: var(--font-mono);
@@ -200,34 +313,21 @@
   padding: 0;
   list-style: none;
 }
-.stage-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  padding: 0.15rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
+.stage-count {
+  margin-left: var(--space-1);
   font-size: var(--step--1);
-  cursor: pointer;
-}
-.stage-state:disabled {
-  cursor: default;
-}
-.stage-state[aria-current='step'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
   font-weight: 600;
 }
-.stage-state-n {
-  font-family: var(--font-mono);
-}
-.stage-count,
 .stage-msg,
 .stage-pick {
   font-size: var(--step--1);
   color: var(--text-muted);
+}
+.stage-pick {
+  margin: 0;
+}
+.stage-pick:empty {
+  display: none;
 }
 .stage-caption {
   margin: 0;
@@ -302,7 +402,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage-state {
+  .stage-state,
+  .stage.is-live .stage-poster {
     transition: none;
   }
 }

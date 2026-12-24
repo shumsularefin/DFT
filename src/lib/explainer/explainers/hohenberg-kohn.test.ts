@@ -1,7 +1,7 @@
 // E14 numbers: a constant shift leaves the density and raises E by the shift, different potentials give different
 // densities, and the way back recovers V - E wherever the density is not tiny.
 import { describe, expect, it } from 'vitest';
-import { invert, pair, POTENTIALS } from './hohenberg-kohn';
+import { explainer, invert, pair, POTENTIALS } from './hohenberg-kohn';
 
 describe('hohenberg-kohn numbers', () => {
   it('a constant shift: same density, E up by the shift', () => {
@@ -27,5 +27,20 @@ describe('hohenberg-kohn numbers', () => {
       for (let i = 0; i < p.n.length; i++)
         if (p.n[i]! > 1e-4 * m) expect(back[i]! + p.E).toBeCloseTo(p.V[i]!, 4);
     }
+  });
+  it('the double well gives a broad, flat top, as narrated: its dip is under 1 percent', () => {
+    const { n } = pair(3);
+    const mid = n[(n.length - 1) / 2]!;
+    const top = Math.max(...n);
+    expect(mid).toBeCloseTo(0.295, 3);
+    expect(top).toBeCloseTo(0.297, 3);
+    expect(1 - mid / top).toBeGreaterThan(0.005);
+    expect(1 - mid / top).toBeLessThan(0.01);
+    expect(explainer.beats.find((b) => b.id === 'double')!.narration).toContain('broad, flat top');
+  });
+  it('the picture says that its tall walls are cut off', () => {
+    const f = explainer.views[0]!.build({ pick: 0, shift: 0, invert: 0 });
+    const said = f.layers.flatMap((l) => (l.kind === 'labels' ? l.items.map((q) => q.text) : []));
+    expect(said).toContain('walls cut off 7.5 eV above the bottom');
   });
 });

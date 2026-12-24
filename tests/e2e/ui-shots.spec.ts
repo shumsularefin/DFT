@@ -1,7 +1,7 @@
 // Screenshots for review (no assertions): a Workflow step, a handbook topic and the previous and next buttons, at the
 // width of the owner's screenshot. Saved to test-results/stage-shots with a ui- prefix; CI uploads them and prints
 // them in a folded log group so a pull request can show them before and after a layout change.
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const SHOTS = 'test-results/stage-shots';
 const W = { width: 1650, height: 900 };
@@ -64,23 +64,19 @@ test.describe('ui shots: page width and the track explainer', () => {
     await card.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, -80));
     await page.screenshot({ path: `${SHOTS}/ui-track-1-card.png` });
-    await card.locator('[data-xp-play]').click();
-    await page.locator('[data-xp-state="live"]').waitFor({ timeout: 30_000 });
+    // the figure plays by itself once half of it is in view (M18)
+    await expect(card).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
+    await expect(card).toHaveAttribute('data-xp-playing', 'true');
     await page.waitForTimeout(1500);
     await card.screenshot({ path: `${SHOTS}/ui-track-2-opened.png` });
     await page.waitForTimeout(4000);
     await card.screenshot({ path: `${SHOTS}/ui-track-3-later.png` });
-    const view = await card.locator('.xp-own-view').evaluate((e) => {
-      const r = e.getBoundingClientRect();
-      const c = e.querySelector('canvas');
-      return {
-        w: r.width,
-        h: r.height,
-        hidden: (e as HTMLElement).hidden,
-        canvas: c ? [c.width, c.height] : null,
-      };
-    });
-    console.log('track view', JSON.stringify(view), 'beat', await card.getAttribute('data-xp-beat'));
+    const panels = await card
+      .locator('[data-xp-panel] canvas')
+      .evaluateAll((all) =>
+        all.map((c) => [(c as HTMLCanvasElement).width, (c as HTMLCanvasElement).height]),
+      );
+    console.log('track panels', JSON.stringify(panels), 'beat', await card.getAttribute('data-xp-beat'));
     console.log('track logs', JSON.stringify(logs));
   });
 });

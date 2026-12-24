@@ -860,8 +860,8 @@ const convergence: SceneDef = {
       sphereLayer([0, 0, 0], kc, {
         group: 'sphere',
         name: 'Cutoff sphere',
-        color: 'pos',
-        opacity: 0.12,
+        color: 'crimson',
+        opacity: 0.1,
         segments: 28,
       }),
       lines(cellEdges(b), 'ink', 'reciprocal', { name: 'Reciprocal cell' }),
@@ -1528,7 +1528,9 @@ export const STATIONS = [
   },
 ] as const;
 const SPACING = 9;
-const stationAt = (i: number): Vec3 => [i * SPACING, 0, i * 1.2];
+const ROW = 12;
+/** Three stations below, the last two above on the way back, so the chain fills the box instead of a thin row. */
+const stationAt = (i: number): Vec3 => (i < 3 ? [i * SPACING, 0, 0] : [(4.5 - i) * SPACING, 0, ROW]);
 
 function stationLayers(i: number, active: boolean): Layer[] {
   const op = active ? 1 : 0.35;
@@ -1628,11 +1630,12 @@ const pipeline: SceneDef = {
     const st = STATIONS[k]!;
     const layers: Layer[] = [];
     STATIONS.forEach((_, i) => layers.push(...stationLayers(i, i === k)));
-    const road: Vec3[] = [];
-    for (let i = 0; i <= 100; i++) {
-      const t = (i / 100) * (STATIONS.length - 1);
-      road.push([t * SPACING, 0, t * 1.2 - 1.2]);
-    }
+    const road: Vec3[] = [
+      [0, 0, -1.2],
+      [2.6 * SPACING, 0, -1.2],
+      [2.6 * SPACING, 0, ROW - 1.2],
+      [SPACING / 2, 0, ROW - 1.2],
+    ];
     layers.push(
       curve(road, 'muted', 'path', { name: 'The decision chain', tube: 0.08 }),
       ...STATIONS.map((_, i) =>
@@ -1649,22 +1652,33 @@ const pipeline: SceneDef = {
       ),
     );
     if (p.loops) {
-      const arc = (from: number, to: number, h: number): Vec3[] =>
-        Array.from({ length: 61 }, (_, j) => {
-          const t = j / 60;
-          const a = stationAt(from);
-          const b = stationAt(to);
-          return [a[0] + (b[0] - a[0]) * t, 1.5, a[2] + (b[2] - a[2]) * t + 6 + h * Math.sin(Math.PI * t)];
-        });
+      // each loop leaves its station and ends on top of the inputs
+      const back: [Vec3, Vec3][] = [
+        [
+          [SPACING / 2 + 2.4, -2, ROW - 1.6],
+          [SPACING - 0.8, -2, 5.4],
+        ],
+        [
+          [1.5 * SPACING - 2.4, -2, ROW - 1.6],
+          [SPACING + 0.8, -2, 5.4],
+        ],
+        [
+          [2 * SPACING - 2.4, -2, 5],
+          [SPACING + 2.4, -2, 5],
+        ],
+      ];
       layers.push(
-        curve(arc(4, 1, 5), 'neg', 'loops', { name: 'Loops back', tube: 0.06 }),
-        curve(arc(3, 1, 2.5), 'neg', 'loops', { tube: 0.06 }),
-        curve(arc(2, 1, 1.2), 'neg', 'loops', { tube: 0.06 }),
-        arrows([[SPACING + 0.4, 1.5, 7.2]], [[-0.4, 0, -0.8]], 'neg', 'loops', { head: 'open' }),
+        arrows(
+          back.map(([a]) => a),
+          back.map(([a, b]) => sub(b, a)),
+          'neg',
+          'loops',
+          { name: 'Loops back', head: 'open', thickness: 0.09 },
+        ),
         labels(
           [
-            { text: 'wide gap in a metal: back to U', at: [2.5 * SPACING, 1.5, 4 * 1.2 + 11.2] },
-            { text: 'moment flipped: back to the spin starts', at: [2 * SPACING, 1.5, 3 * 1.2 + 8.8] },
+            { text: 'wide gap in a metal: back to U', at: [0.15 * SPACING, -2, 7.2] },
+            { text: 'moment flipped: back to spins', at: [1.95 * SPACING, -2, 7.2] },
           ],
           'loops',
         ),
@@ -1674,7 +1688,7 @@ const pipeline: SceneDef = {
       `The worked example as five stations on one path, each with the LaCuO3 cell it works on (the cubic cell, and the doubled cell at the relaxation station). ` +
       `Station ${k + 1}, ${st.name}, is lit: the check done there is ${st.check}; it uses ${st.uses}. ` +
       (p.loops
-        ? 'The blue arcs above are the loops back: a moment that jumps or flips, or a wide gap in a reported metal, sends you back to the inputs. '
+        ? 'The blue arrows are the loops back: a moment that jumps or flips, or a wide gap in a reported metal, sends you back to the inputs. '
         : '') +
       'No result numbers are shown: the results come from ongoing research.';
     return {

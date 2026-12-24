@@ -5,7 +5,8 @@
 // @source S-158 (Nye: the transformation law sigma' = R sigma R^T of a second-rank tensor and its principal axes),
 // S-068 (Numerical Recipes: Jacobi rotations in the library eigen solver)
 import { matVec, rotationY, symmetricEigen3 } from '../../physics/tensor3';
-import { arrows, cellEdges, fmt, labels, lines } from '../../viewer3d/kit';
+import { solidCell } from '../../figure/shapes3d';
+import { arrows, fmt, labels, lines } from '../../viewer3d/kit';
 import type { Layer, Params, Vec3 } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
@@ -53,32 +54,67 @@ function build(p: Params) {
   const { n, t } = frame(th);
   const f = onFace(th);
   const c = n.map((v) => (v * CUBE) / 2) as Vec3;
+  const back = c.map((v) => -v) as Vec3;
+  const N = n.map((v) => v * f.normal * AK) as Vec3;
+  const S = t.map((v) => v * f.shear * AK) as Vec3;
+  const neg = (v: Vec3) => v.map((x) => -x) as Vec3;
+  // a pull points out of the face, a push into it, so a push is drawn with its tip on the face
+  const pull = f.normal >= 0;
+  const from = (q: Vec3, v: Vec3) => (pull ? q : (q.map((x, k) => x - v[k]!) as Vec3));
+  // the shear arrows lie on the near edge of the face, where they can be seen
+  const e2 = [R[0][1], R[1][1], R[2][1]].map((v) => -v! * (CUBE / 2)) as Vec3;
+  const lift = n.map((v) => v * 0.16) as Vec3;
+  const sh = (q: Vec3, k: 1 | -1, v: Vec3) => q.map((x, i) => x + e2[i]! + k * lift[i]! - v[i]! / 2) as Vec3;
   const layers: Layer[] = [
-    lines(cellEdges(cols, origin), 'ink', 'cube', { name: 'The turned cube' }),
-    arrows([c], [n.map((v) => v * f.normal * AK) as Vec3], f.normal >= 0 ? 'pos' : 'neg', 'normal', {
+    ...solidCell(cols, origin, ['green', 'green', 'teal'], 'cube', { name: 'The turned cube' }),
+    arrows([from(c, N), from(back, neg(N))], [N, neg(N)], 'crimson', 'normal', {
       name: `Normal stress on the turned face: ${fmt(f.normal)} GPa`,
-      thickness: 0.07,
+      px: 4,
     }),
+    labels(
+      [
+        {
+          text: '$sigma_n$',
+          at: c.map((v, k) => v + N[k]! * (pull ? 1 : -1) + n[k]! * 0.75) as Vec3,
+          color: 'crimson',
+          size: 19,
+        },
+      ],
+      'normal',
+    ),
   ];
   if (Math.abs(f.shear) > 0.02)
     layers.push(
-      arrows([c], [t.map((v) => v * f.shear * AK) as Vec3], 'accent', 'shear', {
+      arrows([sh(c, 1, S), sh(back, -1, neg(S))], [S, neg(S)], 'blue', 'shear', {
         name: `Shear stress on the turned face: ${fmt(f.shear)} GPa`,
-        thickness: 0.07,
+        px: 4,
       }),
+    );
+  if (Math.abs(f.shear) > 0.35)
+    layers.push(
+      labels(
+        [
+          {
+            text: '$tau$',
+            at: c.map((v, k) => v + e2[k]! + n[k]! * 0.6 + S[k]! * 0.45) as Vec3,
+            color: 'blue',
+            size: 19,
+          },
+        ],
+        'shear',
+      ),
     );
   if (p.axes === true || p.axes === 'true') {
     const e = symmetricEigen3(SIGMA);
     layers.push(
       lines(
-        e.axes.map((a) => [a.map((v) => -v * 3.2) as Vec3, a.map((v) => v * 3.2) as Vec3]),
-        'muted',
+        e.axes.map((a) => [a.map((v) => -v * 3.9) as Vec3, a.map((v) => v * 3.9) as Vec3]),
+        'ink',
         'principal',
-        { name: 'Principal axes: the eigenvectors of sigma' },
+        { dashed: true, name: 'Principal axes: the eigenvectors of sigma' },
       ),
     );
   }
-  layers.push(labels([{ text: `turned ${fmt(th, 1)} degrees`, at: [0, 0, CUBE + 0.6] }], 'labels'));
   return {
     layers,
     describe:
@@ -90,7 +126,7 @@ function build(p: Params) {
       { label: 'sigma_n', value: `${fmt(f.normal)} GPa` },
       { label: 'tau', value: `${fmt(f.shear)} GPa` },
     ],
-    camera: { eye: [3, -12, 4] as Vec3, up: [0, 0, 1] as Vec3 },
+    camera: { eye: [2.6, -12, 3.2] as Vec3, up: [0, 0, 1] as Vec3 },
     bounds: { center: [0, 0, 0] as Vec3, radius: 5 },
     axes: ['x', 'y', 'z'] as [string, string, string],
   };
@@ -123,13 +159,21 @@ export const explainer: ExplainerDef = {
   terms: [
     {
       id: 'normal',
+      color: 'crimson',
       label: 'sigma_n',
       meaning: 'The push or pull straight along the face normal.',
       groups: ['normal', 'point'],
     },
-    { id: 'shear', label: 'tau', meaning: 'The drag along the face.', groups: ['shear', 'circle'] },
+    {
+      id: 'shear',
+      color: 'blue',
+      label: 'tau',
+      meaning: 'The drag along the face.',
+      groups: ['shear', 'circle'],
+    },
     {
       id: 'eigen',
+      color: 'amber',
       label: 'principal stress',
       meaning:
         'When the traction points along the normal, the normal is an eigenvector of sigma and the shear is zero.',
@@ -153,13 +197,39 @@ export const explainer: ExplainerDef = {
         return {
           xLabel: 'sigma_n (GPa)',
           yLabel: 'tau (GPa)',
-          xRange: [-2, 3],
-          yRange: [-2.2, 2.2],
-          series: [{ id: 'circle', label: "Mohr's circle", points: ring, color: 'muted' }],
+          xRange: [-1.6, 2.6],
+          yRange: [-2, 2],
+          equal: true,
+          series: [
+            { id: 'circle', label: '', points: ring, color: 'teal', fill: true },
+            {
+              id: 'circle',
+              label: '',
+              points: [
+                [2 * centre - f.normal, -f.shear],
+                [f.normal, f.shear],
+              ],
+              color: 'ink',
+              dashed: true,
+            },
+          ],
           markers: [
-            { id: 'roots', x: centre - radius, label: `${fmt(centre - radius)} GPa`, color: 'neg' },
-            { id: 'roots', x: centre + radius, label: `${fmt(centre + radius)} GPa`, color: 'pos' },
-            { id: 'point', x: f.normal, y: f.shear, label: `${fmt(th, 1)} degrees`, color: 'accent' },
+            {
+              id: 'roots',
+              x: centre - radius,
+              y: 0,
+              label: `$sigma_2$ = ${fmt(centre - radius)}`,
+              color: 'amber',
+            },
+            {
+              id: 'roots',
+              x: centre + radius,
+              y: 0,
+              label: `$sigma_1$ = ${fmt(centre + radius)}`,
+              color: 'amber',
+            },
+            { id: 'point', x: 2 * centre - f.normal, y: -f.shear, color: 'blue' },
+            { id: 'point', x: f.normal, y: f.shear, color: 'crimson' },
           ],
           describe:
             `Mohr's circle: centre ${fmt(centre)} GPa, radius ${fmt(radius)} GPa. The face at ${fmt(th, 1)} degrees sits at ` +
@@ -176,7 +246,7 @@ export const explainer: ExplainerDef = {
         'The x face carries a pull of 2.00 GPa along its normal and a shear of -1.00 GPa along it. That is one point on the plot.',
       to: { theta: 0, axes: false },
       ms: 0,
-      hold: 2000,
+      hold: 3200,
       terms: ['normal', 'shear'],
     },
     {
@@ -184,7 +254,7 @@ export const explainer: ExplainerDef = {
       narration:
         'Turn the cube. The normal and shear arrows change together, and the point runs round a circle, twice as fast as the cube turns.',
       to: { theta: 60 },
-      ms: 3600,
+      ms: 7000,
       ease: 'linear',
       terms: ['normal', 'shear'],
     },
@@ -192,8 +262,9 @@ export const explainer: ExplainerDef = {
       id: 'principal',
       narration:
         'At 16.8 degrees the shear arrow vanishes and the point sits on the axis at 2.30 GPa. The force on this face points straight along its normal.',
-      to: { theta: 16.85 },
-      ms: 2800,
+      to: { theta: 16.845 },
+      ms: 4200,
+      hold: 2400,
       terms: ['eigen', 'normal'],
     },
     {
@@ -203,7 +274,7 @@ export const explainer: ExplainerDef = {
       to: { axes: true },
       ms: 0,
       ease: 'cut',
-      hold: 2600,
+      hold: 4600,
       terms: ['eigen'],
     },
   ],

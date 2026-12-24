@@ -16,9 +16,11 @@ An explainer ships only if all seven hold. `scripts/guard/check-explainers.mjs` 
 4. **Numbers are real.** Every value comes from a tested library in `src/lib/physics/`, `src/lib/crystal/` or a golden dataset, with `@source` ids. A drawing of an idea with no numbers carries the `illustrative` badge.
 5. **It reads without the animation.** Every beat has a plain-language narration and the scene's generated `describe()` text, rendered on the server as an ordered list, so a reader without WebGL, without JavaScript or with reduced motion gets the whole explanation.
 6. **It is operable from the keyboard.** Play, pause, previous and next beat, scrub, and term focus all work with keys; focus is visible; axe is clean.
-7. **It respects the reader.** Under `prefers-reduced-motion` beats cut instead of tween and nothing autoplays. Nothing plays until the reader presses Play.
+7. **It respects the reader.** Under `prefers-reduced-motion` beats cut instead of tween and nothing autoplays. Nothing plays until the reader presses Play. **Changed by M18 (D-182): a figure plays in place while at least half of it is in view and can be paused at any time; under reduced motion it still never starts by itself.**
 
 ## 2. Architecture
+
+> Changed by M18 (D-182): the player no longer borrows the page's stage or uses WebGL. Cards draw flat shapes with `src/lib/figure/` and play in place. The contract, timeline and bindings below still hold.
 
 ```
 src/lib/explainer/                pure, no DOM, tested in Node

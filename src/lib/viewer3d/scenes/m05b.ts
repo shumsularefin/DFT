@@ -34,7 +34,8 @@ import {
   points,
   quadLayer,
   speciesTones,
-  surfaceLayer,
+  basinLayers,
+  drape,
 } from '../kit';
 import { add, cross, dot, norm, normalize, scale, sub } from '../math';
 import { elementRadius } from './bondsTwoTone';
@@ -768,22 +769,19 @@ export const MB_POINTS = (
   return { name, x, y, e: MULLER_BROWN.energy(x, y) };
 });
 
-let mbSurface: Layer | undefined;
-function mbSurfaceLayer(): Layer {
-  mbSurface ??= surfaceLayer(
+let mbSurface: Layer[] | undefined;
+const mbSurfaceLayers = (): Layer[] =>
+  (mbSurface ??= basinLayers(
     (X, Y) => MULLER_BROWN.energy(X / MB_SCALE - 0.2, Y / MB_SCALE + 0.8),
     [toX(MB_X[0]), toX(MB_X[1])],
     [toY(MB_Y[0]), toY(MB_Y[1])],
-    84,
-    72,
-    { group: 'surface', name: 'Energy surface', colormap: 'sequential', zScale: 1 / 25, opacity: 0.92 },
-  );
-  // clip the drawn height (the values keep the true energy for the colours up to the clip)
-  const m = mbSurface as MeshLayer;
-  for (let i = 2; i < m.positions.length; i += 3) m.positions[i] = Math.min(m.positions[i]!, E_TOP / 25);
-  if (m.values) m.values = m.values.map((v) => Math.min(v, E_TOP));
-  return mbSurface;
-}
+    26,
+    E_TOP,
+    { zScale: 1 / 25, group: 'surface', name: 'Energy surface' },
+  ));
+
+/** The valley runs from back left to front right: this view looks across it and into it, so a path on its floor shows. */
+const MB_VIEW = { eye: [-0.9, -1, 3] as Vec3 };
 
 /** ISIF: what may change (S-019 page ISIF; 2, 3 and 4 also in src/data/tag-visuals.json, checked in the tests). */
 export const ISIF_DOF: Record<string, { ions: boolean; shape: boolean; volume: boolean }> = {
@@ -838,11 +836,19 @@ function relaxLandscape(p: Record<string, unknown>) {
   const steps = run.steps;
   const n = Math.min(Number(p.step), steps.length - 1);
   const cur = steps[n]!;
-  const lift = 0.12;
+  const lift = 0.24;
   const at = (q: { x: number; y: number; e: number }): Vec3 => [toX(q.x), toY(q.y), toZ(q.e) + lift];
-  const layers: Layer[] = [mbSurfaceLayer()];
+  const layers: Layer[] = [...mbSurfaceLayers()];
   const path = steps.slice(0, n + 1).map(at);
-  if (path.length >= 2) layers.push(curve(path, 'accent', 'path', { name: 'Path of the ball', tube: 0.05 }));
+  if (path.length >= 2)
+    layers.push(
+      curve(
+        drape(path, (X, Y) => toZ(MULLER_BROWN.energy(X / MB_SCALE - 0.2, Y / MB_SCALE + 0.8)) + lift),
+        'accent',
+        'path',
+        { name: 'Path of the ball', tube: 0.05 },
+      ),
+    );
   const trials = steps.slice(1, n + 1).filter((s) => s.kind === 'trial');
   if (trials.length)
     layers.push(
@@ -882,9 +888,7 @@ function relaxLandscape(p: Record<string, unknown>) {
       'labels',
     ),
   );
-  layers.push(
-    ...axesLayers([2, 2, 2], ['x', 'y', 'energy'], [toX(MB_X[0]) - 0.6, toY(MB_Y[0]) - 0.6, toZ(-150)]),
-  );
+  layers.push(...axesLayers([2, 2, 2], ['x', 'y', 'energy'], [toX(MB_X[0]), toY(MB_Y[1]), toZ(-150)]));
   const last = steps.length - 1;
   const opt = OPTIMIZERS.find((o) => o.value === method) ?? OPTIMIZERS[0]!;
   const nearest = mins.reduce((a, b) =>
@@ -910,6 +914,7 @@ function relaxLandscape(p: Record<string, unknown>) {
     layers,
     describe,
     camera: 'iso' as const,
+    iso: MB_VIEW,
     axes: ['x (model)', 'y (model)', 'energy (model units / 25)'] as [string, string, string],
     readouts: [
       { label: 'Step', value: `${n} of ${last}` },
