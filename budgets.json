@@ -40,7 +40,7 @@
       "maxKB": 45
     },
     "explainer": {
-      "contains": "data-xp-live",
+      "contains": "data-xp-panel",
       "maxKB": 20
     },
     "each explainer": {

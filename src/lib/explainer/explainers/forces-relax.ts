@@ -4,15 +4,20 @@
 // too-large step zigzag across it, and conjugate gradients, which remember the last direction, finish in two steps.
 // @source S-156 (Nocedal and Wright: steepest descent with a fixed step, conjugate gradients, line searches), S-019
 // (VASP wiki: IBRION, POTIM, EDIFFG)
-import { LANDSCAPES, relax, type RelaxResult } from '../../physics/landscape2d';
-import { arrows, curve, fmt, points, surfaceLayer } from '../../viewer3d/kit';
-import type { Layer, Params, Vec3 } from '../../viewer3d/types';
+import { LANDSCAPES, relax, VALLEY_K, valleyAxes, type RelaxResult } from '../../physics/landscape2d';
+import { arrow2, text } from '../../figure/plot2d';
+import type { Prim } from '../../figure/prim';
+import { arrows, atoms, curve, fmt, labels } from '../../viewer3d/kit';
+import type { Layer, MeshLayer, Params, Vec3 } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
 const L = LANDSCAPES.valley;
-const ZK = 0.22; // drawn height per eV
-const ZCAP = 12; // eV
-const FK = 0.12; // drawn arrow length per eV/A
+const ZK = 0.24; // drawn height per eV
+const SK = 2.1; // drawn length per Angstrom
+const RIM = 9.6; // eV: the valley is drawn up to this energy
+const HALF = 2.3; // Angstrom: half the drawn length of the valley floor
+const FK = 0.36; // the arrow's length is FK sqrt(|F|), so that small forces can still be seen
+const EYE: Vec3 = [0.8, -8.6, 11.8];
 const STEPS = 61;
 
 const cache = new Map<string, RelaxResult>();
@@ -28,56 +33,187 @@ export function path(method: string, step: number): RelaxResult {
   return r;
 }
 
-const energyAt = (x: number, y: number) => Math.min(ZCAP, L.energy(x, y));
+/** Half the width of the valley (across the floor, Angstrom) at a place u along it, at the energy e. */
+const halfWidth = (u: number, e: number) =>
+  Math.sqrt(Math.max(0, (2 * (e - 0.5 * VALLEY_K[0] * u * u)) / VALLEY_K[1]));
+/** A place in valley axes (u along the floor, v across) at the height of its energy. */
+const lift = (u: number, v: number): Vec3 => [
+  SK * u,
+  SK * v,
+  ZK * 0.5 * (VALLEY_K[0] * u * u + VALLEY_K[1] * v * v),
+];
+/** The same place on the page, moved towards the reader: what it holds is never hidden by the valley wall. */
+const near = (p: Vec3, d: number): Vec3 => p.map((x, k) => x + (EYE[k]! * d) / Math.hypot(...EYE)) as Vec3;
+
+let trough: MeshLayer | undefined;
+/** The valley, cut off along a level line so that its rim is a contour. */
+function valley(): MeshLayer {
+  if (trough) return trough;
+  const [nu, nv] = [16, 22];
+  const positions: number[] = [];
+  const values: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= nu; i++)
+    for (let j = 0; j <= nv; j++) {
+      const u = -HALF + (2 * HALF * i) / nu;
+      const p = lift(u, halfWidth(u, RIM) * (-1 + (2 * j) / nv));
+      positions.push(...p);
+      values.push(p[2]);
+      if (i && j) {
+        const c = i * (nv + 1) + j;
+        const d = c - nv - 1;
+        indices.push(d - 1, c - 1, c, d - 1, c, d);
+      }
+    }
+  return (trough = {
+    kind: 'mesh',
+    group: 'E',
+    name: 'Energy landscape E(x, y)',
+    positions,
+    indices,
+    values,
+    colormap: 'sequential',
+    range: [-0.4, ZK * RIM],
+    color: 'purple',
+  });
+}
+
+/** Position, energy and force of the atom: on its way from one step to the next while a beat plays. */
+export function atomAt(p: Params) {
+  const r = path(String(p.method), Number(p.step));
+  const x = Math.min(Math.max(0, Number(p.it)), r.path.length - 1);
+  const i = Math.floor(x);
+  const a = r.path[i]!;
+  const b = r.path[Math.min(i + 1, r.path.length - 1)]!;
+  const f = x - i;
+  const at: [number, number] = [a.x + f * (b.x - a.x), a.y + f * (b.y - a.y)];
+  const g = L.gradient(...at);
+  return {
+    r,
+    it: Math.round(x),
+    done: i,
+    at: valleyAxes(...at),
+    force: valleyAxes(-g[0], -g[1]),
+    size: Math.hypot(...g),
+    energy: L.energy(...at),
+  };
+}
 
 function build(p: Params) {
   const method = String(p.method);
   const h = Number(p.step);
-  const r = path(method, h);
-  const it = Math.min(Math.round(Number(p.it)), r.path.length - 1);
-  const s = r.path[it]!;
-  const g = L.gradient(s.x, s.y);
-  const lift = (x: number, y: number, dz = 0.06): Vec3 => [x * 2, y * 2, ZK * energyAt(x, y) + dz];
-  const layers: Layer[] = [
-    surfaceLayer((x, y) => ZK * energyAt(x / 2, y / 2), [-4.4, 4.4], [-4.4, 4.4], 50, 50, {
-      group: 'E',
-      name: 'Energy landscape E(x, y)',
-      colormap: 'sequential',
-      opacity: 0.8,
-    }),
-    points([lift(s.x, s.y, 0.15)], 'neg', 0.2, 'atom', { name: 'The atom' }),
-  ];
-  if (it > 0)
+  const s = atomAt(p);
+  const here = lift(...s.at);
+  const layers: Layer[] = [valley()];
+  for (const e of [1, 3, 6]) {
+    // level lines on the walls
+    const um = Math.min(HALF, Math.sqrt(2 * e));
+    for (const sgn of [1, -1])
+      layers.push(
+        curve(
+          Array.from({ length: 33 }, (_, i) => {
+            const u = um * Math.sin((Math.PI / 2) * (-1 + (2 * i) / 32));
+            return near(lift(u, sgn * halfWidth(u, e)), 0.12);
+          }),
+          'paper',
+          'E',
+          { px: 1.1 },
+        ),
+      );
+  }
+  if (Number(p.it) > 0) {
+    const been = s.r.path.slice(0, s.done + 1).map((q) => lift(...valleyAxes(q.x, q.y)));
     layers.push(
       curve(
-        r.path.slice(0, it + 1).map((q) => lift(q.x, q.y)),
+        [...been, here].map((q) => near(q, 0.5)),
         'ink',
         'path',
-        { name: 'The path so far' },
+        { name: 'The path so far', px: 2.6 },
+      ),
+      atoms(
+        been.map((q) => near(q, 0.52)),
+        0.1,
+        'paper',
+        'path',
       ),
     );
-  if (s.force > 0.02)
+  }
+  layers.push(atoms([near(here, 0.8)], 0.36, 'orange', 'atom', { name: 'The atom' }));
+  const len = FK * Math.sqrt(s.size);
+  const F: Vec3 = [(SK * len * s.force[0]) / (s.size || 1), (SK * len * s.force[1]) / (s.size || 1), 0];
+  if (s.size > 0.005)
     layers.push(
-      arrows([lift(s.x, s.y, 0.2)], [[-g[0] * FK * 2, -g[1] * FK * 2, 0]], 'accent', 'force', {
-        name: `Force: ${fmt(s.force)} eV per Angstrom, downhill`,
-        thickness: 0.06,
+      arrows([near(here, 1.1)], [F], 'crimson', 'force', {
+        name: `Force: ${fmt(s.size)} eV per Å, downhill`,
+        px: 5.5,
       }),
     );
+  layers.push(
+    labels(
+      [
+        {
+          text: `|$*F*$| = ${fmt(s.size)} eV/Å`,
+          at: [here[0] - 0.2, here[1], here[2] + 1.35],
+          color: 'crimson',
+          size: 17,
+        },
+      ],
+      'force',
+    ),
+  );
+  const relaxed = s.r.convergedAt >= 0 && s.it >= s.r.convergedAt;
   return {
     layers,
     describe:
-      `An atom on an energy landscape with a narrow valley, after ${it} step${it === 1 ? '' : 's'} of ` +
+      `An atom on an energy landscape with a narrow valley, after ${s.it} step${s.it === 1 ? '' : 's'} of ` +
       `${method === 'cg' ? 'conjugate gradients' : `steepest descent with a step factor of ${fmt(h)}`}. Its energy is ` +
-      `${fmt(s.energy, 3)} eV and the force on it ${fmt(s.force, 3)} eV per Angstrom, pointing downhill.` +
-      (r.convergedAt >= 0 && it >= r.convergedAt ? ' The force is below 0.01 eV per Angstrom: relaxed.' : ''),
+      `${fmt(s.energy, 3)} eV and the force on it ${fmt(s.size, 3)} eV per Å, pointing downhill (the arrow's length follows ` +
+      `the square root of the force).` +
+      (relaxed ? ' The force is below 0.01 eV per Å: relaxed.' : ''),
     readouts: [
-      { label: 'step', value: String(it) },
+      { label: 'step', value: String(s.it) },
       { label: 'E', value: `${fmt(s.energy, 3)} eV` },
-      { label: '|F|', value: `${fmt(s.force, 3)} eV/A` },
+      { label: '|F|', value: `${fmt(s.size, 3)} eV/Å` },
     ],
-    camera: { eye: [7, -9, 8] as Vec3, up: [0, 0, 1] as Vec3 },
-    bounds: { center: [0, 0, 1] as Vec3, radius: 6.5 },
+    camera: { eye: EYE, up: [0, 0, 1] as Vec3 },
+    bounds: { center: [0, 0, 1] as Vec3, radius: 6 },
     axes: ['x', 'y', 'E'] as [string, string, string],
+  };
+}
+
+/** The same valley from straight above: level lines, the path with every step, the force across the level lines. */
+function map(p: Params, { W, H }: { W: number; H: number }) {
+  const s = atomAt(p);
+  const k = Math.min((W - 24) / (2 * HALF), (H - 40) / 2.6);
+  const at = (u: number, v: number): [number, number] => [W / 2 + k * u, H / 2 + 6 - k * v];
+  const prims: Prim[] = [];
+  for (const e of [RIM, 6, 3, 1, 0.2]) {
+    const um = Math.min(HALF, Math.sqrt(2 * e));
+    const edge = (sgn: number) =>
+      Array.from({ length: 33 }, (_, i) => {
+        const u = um * Math.sin((Math.PI / 2) * sgn * (-1 + (2 * i) / 32));
+        return at(u, sgn * halfWidth(u, e));
+      }).flat();
+    prims.push(
+      { k: 'path', p: [...edge(1), ...edge(-1)], closed: true, fill: 'purple', op: 0.17, g: 'E' },
+      { k: 'path', p: [...edge(1), ...edge(-1)], closed: true, stroke: 'purple', w: 1.2, op: 0.7, g: 'E' },
+    );
+  }
+  const [x, y] = at(...s.at);
+  const been = s.r.path.slice(0, s.done + 1).map((q) => at(...valleyAxes(q.x, q.y)));
+  prims.push({ k: 'path', p: [...been.flat(), x, y], stroke: 'ink', w: 2, g: 'path' });
+  for (const [a, b] of been)
+    prims.push({ k: 'circle', x: a, y: b, r: 2.6, fill: 'paper', stroke: 'ink', w: 1, g: 'path' });
+  const len = (k * FK * Math.sqrt(s.size)) / (s.size || 1);
+  prims.push(
+    { k: 'circle', x, y, r: 7, fill: 'orange', stroke: 'ink', w: 1, ball: true, g: 'atom' },
+    ...arrow2(x, y, x + len * s.force[0], y - len * s.force[1], 'crimson', 3, { g: 'force' }),
+    text('from above', 10, 17, 12.5),
+    text(`step ${s.it}`, W - 10, 17, 13, { anchor: 'end', weight: 600, g: 'path' }),
+  );
+  return {
+    prims,
+    describe: `The valley from above with its level lines; the path has ${s.it} step${s.it === 1 ? '' : 's'}, and the force crosses the level lines at right angles.`,
   };
 }
 
@@ -87,7 +223,8 @@ export const explainer: ExplainerDef = {
   summary:
     'The force is minus the slope of the energy; a relaxation follows it downhill in shrinking steps until the force is nearly zero.',
   badge: 'toy-model',
-  banner: "A model: one atom on a two-dimensional energy landscape, not VASP's own optimiser.",
+  banner:
+    "A model: one atom on a two-dimensional energy landscape, not VASP's own optimiser. The force arrow's length follows the square root of the force.",
   sources: ['S-156', 'S-019'],
   params: [
     {
@@ -128,19 +265,28 @@ export const explainer: ExplainerDef = {
   terms: [
     {
       id: 'force',
-      label: 'F',
+      color: 'crimson',
+      label: '$*F*$',
       meaning: 'The force on the atom: downhill, as large as the slope.',
       groups: ['force', 'p-f'],
     },
-    { id: 'grad', label: 'grad E', meaning: 'The slope of the energy landscape.', groups: ['E'] },
+    {
+      id: 'grad',
+      color: 'purple',
+      label: 'slope of $E$',
+      meaning: 'The slope of the energy landscape.',
+      groups: ['E'],
+    },
     {
       id: 'step',
+      color: 'orange',
       label: 'one step',
       meaning: 'Move along the force by h times its size: steps shrink as the slope flattens.',
       groups: ['path', 'atom'],
     },
   ],
   views: [{ id: 'main', title: 'Energy landscape', build }],
+  art: [{ id: 'map', title: 'The path from above', build: map }],
   plots: [
     {
       id: 'history',
@@ -150,21 +296,24 @@ export const explainer: ExplainerDef = {
         const it = Math.min(Math.round(Number(p.it)), r.path.length - 1);
         return {
           xLabel: 'step',
-          yLabel: 'log10 |F| (eV/A)',
+          yLabel: '|$*F*$| (eV/Å), powers of 10',
           xRange: [0, STEPS],
           yRange: [-3, 1.5],
           series: [
             {
               id: 'p-f',
-              label: '|F|',
+              label: '|$*F*$|',
               points: r.path
                 .slice(0, it + 1)
                 .map((q, k): [number, number] => [k, Math.log10(Math.max(1e-3, q.force))]),
-              color: 'accent',
+              color: 'crimson',
             },
           ],
-          markers: [{ id: 'ediffg', h: -2, label: 'converged: 0.01 eV/A', color: 'muted' }],
-          describe: `The force at each of the first ${it} steps on a log scale, with the convergence line at 0.01 eV per Angstrom.`,
+          markers: [
+            { id: 'p-f', x: it, y: Math.log10(Math.max(1e-3, r.path[it]!.force)), color: 'crimson' },
+            { id: 'ediffg', h: -2, label: 'converged: 0.01', color: 'ink' },
+          ],
+          describe: `The force at each of the first ${it} steps on a log scale, with the convergence line at 0.01 eV per Å.`,
         };
       },
     },
@@ -173,39 +322,55 @@ export const explainer: ExplainerDef = {
     {
       id: 'start',
       narration:
-        'An atom high on the side of a narrow valley: its energy is 8.76 eV, and the force, minus the slope, is 13.57 eV per Angstrom, pointing downhill.',
+        'An atom high on the side of a narrow valley: its energy is 8.76 eV, and the force, minus the slope, is 13.57 eV per Å, pointing downhill.',
       to: { it: 0, method: 'sd', step: '0.08' },
       ms: 0,
-      hold: 2400,
+      hold: 3600,
       terms: ['force', 'grad'],
     },
     {
       id: 'roll',
       narration:
-        'Each step moves the atom along the force. Near the bottom the slope flattens, so the force and the steps shrink: below 0.01 eV per Angstrom after 61 steps.',
+        'Each step moves the atom along the force. Near the bottom the slope flattens, so the force and the steps shrink: below 0.01 eV per Å after 61 steps.',
       to: { it: 61 },
-      ms: 4400,
-      ease: 'linear',
+      ms: 7500,
+      hold: 2200,
       terms: ['step', 'force'],
+    },
+    {
+      id: 'bigger',
+      narration: 'Go back to the start and nearly double the step factor, from 0.08 to 0.15.',
+      to: { step: '0.15', it: 0 },
+      ms: 0,
+      ease: 'cut',
+      hold: 1800,
+      terms: ['step'],
     },
     {
       id: 'zigzag',
       narration:
-        'A bigger step factor overshoots the steep walls and zigzags across the valley; it still gets there, in 34 steps. A little bigger, 0.17, and it flies off.',
-      to: { step: '0.15', it: 34 },
+        'Now every step overshoots the steep walls and the atom zigzags across the valley; it still gets there, in 34 steps. A little bigger, 0.17, and it flies off.',
+      to: { it: 34 },
+      ms: 7000,
+      hold: 2600,
+      terms: ['step'],
+    },
+    {
+      id: 'again',
+      narration: 'One more time from the start, with a cleverer method: conjugate gradients.',
+      to: { method: 'cg', it: 0 },
       ms: 0,
       ease: 'cut',
-      hold: 2800,
-      terms: ['step'],
+      hold: 1600,
+      terms: ['force'],
     },
     {
       id: 'cg',
       narration:
         'Conjugate gradients search along a line and remember the last direction. On this valley they reach the bottom in 2 steps.',
-      to: { method: 'cg', it: 2 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2800,
+      to: { it: 2 },
+      ms: 3600,
+      hold: 3600,
       terms: ['step', 'force'],
     },
   ],

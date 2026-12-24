@@ -1,6 +1,6 @@
 // E21 numbers: u is periodic, psi(x + a) = e^{ika} psi(x) at every k and every x, and the narrated turns are k a.
 import { describe, expect, it } from 'vitest';
-import { A, cellPhaseDeg, explainer, kOf, psi, u } from './bloch';
+import { A, cellPhaseDeg, explainer, kOf, psi, spot, u } from './bloch';
 
 describe('bloch numbers', () => {
   it('u has the period a', () => {
@@ -24,5 +24,12 @@ describe('bloch numbers', () => {
     const text = explainer.beats.map((b) => b.narration).join(' ');
     expect(text).toContain('45 degrees');
     expect(text).toContain('180 degrees');
+  });
+  it('the four arrows stay the same length wherever the spot wanders', () => {
+    for (const t of [0, 1.3, 4]) {
+      const p = { k: 0.25, mix: 1, shift: 0, '~t': t };
+      const r = [0, 1, 2, 3].map((j) => Math.hypot(...psi(p, j * A + spot(p))));
+      for (const v of r) expect(v).toBeCloseTo(u(spot(p)), 12);
+    }
   });
 });

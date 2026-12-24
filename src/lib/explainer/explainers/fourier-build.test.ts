@@ -7,6 +7,7 @@ import {
   coefficient,
   encutFor,
   explainer,
+  growingSum,
   maxError,
   partialSum,
   target,
@@ -22,6 +23,14 @@ describe('Fourier build numbers', () => {
   });
   it('the full series reproduces the target', () => {
     for (const x of [0, 0.4, 2.9]) expect(partialSum(x, 60, 0.3)).toBeCloseTo(target(x, 0.3), 10);
+  });
+  it('the sum on its way is the old sum, then the new one, and halfway it is their mean', () => {
+    for (const x of [0, 0.7, 2.2]) {
+      const [a, b] = [partialSum(x, 3, 0.3), partialSum(x, 4, 0.3)];
+      expect(growingSum(x, 3, 0.3)).toBeCloseTo(a, 12);
+      expect(growingSum(x, 4, 0.3)).toBeCloseTo(b, 12);
+      expect(growingSum(x, 3.5, 0.3)).toBeCloseTo((a + b) / 2, 12);
+    }
   });
   it('the error falls as waves are added and a sharper bump converges more slowly', () => {
     expect(maxError(4, 0.6)).toBeLessThan(maxError(2, 0.6));

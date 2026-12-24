@@ -6,6 +6,9 @@ export class PlayerClock {
   t = 0;
   playing = false;
   speed = 1;
+  /** Start again at the end (M18: a figure runs until the reader pauses it). `wrapped` counts the restarts. */
+  loop = false;
+  wrapped = 0;
   private last: number | undefined;
 
   constructor(public c: Compiled) {}
@@ -32,7 +35,12 @@ export class PlayerClock {
     const dt = Math.min(250, Math.max(0, now - (this.last ?? now)));
     this.last = now;
     this.t = Math.min(this.c.total, this.t + dt * this.speed);
-    if (this.t >= this.c.total) this.pause();
+    if (this.t >= this.c.total) {
+      if (this.loop) {
+        this.t = 0;
+        this.wrapped++;
+      } else this.pause();
+    }
     return dt > 0;
   }
 

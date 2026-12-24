@@ -969,7 +969,7 @@ function eosFrame(ratio: number): SceneFrame {
     [yOf(pLo), yOf(pHi)],
     36,
     24,
-    { group: 'enthalpy', name: 'Enthalpy H(V, P) - H_min(P)', opacity: 0.65 },
+    { group: 'enthalpy', name: 'Enthalpy H(V, P) - H_min(P)', colormap: 'energy', opacity: 0.65 },
   );
   const vs = Array.from({ length: 121 }, (_, i) => v0 * (0.9 + (0.2 * i) / 120));
   const pts = eosPoints();

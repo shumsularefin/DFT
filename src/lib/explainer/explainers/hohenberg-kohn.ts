@@ -7,16 +7,23 @@
 // Schrodinger equation, solved by finite differences), S-031 (hbar^2 / 2m)
 import { HBAR2_OVER_2M_EV_A2 } from '../../physics/constants';
 import { makeGrid, solveLowest } from '../../physics/solver1d';
+import { smooth } from '../../figure/board';
+import { frame4, quad } from '../../figure/shapes3d';
 import { arrows, curve, fmt, labels } from '../../viewer3d/kit';
-import type { Layer, Params, Vec3 } from '../../viewer3d/types';
+import type { Color, Layer, Params, Vec3 } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
 const XMAX = 4; // Angstrom
 const N = 199;
-const SLOT = 4.4; // drawn spacing between shapes
-const VZ = 0.25; // drawn height per eV
-const NZ = 2.4; // drawn height per 1/Angstrom
-const ROWS = { v: 2.2, n: -2.2 };
+const HALF = 2.2; // half-width of x shown for each well, Angstrom
+const SLOT = 4.7; // drawn spacing between wells
+const XS = 0.88; // drawn x per Angstrom
+const VZ = 0.56; // drawn height per eV
+const CAP = 7.5; // drawn walls are cut off this far above the bottom of the well, eV
+const NZ = 4.6; // drawn height per 1/Angstrom
+const DEPTH = 1.5; // front to back
+const ROWS = { v: 2.6, n: -3.8 }; // front face of each row
+const FLOOR = -0.35;
 
 export const POTENTIALS: { id: string; label: string; f: (x: number) => number }[] = [
   { id: 'wide', label: 'wide well', f: (x) => 1.5 * x * x },
@@ -62,80 +69,215 @@ const reliable = (n: ArrayLike<number>) => {
 
 const sx = (k: number) => (k - (POTENTIALS.length - 1) / 2) * SLOT;
 
+const ground = new Map<number, Pair>();
+/** The picked well: solved once, then lifted by the constant (the solver gives the same, see the test). */
+function well(k: number, shift = 0): Pair {
+  let g = ground.get(k);
+  if (!g) ground.set(k, (g = pair(k)));
+  return shift ? { V: g.V.map((v) => v + shift), n: g.n, E: g.E + shift } : g;
+}
+
+/** A solid block under a curve: front face, lit top that follows the curve, right end, and an ink edge. */
+function block(top: readonly Vec3[], floor: number, tone: Color, group: string, name: string): Layer[] {
+  if (top.length < 2) return [];
+  const front: number[] = [];
+  const roof: number[] = [];
+  const index: number[] = [];
+  top.forEach(([x, y, z], i) => {
+    front.push(x, y, z, x, y, floor);
+    roof.push(x, y, z, x, y + DEPTH, z);
+    if (i) {
+      const a = 2 * i;
+      index.push(a - 2, a - 1, a + 1, a - 2, a + 1, a);
+    }
+  });
+  const [x, y, z] = top[top.length - 1]!;
+  return [
+    { kind: 'mesh', positions: roof, indices: index, color: tone, group, name, outline: false },
+    { kind: 'mesh', positions: front, indices: index, color: tone, group, flat: true, outline: false },
+    quad([x, y, floor], [x, y + DEPTH, floor], [x, y + DEPTH, z], [x, y, z], tone, group, { flat: false }),
+    curve(
+      top.map(([a, b, c]): Vec3 => [a, b - 0.05, c]),
+      'ink',
+      group,
+      { px: 1.8 },
+    ),
+  ];
+}
+
+const flag = (v: Params[string] | undefined) => Math.min(1, Math.max(0, Number(v)));
+
 function build(p: Params) {
   const pick = Math.round(Number(p.pick));
   const shift = Number(p.shift);
-  const inv = p.invert === true || p.invert === 'true';
+  const inv = flag(p.invert);
   const layers: Layer[] = [];
-  const shape = (k: number, f: ArrayLike<number>, row: number, z: number, cap = Infinity): Vec3[] => {
+  const shape = (k: number, f: (i: number) => number, row: number, every: number): Vec3[] => {
     const out: Vec3[] = [];
-    for (let i = 0; i < N; i++) {
+    for (let i = 3; i < N; i += every) {
       const x = grid.x[i]!;
-      if (Math.abs(x) > 2.2) continue;
-      out.push([sx(k) + x * 0.85, row, Math.min(cap, z * f[i]!)]);
+      if (Math.abs(x) <= HALF + 1e-9) out.push([sx(k) + x * XS, row, f(i)]);
     }
     return out;
   };
-  POTENTIALS.forEach((_, k) => {
-    const pr = pair(k, k === pick ? shift : 0);
-    const on = k === pick;
-    layers.push(
-      curve(shape(k, pr.V, ROWS.v, VZ, 3), on ? 'ink' : 'muted', on ? 'v-pick' : 'v-row', {
-        name: `Potential: ${POTENTIALS[k]!.label}`,
-        tube: on ? 0.05 : 0.025,
+  const lift = shift * VZ;
+  // the tile under the picked pair slides from one well to the next
+  const tile = sx(smooth(p, 'pick'));
+  const w = SLOT / 2 - 0.12;
+  const [t0, t1, tz] = [ROWS.n - 0.5, ROWS.v + DEPTH + 0.3, FLOOR - 0.02];
+  // laid in strips, so the parts behind a block are drawn behind it
+  const strips = 12;
+  for (let i = 0; i < strips; i++) {
+    const [a, b] = [0, 1].map((d) => t0 + ((t1 - t0) * (i + d)) / strips) as [number, number];
+    layers.push({
+      ...quad([tile - w, a, tz], [tile + w, a, tz], [tile + w, b, tz], [tile - w, b, tz], 'amber', 'tile', {
+        opacity: 0.35,
+        name: 'The picked pair',
       }),
-      curve(shape(k, pr.n, ROWS.n, NZ), on ? 'accent' : 'muted', on ? 'n-pick' : 'n-row', {
-        name: `Its density: ${POTENTIALS[k]!.label}`,
-        tube: on ? 0.05 : 0.025,
-      }),
-    );
-  });
-  const pk = pair(pick, shift);
-  layers.push(
-    arrows([[sx(pick) - 0.3, ROWS.v - 0.5, 0.3]], [[0, ROWS.n - ROWS.v + 1, 0]], 'accent', 'forward', {
-      name: 'Potential to density',
-      thickness: 0.04,
-    }),
-  );
-  if (inv) {
-    const back = invert(pk.n);
-    const ok = reliable(pk.n);
-    const pts: Vec3[] = [];
-    for (let i = 0; i < N; i++)
-      if (ok(i) && Math.abs(grid.x[i]!) <= 2.2)
-        pts.push([sx(pick) + grid.x[i]! * 0.85, ROWS.v - 0.05, Math.min(3, VZ * (back[i]! + pk.E)) + 0.05]);
-    layers.push(
-      curve(pts, 'neg', 'v-back', { name: 'Potential recovered from the density', tube: 0.04 }),
-      arrows([[sx(pick) + 0.3, ROWS.n + 0.5, 0.3]], [[0, ROWS.v - ROWS.n - 1, 0]], 'neg', 'backward', {
-        name: 'Density back to potential',
-        thickness: 0.04,
-      }),
-    );
+      outline: false,
+    });
   }
   layers.push(
+    frame4(
+      [tile - w, t0, tz],
+      [tile + w, t0, tz],
+      [tile + w, t1, tz],
+      [tile - w, t1, tz],
+      'amber',
+      'tile',
+      2,
+    ),
+  );
+  POTENTIALS.forEach((q, k) => {
+    const on = k === pick;
+    const up = on ? lift : 0;
+    const pr = well(k);
+    const V = shape(k, (i) => VZ * Math.min(CAP, pr.V[i]!) + up, ROWS.v, 4);
+    if (on && up > 0.01)
+      layers.push(
+        ...block(
+          [
+            [sx(k) - HALF * XS + 0.06, ROWS.v, up + FLOOR],
+            [sx(k) + HALF * XS - 0.06, ROWS.v, up + FLOOR],
+          ],
+          FLOOR,
+          'rust',
+          'lift',
+          'The constant added to the potential',
+        ),
+      );
+    if (on && inv > 0) {
+      // the potential is taken away and built again from the density, left to right; the ink line is the original
+      const back = invert(pr.n);
+      const ok = reliable(pr.n);
+      const edge = sx(k) + (2 * inv - 1) * (HALF * XS + 0.05);
+      const pts = shape(k, (i) => (ok(i) ? VZ * Math.min(CAP, back[i]! + pr.E) + up : NaN), ROWS.v, 4);
+      layers.push(
+        ...block(
+          pts.filter(([x, , z]) => Number.isFinite(z) && x <= edge),
+          up + FLOOR,
+          'green',
+          'v-back',
+          'Potential worked out from the density',
+        ),
+        curve(V, 'ink', 'v-pick', { px: 1.8, name: `Potential: ${q.label}` }),
+      );
+    } else layers.push(...block(V, up + FLOOR, 'amber', on ? 'v-pick' : 'v-row', `Potential: ${q.label}`));
+    layers.push(
+      ...block(
+        shape(k, (i) => NZ * pr.n[i]!, ROWS.n, 4),
+        FLOOR,
+        'teal',
+        on ? 'n-pick' : 'n-row',
+        `Its density: ${q.label}`,
+      ),
+    );
+    // the lowest level: a purple bar in the well, wherever V lies below E
+    const z = VZ * pr.E + up;
+    let from: number | undefined;
+    for (let i = 0; i <= N; i++) {
+      const open = i < N && Math.abs(grid.x[i]!) <= HALF && pr.V[i]! <= pr.E;
+      if (open) from ??= i;
+      else if (from !== undefined) {
+        const [x0, x1] = [sx(k) + grid.x[from]! * XS, sx(k) + grid.x[i - 1]! * XS];
+        layers.push(
+          quad(
+            [x0, ROWS.v + 0.1, z],
+            [x1, ROWS.v + 0.1, z],
+            [x1, ROWS.v + DEPTH - 0.1, z],
+            [x0, ROWS.v + DEPTH - 0.1, z],
+            'purple',
+            on ? 'level' : 'level-row',
+            { name: 'Lowest energy level' },
+          ),
+        );
+        from = undefined;
+      }
+    }
+  });
+  const pk = well(pick, shift);
+  const [ya, yb] = [ROWS.v - 0.4, ROWS.n + DEPTH + 0.25];
+  const x = sx(pick);
+  layers.push(
+    inv > 0
+      ? arrows([[x, yb, 0.1]], [[0, ya - yb, 0]], 'green', 'backward', {
+          name: 'Density back to potential',
+          px: 6,
+        })
+      : arrows([[x, ya, 0.1]], [[0, yb - ya, 0]], 'teal', 'forward', { name: 'Potential to density', px: 6 }),
     labels(
       [
-        { text: 'potentials', at: [sx(0) - 2.8, ROWS.v, 0] },
-        { text: 'densities', at: [sx(0) - 2.8, ROWS.n, 0] },
+        { text: '$V(x)$', at: [sx(0) - 2.9, ROWS.v, 1.2], color: 'amber', size: 19 },
+        ...(lift > 0.3
+          ? [
+              {
+                text: `+${fmt(shift, 1)} eV`,
+                at: [x + 1.2, ROWS.v - 1.1, FLOOR] as Vec3,
+                color: 'rust' as const,
+                size: 16,
+              },
+            ]
+          : []),
       ],
-      'labels',
+      'v-pick',
+    ),
+    labels([{ text: '$n(x)$', at: [sx(0) - 2.9, ROWS.n, 0.5], color: 'teal', size: 19 }], 'n-pick'),
+    labels(
+      [
+        {
+          text: `walls cut off ${CAP} eV above the bottom`,
+          at: [(sx(1) + sx(2)) / 2, ROWS.v + DEPTH, VZ * CAP + 2 * VZ + 0.7],
+          size: 13,
+          color: 'muted',
+        },
+      ],
+      'names',
+    ),
+    labels(
+      POTENTIALS.map((q, k) => ({
+        text: q.label,
+        at: [sx(k), ROWS.n - 0.6, FLOOR - 0.5] as Vec3,
+        size: 14,
+        color: k === pick ? ('ink' as const) : ('muted' as const),
+      })),
+      'names',
     ),
   );
   return {
     layers,
     describe:
-      `Four potentials at the back and the ground-state density each one gives at the front. The ${POTENTIALS[pick]!.label} is picked` +
-      (shift ? `, shifted up by ${fmt(shift)} eV: its density does not change` : '') +
-      `. Its lowest energy is ${fmt(pk.E)} eV.` +
-      (inv
-        ? ' The red curve is the potential worked out from the density alone; it lies on the original.'
+      `Four potentials at the back, each a solid valley with its lowest energy level as a purple bar, and in front of each the ground-state density it gives. The ${POTENTIALS[pick]!.label} is picked` +
+      (shift ? `, lifted by ${fmt(shift)} eV: its density does not change` : '') +
+      `. Its lowest energy is ${fmt(pk.E)} eV. Walls taller than ${CAP} eV above the bottom of a well are cut off flat.` +
+      (inv > 0
+        ? ` The green valley is the potential worked out from the density alone${inv < 1 ? ', still being built' : ''}; it lies on the original line.`
         : ''),
     readouts: [
       { label: 'picked', value: POTENTIALS[pick]!.label },
       { label: 'shift', value: `${fmt(shift)} eV` },
       { label: 'lowest energy', value: `${fmt(pk.E)} eV` },
     ],
-    camera: { eye: [2, -15, 8] as Vec3, up: [0, 0, 1] as Vec3 },
+    camera: { eye: [2.5, -15, 10.5] as Vec3, up: [0, 0, 1] as Vec3 },
     bounds: { center: [0, 0, 0.8] as Vec3, radius: 9 },
     axes: ['', '', ''] as [string, string, string],
   };
@@ -164,24 +306,37 @@ export const explainer: ExplainerDef = {
       digits: 2,
       physics: true,
     },
-    { kind: 'toggle', id: 'invert', label: 'Work the potential back out', value: false, physics: true },
+    {
+      kind: 'slider',
+      id: 'invert',
+      label: 'Work the potential back out',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: 0,
+      digits: 2,
+      physics: true,
+    },
   ],
   equation: String.raw`\htmlData{term=v}{V_{\text{ext}}(x)} \;\longleftrightarrow\; \htmlData{term=n}{n(x)}, \qquad \htmlData{term=back}{V(x) - E = \frac{\hbar^2}{2m}\,\frac{(\sqrt{n})''}{\sqrt{n}}}`,
   terms: [
     {
       id: 'v',
+      color: 'amber',
       label: 'V_ext',
       meaning: 'The external potential: the landscape the nuclei set.',
-      groups: ['v-pick', 'v-row'],
+      groups: ['v-pick', 'v-row', 'lift', 'level', 'level-row'],
     },
     {
       id: 'n',
+      color: 'teal',
       label: 'n(x)',
       meaning: 'The ground-state density that landscape produces.',
       groups: ['n-pick', 'n-row', 'forward'],
     },
     {
       id: 'back',
+      color: 'green',
       label: 'the way back',
       meaning:
         'For one electron, the potential follows from the density by this formula, up to the constant E.',
@@ -196,8 +351,9 @@ export const explainer: ExplainerDef = {
       build(p) {
         const pick = Math.round(Number(p.pick));
         const shift = Number(p.shift);
-        const pk = pair(pick, shift);
-        const inv = p.invert === true || p.invert === 'true';
+        const pk = well(pick, shift);
+        const inv = flag(p.invert);
+        const edge = -3 + 6 * inv;
         const back = invert(pk.n);
         const ok = reliable(pk.n);
         const pts = (f: (i: number) => number, keep: (i: number) => boolean) => {
@@ -206,7 +362,7 @@ export const explainer: ExplainerDef = {
           return out;
         };
         return {
-          xLabel: 'x (A)',
+          xLabel: 'x (Å)',
           yLabel: 'V (eV)',
           xRange: [-3, 3],
           yRange: [0, 14],
@@ -215,27 +371,30 @@ export const explainer: ExplainerDef = {
               id: 'v-pick',
               label: 'potential',
               points: pts(
-                (i) => Math.min(14, pk.V[i]!),
-                () => true,
+                (i) => pk.V[i]!,
+                (i) => pk.V[i]! <= 14,
               ),
-              color: 'ink',
+              color: 'amber',
+              fill: true,
             },
-            ...(inv
+            ...(inv > 0
               ? [
                   {
                     id: 'v-back',
                     label: 'from the density',
-                    points: pts((i) => Math.min(14, back[i]! + pk.E), ok),
-                    color: 'neg' as const,
-                    dashed: true,
+                    points: pts(
+                      (i) => back[i]! + pk.E,
+                      (i) => ok(i) && back[i]! + pk.E <= 14 && grid.x[i]! <= edge,
+                    ),
+                    color: 'green' as const,
                   },
                 ]
               : []),
           ],
-          markers: [{ id: 'level', h: pk.E, label: `E = ${fmt(pk.E)} eV`, color: 'accent' }],
+          markers: [{ id: 'level', h: pk.E, label: `E = ${fmt(pk.E)} eV`, color: 'purple' }],
           describe:
-            `The ${POTENTIALS[pick]!.label}${shift ? ` shifted by ${fmt(shift)} eV` : ''} and its lowest level at ${fmt(pk.E)} eV.` +
-            (inv ? ' The dashed curve, worked out from the density and the level, lies on it.' : ''),
+            `The ${POTENTIALS[pick]!.label}${shift ? ` shifted by ${fmt(shift)} eV` : ''} and its lowest level at ${fmt(pk.E)} eV. Walls above 14 eV run off the top.` +
+            (inv > 0 ? ' The green curve, worked out from the density and the level, lies on it.' : ''),
         };
       },
     },
@@ -244,10 +403,10 @@ export const explainer: ExplainerDef = {
     {
       id: 'rows',
       narration:
-        'Four potentials at the back, and at the front the ground-state density each one gives. Different landscapes, different clouds.',
-      to: { pick: 0, shift: 0, invert: false },
+        'Four landscapes at the back, and in front of each the ground-state density it gives. The purple bar is the lowest energy level.',
+      to: { pick: 0, shift: 0, invert: 0 },
       ms: 0,
-      hold: 2200,
+      hold: 4200,
       terms: ['v', 'n'],
     },
     {
@@ -255,8 +414,7 @@ export const explainer: ExplainerDef = {
       narration:
         'A narrower well squeezes the density; a well moved to the right moves it. Each potential leads to one density.',
       to: { pick: 2 },
-      ms: 0,
-      ease: 'cut',
+      ms: 5000,
       hold: 2400,
       terms: ['v', 'n'],
     },
@@ -265,18 +423,27 @@ export const explainer: ExplainerDef = {
       narration:
         'Lift the whole potential by 2 eV. The energy rises by exactly 2 eV but the density does not move: the density fixes V only up to a constant.',
       to: { shift: 2 },
-      ms: 2200,
+      ms: 3600,
+      hold: 3600,
       terms: ['v', 'n'],
+    },
+    {
+      id: 'double',
+      narration:
+        'Put it back, go to the double well and take its potential away in thought. Only the density is left, with its broad, flat top. Is that enough?',
+      to: { shift: 0, pick: 3 },
+      ms: 2400,
+      hold: 3000,
+      terms: ['n'],
     },
     {
       id: 'back',
       narration:
-        'The surprise runs backwards: from the density alone the potential can be worked out again. That is the Hohenberg-Kohn theorem, and it is why a density can stand in for the wavefunction.',
-      to: { invert: true, shift: 0, pick: 3 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2800,
-      terms: ['back'],
+        'It is. From the density alone the potential comes back, point by point, onto the original line. That is the Hohenberg-Kohn theorem, and it is why a density can stand in for the wavefunction.',
+      to: { invert: 1 },
+      ms: 5000,
+      hold: 4600,
+      terms: ['back', 'n'],
     },
   ],
 };

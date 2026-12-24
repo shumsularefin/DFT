@@ -47,6 +47,18 @@ kbd,
 pre {
   font-family: var(--font-mono);
 }
+/* A call such as EOS(eos_name="...") may break where the column is narrower than it is. */
+:not(pre) > code {
+  overflow-wrap: break-word;
+}
+/* Chromium leaves out the part of a WebGL canvas that an opaque bar covers, but at the wrong edge: a bar over the
+   bottom of a 3D view cut a strip off its top. A bar that is not quite opaque is never used for that shortcut. */
+.site-header,
+.hb-bar,
+.xp-bar,
+.status-line {
+  opacity: 0.999;
+}
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;

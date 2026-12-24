@@ -7,7 +7,7 @@
 }
 @media (min-width: 64rem) {
   .lp {
-    grid-template-columns: 18.75rem minmax(0, 1fr);
+    grid-template-columns: clamp(15rem, 21vw, 18.75rem) minmax(0, 1fr);
   }
   .lp-jump {
     position: sticky;
@@ -21,6 +21,10 @@
 }
 .lp-main p {
   max-width: none;
+}
+.lp-text > p {
+  font-size: var(--step-1);
+  line-height: 1.6;
 }
 /* Station list (template #path): one row per station, a tag, the title */
 .lp-jump .card-h {
@@ -123,7 +127,14 @@ main .lp-title {
   grid-template-columns: 1fr;
   align-items: start;
 }
-@media (min-width: 52rem) {
+@media (max-width: 77.99rem) {
+  .lp-tag {
+    min-width: 4.75rem;
+    padding-inline: 0.3rem;
+  }
+}
+/* text beside the picture only where both have room (the card is about 44rem wide from here) */
+@media (min-width: 78rem) {
   .lp-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

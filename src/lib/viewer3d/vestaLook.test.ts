@@ -1,18 +1,12 @@
-// The shared VESTA-style look (D-122) in the engine: element colours, two-tone bonds, the Studio finish and the axes marker.
+// The shared VESTA-style look (D-122) in the engine: element colours, two-tone bonds and the axes marker.
+// The finish of the surfaces is that of the drawn figures since M18 (figure3d.test.ts).
 import { describe, expect, it } from 'vitest';
-import {
-  InstancedMesh,
-  MeshStandardMaterial,
-  OrthographicCamera,
-  PerspectiveCamera,
-  Quaternion,
-  Vector3,
-} from 'three';
-import { elementColor, VESTA_MATERIAL, VESTA_SIZES } from '../three/vestaStyle';
+import { OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { elementColor, VESTA_SIZES } from '../three/vestaStyle';
 import { crystalLayers, speciesTones } from './kit';
 import type { Structure } from '../crystal/types';
 import type { LinesLayer } from './types';
-import { buildLayers, gizmoAxes } from './Viewer3D';
+import { gizmoAxes } from './Viewer3D';
 
 const nacl: Structure = {
   lattice: [
@@ -48,19 +42,6 @@ describe('the shared look in the engine', () => {
       [a, e].map((p) => p.map((x) => x.toFixed(4)).join()),
     );
     expect([...ends].every((e) => starts.some((pair) => pair.includes(e)))).toBe(true);
-  });
-
-  it('uses the Studio finish for atoms and bonds', () => {
-    const { layers } = crystalLayers(nacl);
-    const built = buildLayers(layers, 'light', { createElement: () => ({}) } as unknown as Document);
-    const mats: MeshStandardMaterial[] = [];
-    built.root.traverse((o) => {
-      if (o instanceof InstancedMesh && o.material instanceof MeshStandardMaterial) mats.push(o.material);
-    });
-    const atomMat = mats.find((m) => m.roughness === VESTA_MATERIAL.atom.roughness);
-    const bondMat = mats.find((m) => m.roughness === VESTA_MATERIAL.bond.roughness);
-    expect(atomMat?.metalness).toBe(VESTA_MATERIAL.atom.metalness);
-    expect(bondMat?.metalness).toBe(VESTA_MATERIAL.bond.metalness);
   });
 
   it('points the axes marker along the screen directions of a, b and c, nearest drawn last', () => {

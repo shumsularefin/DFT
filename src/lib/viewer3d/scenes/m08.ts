@@ -39,6 +39,8 @@ import {
   points,
   quadLayer,
   sphereLayer,
+  basinLayers,
+  drape,
   surfaceLayer,
 } from '../kit';
 import { elementRadius, elementTone } from './bondsTwoTone';
@@ -77,7 +79,7 @@ function gridMesh(
   const layer: MeshLayer = { kind: 'mesh', positions, indices, color: 'accent', ...o };
   if (values) {
     layer.values = values;
-    layer.colormap = layer.colormap ?? 'sequential';
+    layer.colormap = layer.colormap ?? 'amount';
   }
   return layer;
 }
@@ -311,8 +313,8 @@ const convergenceSurface: SceneDef = {
     }
     const best = cheapestSafe(s, tol);
     const tick: { text: string; at: Vec3 }[] = [
-      { text: '100 eV', at: [SX(100), -0.7, 0] },
-      { text: '400 eV', at: [SX(400), -0.7, 0] },
+      { text: '100 eV', at: [SX(100), -0.7, -0.5] },
+      { text: '400 eV', at: [SX(400), -0.7, -0.5] },
       { text: '12 k', at: [-0.8, SY(12), 0] },
       { text: '24 k', at: [-0.8, SY(24), 0] },
       { text: '1 eV', at: [-0.6, -0.6, SZ(1)] },
@@ -329,7 +331,7 @@ const convergenceSurface: SceneDef = {
       );
       tick.push({ text: 'cheapest safe', at: [b[0], b[1], zt + 0.7] });
     }
-    layers.push(labels(tick, 'ticks'), ...axesLayers([10.8, 9.8, 8.6], ['ENCUT', 'k-points', 'log error']));
+    layers.push(labels(tick, 'ticks'), ...axesLayers([13.2, 9.8, 8.6], ['ENCUT', 'k-points', 'log error']));
     const e0 = s.err[i0]![j0]!;
     const within = e0 < tol;
     const total = CUTS.length * MESHES.length;
@@ -432,8 +434,8 @@ const cutoffSphere: SceneDef = {
       sphereLayer([0, 0, 0], kc, {
         group: 'sphere',
         name: 'Cutoff sphere',
-        color: 'pos',
-        opacity: 0.12,
+        color: 'crimson',
+        opacity: 0.1,
         segments: 28,
       }),
     ];
@@ -1085,22 +1087,29 @@ const relaxationLandscape: SceneDef = {
     const [[x0, x1], [y0, y1]] = l.range;
     const EMAX = 3.2;
     const zf = -0.5;
-    const ez = (x: number, y: number) => Math.min(l.energy(x, y), EMAX);
+    // drawn at half height, so the walls of the basin do not hide its floor
+    const H = 0.5;
+    const ez = (x: number, y: number) => Math.min(l.energy(x, y), EMAX) * H;
     const inBox = (x: number, y: number): [number, number] => [clamp(x, x0, x1), clamp(y, y0, y1)];
-    const layers: Layer[] = [
-      surfaceLayer(ez, [x0, x1], [y0, y1], 44, 44, {
-        group: 'landscape',
-        name: 'Energy landscape',
-        opacity: 0.75,
-      }),
-    ];
+    const layers: Layer[] = basinLayers((x, y) => l.energy(x, y), [x0, x1], [y0, y1], 26, EMAX, {
+      group: 'landscape',
+      name: 'Energy landscape',
+      zScale: H,
+    });
     const shown = r.path.slice(0, n + 1);
     const lifted = shown.map((s) => {
       const [x, y] = inBox(s.x, s.y);
       return [x, y, ez(x, y) + 0.05] as Vec3;
     });
     if (lifted.length > 1) {
-      layers.push(curve(lifted, 'ink', 'path', { name: 'Path', tube: 0.025 }));
+      layers.push(
+        curve(
+          drape(lifted, (x, y) => ez(x, y) + 0.12),
+          'ink',
+          'path',
+          { name: 'Path', tube: 0.025 },
+        ),
+      );
       layers.push(
         lines(
           lifted.slice(1).map(
@@ -1136,9 +1145,9 @@ const relaxationLandscape: SceneDef = {
     });
     if (trials.length)
       layers.push(points(trials, 'muted', 0.05, 'trials', { name: 'Line-search trial points' }));
-    const tags = l.stationary.map((s) => ({ text: s.kind, at: [s.x, s.y, s.energy + 0.45] as Vec3 }));
+    const tags = l.stationary.map((s) => ({ text: s.kind, at: [s.x, s.y, s.energy * H + 0.3] as Vec3 }));
     const st = r.path[0]!;
-    (tags as { text: string; at: Vec3 }[]).push({ text: 'start', at: [st.x, st.y, ez(st.x, st.y) + 0.45] });
+    (tags as { text: string; at: Vec3 }[]).push({ text: 'start', at: [st.x, st.y, ez(st.x, st.y) + 0.3] });
     layers.push(labels(tags, 'labels'), ...axesLayers([1.2, 1.2, 1.2], ['x', 'y', 'E'], [x0, y0, zf]));
     // what the reader is looking at
     const conv = r.convergedAt >= 0 && r.convergedAt <= n;
@@ -1177,14 +1186,14 @@ const relaxationLandscape: SceneDef = {
     return {
       layers,
       describe,
-      camera: { eye: [0.6, -1.4, 1.3] },
+      camera: { eye: [0.4, -0.8, 2.6] },
       readouts: [
         { label: 'Step', value: `${n} of ${last}` },
         { label: 'Energy', value: `${fmt(cur.energy, 3)} eV` },
         { label: 'Force', value: `${fmt(cur.force, 3)} eV/Å` },
         { label: 'Status', value: status },
       ],
-      axes: ['x (Å)', 'y (Å)', 'E (eV)'],
+      axes: ['x (Å)', 'y (Å)', 'E (eV, drawn at half height)'],
     };
   },
 };

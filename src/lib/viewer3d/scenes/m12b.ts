@@ -48,7 +48,8 @@ import {
   quadLayer,
   speciesTones,
   sphereLayer,
-  surfaceLayer,
+  basinLayers,
+  drape,
 } from '../kit';
 import { elementRadius, elementTone } from './bondsTwoTone';
 import type { Color, Layer, Readout, SceneDef, Vec3 } from '../types';
@@ -848,7 +849,7 @@ const hullScene: SceneDef = {
         indices: st.facets.flat(),
         color: 'accent',
         values: phases.map((h) => h.energy),
-        colormap: 'sequential',
+        colormap: 'energy',
         opacity: 0.6,
         edges: true,
       },
@@ -1025,16 +1026,23 @@ const nebScene: SceneDef = {
     const xr: [number, number] = [-1.5 * NX, 1.1 * NX];
     const yr: [number, number] = [-0.35 * NX, 1.95 * NX];
     const layers: Layer[] = [
-      surfaceLayer((x, y) => nebZ(mullerBrown(x / NX, y / NX)), xr, yr, 78, 70, {
+      ...basinLayers((x, y) => mullerBrown(x / NX, y / NX), xr, yr, 26, ECAP, {
+        zScale: 1 / NE,
         group: 'surface',
         name: 'Energy landscape',
-        opacity: 0.9,
       }),
-      ...axesLayers([2.2, 2.2, 2.2], ['x', 'y', 'energy'], [xr[0], yr[0], nebZ(-150)], 'axes'),
+      ...axesLayers([2.2, 2.2, 2.2], ['x', 'y', 'energy'], [xr[0], yr[1], nebZ(-150)], 'axes'),
     ];
-    const lift = 0.12;
+    const lift = 0.24;
     const P = fr.points.map((q, i): Vec3 => [q[0] * NX, q[1] * NX, nebZ(fr.energies[i]!) + lift]);
-    layers.push(curve(P, 'ink', 'band', { name: 'Elastic band', tube: 0.05 }));
+    layers.push(
+      curve(
+        drape(P, (x, y) => nebZ(mullerBrown(x / NX, y / NX)) + lift),
+        'ink',
+        'band',
+        { name: 'Elastic band', tube: 0.05 },
+      ),
+    );
     const colors: Color[] = P.map((_, i) =>
       i === 0 || i === P.length - 1 ? 'c1' : i === fr.climbing ? 'pos' : 'c0',
     );
@@ -1114,6 +1122,8 @@ const nebScene: SceneDef = {
       ],
       axes: ['x (model, x4)', 'y (model, x4)', `energy (model units / ${NE}, capped at ${ECAP})`],
       camera: 'iso',
+      // across the valley and into it, so the band of images on its floor shows
+      iso: { eye: [-0.9, -1, 3] },
     };
   },
 };

@@ -45,7 +45,7 @@ export function splitFraction(
   min = 0.28,
   max = 0.66,
 ): number {
-  if (rowWidth <= 0) return 0.42;
+  if (rowWidth <= 0) return 0.45;
   const stage = (rowLeft + rowWidth - pointerX) / rowWidth;
   return Math.max(min, Math.min(max, stage));
 }

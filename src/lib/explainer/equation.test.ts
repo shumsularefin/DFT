@@ -28,6 +28,35 @@ describe('renderEquation', () => {
       for (const t of def.terms) expect(html, `${def.id}: ${t.id}`).toContain(`data-term="${t.id}"`);
     }
   });
+  it('gives a term the class of its tone, and none without a tone', () => {
+    const tex = String.raw`\htmlData{term=h}{H}\htmlData{term=e}{E}`;
+    const html = renderEquation(tex, {}, { h: 'teal' });
+    expect(html).toContain('data-term="h" class="xp-term xc-teal"');
+    expect(html).toContain('data-term="e" class="xp-term"');
+  });
+  it('gives every occurrence of a repeated term the same tone and title', () => {
+    const html = renderEquation(
+      String.raw`\htmlData{term=k}{k} + \htmlData{term=k}{k}^2`,
+      { k: 'wave vector' },
+      { k: 'rust' },
+    );
+    expect(html.match(/data-term="k" class="xp-term xc-rust" title="wave vector"/g)).toHaveLength(2);
+  });
+  it('escapes a meaning that holds quotes and angle brackets', () => {
+    const html = renderEquation(String.raw`\htmlData{term=k}{k}`, { k: '<b> "k" & r' });
+    expect(html).toContain('title="&lt;b&gt; &quot;k&quot; &amp; r"');
+    expect(html).not.toContain('<b>');
+  });
+  it('sets every registered equation in the tones of its terms', () => {
+    for (const def of EXPLAINERS.values()) {
+      const tones = Object.fromEntries(def.terms.map((t) => [t.id, t.color]));
+      const html = renderEquation(def.equation, {}, tones);
+      for (const t of def.terms)
+        expect(html, `${def.id}: ${t.id}`).toContain(
+          `data-term="${t.id}" class="xp-term${t.color ? ` xc-${t.color}` : ''}"`,
+        );
+    }
+  });
   it('fails loudly on bad TeX', () => {
     expect(() => renderEquation(String.raw`\frac{1}{`)).toThrow();
   });

@@ -12,6 +12,7 @@ const modules = MODULES.map((title, i) => ({
   topics: entries.filter((e) => e.data.module === i + 1),
 }));
 const unreviewed = entries.filter((e) => e.data.status !== 'verified').length;
+const first = modules[0]!.topics[0]!;
 const quick = [
   {
     href: '/reference/units/',
@@ -36,12 +37,17 @@ const quick = [
   description="The twelve handbook modules, from why DFT exists to lattice response and properties."
 >
   <div class="container">
-    <div class="page-head">
-      <h1>Handbook</h1>
-      <p>
-        Twelve modules, meant to be read in order. Each topic starts with plain language and adds depth when
-        you switch to Intermediate or Pro.
-      </p>
+    <div class="page-h handbook-head">
+      <div>
+        <h1>Handbook</h1>
+        <p>
+          Twelve modules, meant to be read in order. Each topic starts with plain language and adds depth when
+          you switch to Intermediate or Pro.
+        </p>
+      </div>
+      <a class="btn btn-primary" href={`/handbook/${first.id}/`} data-next-topic>
+        Start with the first topic
+      </a>
     </div>
     {unreviewed > 0 && (
       <p class="notice">
@@ -50,16 +56,13 @@ const quick = [
         <a href="/about/">About</a>).
       </p>
     )}
-    <nav aria-labelledby="quick-ref">
-      <h2 id="quick-ref" class="section-label">
-        Quick reference
-      </h2>
-      <ul class="card-grid quick-ref">
+    <nav class="quick-ref" aria-labelledby="quick-ref">
+      <h2 id="quick-ref">Quick reference</h2>
+      <ul>
         {quick.map((q) => (
           <li>
-            <a class="feature" href={q.href}>
-              <span class="feature-title">{q.title}</span>
-              <span class="feature-meta">{q.text}</span>
+            <a href={q.href} title={q.text}>
+              {q.title}
             </a>
           </li>
         ))}
@@ -110,12 +113,49 @@ const quick = [
   </div>
 </BaseLayout>
 
+<script>
+  // The first topic not marked complete, in reading order, is the way on.
+  import { progressStore } from '../../stores/progress';
+  const button = document.querySelector<HTMLAnchorElement>('[data-next-topic]');
+  const render = () => {
+    const done = new Set(progressStore.getState().completed);
+    const topics = [...document.querySelectorAll<HTMLElement>('.module-topics [data-topic-item]')];
+    const next = topics.find((t) => !done.has(t.dataset.topicItem!));
+    if (!button || !next || !topics.some((t) => done.has(t.dataset.topicItem!))) return;
+    const link = next.querySelector('a')!;
+    button.href = link.href;
+    button.textContent = `Continue: ${link.textContent}`;
+  };
+  progressStore.subscribe(render);
+  render();
+</script>
+
 <style is:global>
-  .card-grid.quick-ref {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  .handbook-head h1 {
+    font-size: 1.75rem;
   }
-  .quick-ref .feature {
-    gap: 0;
+  .handbook-head p {
+    font-size: 1rem;
+  }
+  .quick-ref {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-5);
+    font-size: var(--step--1);
+  }
+  main .quick-ref h2 {
+    margin: 0;
+    font-size: inherit;
+    color: var(--text-muted);
+  }
+  .quick-ref ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .module-map {
     display: grid;
@@ -188,9 +228,11 @@ const quick = [
   .module-topics a {
     display: block;
     padding-block: 0.3rem;
+    color: var(--text);
     text-decoration: none;
   }
   .module-topics a:hover {
+    color: var(--accent);
     text-decoration: underline;
   }
 </style>

@@ -3,6 +3,7 @@
 // DFT uses it: the plane-wave coefficients of an orbital, the Hamiltonian matrix, the density on the FFT grid. The
 // numbers are made up to show the shapes, so the badge says illustrative.
 // @source S-049 (Martin: plane-wave coefficients, the Hamiltonian matrix in a basis, the density on a real-space grid)
+import { seconds } from '../../figure/board';
 import { atoms, labels } from '../../viewer3d/kit';
 import type { Color, Layer, Params, Vec3 } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
@@ -41,6 +42,14 @@ function build(p: Params) {
     cube: { pos: [], rad: [], col: [] },
   };
   const c = ((N - 1) * SP) / 2;
+  const r = rankOf(b);
+  const n = countAt(b);
+  // while a finished shape is held, one entry at a time is picked out by its indices
+  const whole = use !== 'dft' && b === r && r > 0;
+  const tick = Math.floor(seconds(p) / 0.55);
+  const pick = whole
+    ? [tick % N, r > 1 ? (tick * 3 + 1) % N : 0, r > 2 ? (tick * 2 + (tick >> 2)) % N : 0]
+    : null;
   for (let k = 0; k < N; k++)
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
@@ -50,8 +59,9 @@ function build(p: Params) {
         const g = k > 0 ? 'cube' : j > 0 ? 'matrix' : 'vector';
         const v = value(use, i, j, k);
         groups[g].pos.push([j * SP * ys - c * ys, k * SP * zs - c * zs, c - i * SP]);
-        groups[g].rad.push(0.12 + 0.3 * Math.sqrt(v));
-        groups[g].col.push(g === 'vector' ? 'pos' : g === 'matrix' ? 'neg' : 'accent');
+        const hot = pick !== null && pick[0] === i && pick[1] === j && pick[2] === k;
+        groups[g].rad.push(hot ? 0.5 : (use === 'dft' ? 0.1 : 0.16) + (0.34 - 0.1 * zs) * Math.sqrt(v));
+        groups[g].col.push(hot ? 'crimson' : g === 'vector' ? 'rust' : g === 'matrix' ? 'amber' : 'teal');
       }
   const names = {
     vector: use === 'dft' ? 'Plane-wave coefficients c_G' : 'List v_i',
@@ -62,20 +72,43 @@ function build(p: Params) {
   for (const g of ['vector', 'matrix', 'cube'] as const)
     if (groups[g].pos.length)
       layers.push(atoms(groups[g].pos, groups[g].rad, groups[g].col, g, { name: names[g] }));
-  const r = rankOf(b);
-  const n = countAt(b);
+  if (pick) {
+    const [i, j, k] = pick as [number, number, number];
+    const at: Vec3 = [j * SP * ys - c * ys, k * SP * zs - c * zs, c - i * SP];
+    layers.push(
+      labels(
+        [
+          {
+            text: `$${'vMT'[r - 1]}_{${[i, j, k]
+              .slice(0, r)
+              .map((x) => x + 1)
+              .join('')}}$`,
+            at: [at[0], at[1], at[2] + 0.85],
+            color: 'crimson',
+            size: 19,
+          },
+        ],
+        'picked',
+      ),
+    );
+  }
   layers.push(
     labels(
       [
-        {
-          text: r <= 1 ? 'index i' : r === 2 ? 'indices i, j' : 'indices i, j, k',
-          at: [-c * ys - 1.3, -c * zs, c + 1.1],
-        },
+        ...(r >= 1
+          ? [{ text: '$i$', at: [-c * ys - 0.95, -c * zs, 0] as Vec3, color: 'rust' as Color, size: 19 }]
+          : []),
+        ...(r >= 2
+          ? [{ text: '$j$', at: [0, -c * zs, -c - 0.95] as Vec3, color: 'amber' as Color, size: 19 }]
+          : []),
+        ...(r >= 3
+          ? [{ text: '$k$', at: [c + 0.95, 0, -c - 0.5] as Vec3, color: 'teal' as Color, size: 19 }]
+          : []),
         ...(use === 'dft' && r === 3
           ? [
-              { text: 'c_G', at: [-c - 1.4, -c, 0] as Vec3 },
-              { text: "H_GG'", at: [0, -c - 1.4, c + 1.2] as Vec3 },
-              { text: 'n(r)', at: [c + 1.2, c + 1, 0] as Vec3 },
+              { text: '$c_G$: orbital', at: [-c - 0.6, -c, c + 1] as Vec3, color: 'rust' as Color },
+              { text: "$H_{GG'}$", at: [c * 0.4, -c, -c - 1.7] as Vec3, color: 'amber' as Color },
+              { text: '$n(r)$: density', at: [c + 0.8, c, c + 0.9] as Vec3, color: 'teal' as Color },
             ]
           : []),
       ],
@@ -86,17 +119,17 @@ function build(p: Params) {
   return {
     layers,
     describe:
-      `${n} numbers arranged as ${shape}. Orange dots are the first column (index i), blue the rest of the grid (index j), ` +
+      `${n} numbers arranged as ${shape}. Red balls are the first column (index i), yellow the rest of the grid (index j), ` +
       `green the layers behind (index k). ` +
       (use === 'dft'
-        ? 'Dot size is an illustrative value: the column falls off like plane-wave coefficients, the grid is largest on ' +
+        ? 'Ball size is an illustrative value: the column falls off like plane-wave coefficients, the grid is largest on ' +
           'its diagonal like a Hamiltonian, and the cube peaks in the middle like a density.'
-        : 'Every dot is one number, picked out by its indices.'),
+        : 'Every ball is one number, picked out by its indices; one at a time is named.'),
     readouts: [
       { label: 'indices', value: String(r) },
       { label: 'numbers', value: `${n} = ${N}^${Math.max(1, r)}` },
     ],
-    camera: { eye: [10, -14, 8] as Vec3, up: [0, 0, 1] as Vec3 },
+    camera: { eye: [8, -14, 6] as Vec3, up: [0, 0, 1] as Vec3 },
     bounds: { center: [0, 0, 0] as Vec3, radius: 5.4 },
   };
 }
@@ -136,6 +169,7 @@ export const explainer: ExplainerDef = {
   terms: [
     {
       id: 'v',
+      color: 'rust',
       label: 'v_i',
       meaning:
         'A vector: one index picks one number from a list. In DFT, the plane-wave coefficients of one orbital.',
@@ -143,6 +177,7 @@ export const explainer: ExplainerDef = {
     },
     {
       id: 'm',
+      color: 'amber',
       label: 'M_ij',
       meaning:
         'A matrix: two indices pick a number from a grid. In DFT, the Hamiltonian in the plane-wave basis.',
@@ -150,13 +185,14 @@ export const explainer: ExplainerDef = {
     },
     {
       id: 't',
+      color: 'teal',
       label: 'T_ijk',
       meaning: 'A 3-tensor: three indices pick a number from a cube. In DFT, the density on the FFT grid.',
       groups: ['vector', 'matrix', 'cube'],
     },
     {
       id: 'n',
-      label: 'N, N^2, N^3',
+      label: '$N, N^2, N^3$',
       meaning: 'How many numbers each shape holds: every extra index multiplies the count by N.',
       groups: ['count'],
     },
@@ -173,13 +209,14 @@ export const explainer: ExplainerDef = {
           xLabel: 'number of indices',
           yLabel: 'numbers',
           xRange: [0.4, 3.6],
-          yRange: [0, 70],
+          yRange: [0, 74],
+          xTicks: [1, 2, 3].map((q): [number, string] => [q, String(q)]),
           series: [],
           bars: [1, 2, 3].map((q) => ({
             id: 'count',
             x: q,
-            y: q <= r ? N ** q : 0,
-            color: 'accent' as const,
+            y: N ** q * clamp01(b - q + 1),
+            color: (['rust', 'amber', 'teal'] as const)[q - 1]!,
             label: String(N ** q),
           })),
           describe: `With ${N} values per index: ${N} numbers in a list, ${N * N} in a grid, ${N ** 3} in a cube. ${
@@ -196,7 +233,7 @@ export const explainer: ExplainerDef = {
         'A vector is a list: one index i picks one number. Here are four numbers in a column, v_1 to v_4.',
       to: { b: 1, use: 'plain' },
       ms: 1600,
-      hold: 1400,
+      hold: 2400,
       terms: ['v'],
     },
     {
@@ -205,6 +242,7 @@ export const explainer: ExplainerDef = {
         'Copy the column sideways four times and you have a matrix: two indices, row i and column j, pick one of 16 numbers.',
       to: { b: 2 },
       ms: 2000,
+      hold: 2600,
       terms: ['m', 'n'],
     },
     {
@@ -213,6 +251,7 @@ export const explainer: ExplainerDef = {
         'Stack four grids and you have a cube: a 3-tensor with three indices i, j and k, holding 64 numbers. Each extra index multiplies the count by four.',
       to: { b: 3 },
       ms: 2200,
+      hold: 2600,
       terms: ['t', 'n'],
     },
     {
@@ -221,7 +260,7 @@ export const explainer: ExplainerDef = {
         'DFT uses all three. The plane-wave coefficients of one orbital are a list, the Hamiltonian in that basis is a matrix, and the density on the FFT grid is a cube. These sizes are illustrative.',
       to: { use: 'dft' },
       ms: 500,
-      hold: 2400,
+      hold: 4200,
       terms: ['v', 'm', 't'],
     },
   ],

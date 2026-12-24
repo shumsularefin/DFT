@@ -452,7 +452,7 @@ const ladder: SceneDef = {
       labels(
         [
           ...items,
-          { text: 'size x1 to x100', at: [X_PER_DECADE, -1.4, 0] },
+          { text: 'size × 1 to × 100', at: [X_PER_DECADE, -1.4, 0] },
           { text: 'rung', at: [-0.8, yTop / 2, 0] },
           { text: 'cost (log10)', at: [-0.4, -0.8, Z_PER_DECADE * MAX_DECADES + 0.4] },
           {
@@ -792,22 +792,16 @@ const roadmap: SceneDef = {
     const sto = withLattice(PEROVSKITE, lat);
     const rec = rows(reciprocalLattice(lat));
     const bLen = norm(rec[0]);
-    // stations on a rising arc, 9 units from the axis
-    const centreOf = (i: number): Vec3 => {
-      const th = (-70 + (140 * i) / (STATIONS.length - 1)) * (Math.PI / 180);
-      return [9 * Math.sin(th), -9 * Math.cos(th) + 9, 1.8 * i];
-    };
+    // three stations below and the last two above on the way back, so none hides another
+    const centreOf = (i: number): Vec3 => (i < 3 ? [9 * i, 0, 0] : [9 * (4.5 - i), 0, 10]);
     const layers: Layer[] = [];
     const items: { text: string; at: Vec3 }[] = [];
-    const path: Vec3[] = [];
-    for (let i = 0; i <= 80; i++) {
-      const u = (i / 80) * (STATIONS.length - 1);
-      const k = Math.min(STATIONS.length - 2, Math.floor(u));
-      const f = u - k;
-      const p0 = centreOf(k);
-      const p1 = centreOf(k + 1);
-      path.push(add(add(scale(p0, 1 - f), scale(p1, f)), [0, 0, -2.6]));
-    }
+    const path: Vec3[] = [
+      [0, 0, -2.6],
+      [22.5, 0, -2.6],
+      [22.5, 0, 7.4],
+      [4.5, 0, 7.4],
+    ];
     layers.push(curve(path, 'muted', 'path', { name: 'Route', tube: 0.05 }));
     const cellOf = (i: number, m: Mat3 = lat): Layer[] => {
       const c = sub(centreOf(i), [a / 2, a / 2, a / 2]);
@@ -878,7 +872,6 @@ const roadmap: SceneDef = {
       if (!done && !now)
         for (const l of layers) if (l.group === `station-${i + 1}` && l.kind === 'lines') l.dashed = true;
     });
-    const here = centreOf(st - 1);
     layers.push(
       atoms(
         STATIONS.map((_, i) => add(centreOf(i), [0, 0, -2.6])),
@@ -909,7 +902,7 @@ const roadmap: SceneDef = {
     return {
       layers,
       describe,
-      camera: { eye: [here[0] + 2, -14, here[2] + 10], up: [0, 0, 1] },
+      camera: { eye: [0.35, -1.6, 0.55] },
       readouts: [
         { label: 'Station', value: `${st}: ${cur.name.slice(2)}` },
         { label: 'Lattice constant', value: `${fmt(a, 3)} A` },

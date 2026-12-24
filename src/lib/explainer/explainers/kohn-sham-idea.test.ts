@@ -22,4 +22,9 @@ describe('kohn-sham-idea numbers', () => {
     );
     expect(text).toContain(`settles at ${t.veff[i0]!.toFixed(3)} hartree`);
   });
+  it('both halves say that the motion of their balls is illustrative', () => {
+    const { prims } = explainer.art![0]!.build({ build: 1, fill: 0 }, { W: 600, H: 400 });
+    const notes = prims.filter((q) => q.k === 'text' && q.s === '(motion illustrative)');
+    expect(notes.map((q) => (q.k === 'text' ? q.x < 300 : null)).sort()).toEqual([false, true]);
+  });
 });

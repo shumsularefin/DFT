@@ -6,15 +6,15 @@
 // @source S-011 and S-012 (the self-consistent cycle), S-143 (soft-Coulomb model atom), S-048 (closed-shell Hartree-Fock
 // for two electrons), S-031 (hartree to eV)
 import { runScf, type ScfResult } from '../../physics/scf1d';
-import { arrows, curve, fmt, labels } from '../../viewer3d/kit';
-import type { Layer, Params, Vec3 } from '../../viewer3d/types';
+import { grown, smooth } from '../../figure/board';
+import { arrow2, dot2, line, rect, slab, text } from '../../figure/plot2d';
+import type { Prim } from '../../figure/prim';
+import { fmt } from '../../viewer3d/kit';
+import type { Color, Params } from '../../viewer3d/types';
 import type { ExplainerDef } from '../types';
 
 export const TOL = 1e-6;
-const XR = 7; // drawn half-width, bohr
-const NZ = 3; // drawn height per unit density
-const VZ = 0.7; // drawn height per hartree
-const LANES = { nin: 2.4, veff: 0, nout: -2.4 };
+const XR = 6; // drawn half-width, bohr
 
 const cache = new Map<number, ScfResult>();
 /** The loop for a mixing parameter, run once to the threshold and kept. */
@@ -33,74 +33,208 @@ export function iterationOf(p: Params) {
   return { r, it: r.iterations[i - 1]!, i };
 }
 
-function lane(r: ScfResult, f: ArrayLike<number>, y: number, k: number): Vec3[] {
-  const out: Vec3[] = [];
-  for (let j = 0; j < r.x.length; j++) if (Math.abs(r.x[j]!) <= XR) out.push([r.x[j]!, y, k * f[j]!]);
-  return out;
+/** A small number as a label: 1.4e-1 becomes 1.4 x 10^-1. */
+export const sci = (v: number) => {
+  const [m, e] = v.toExponential(1).split('e') as [string, string];
+  return `${m}×10^${Number(e)}`;
+};
+
+// The four stations of the loop, clockwise from the top left: middle of each frame.
+const FW = 212;
+const FH = 142;
+const AT: [number, number][] = [
+  [122, 85],
+  [478, 85],
+  [478, 315],
+  [122, 315],
+];
+
+/** Where the token is after a fraction u of one turn. */
+function track(u: number): [number, number] {
+  const k = Math.min(3.9999, Math.max(0, (u % 1) * 4));
+  const i = Math.floor(k);
+  const a = AT[i]!;
+  const b = AT[(i + 1) % 4]!;
+  return [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)];
 }
 
-function build(p: Params) {
+/** Drawn height of the two densities, pixels per electron per bohr. */
+const DENSITY_PX = 96;
+const CHANGE_ROOM = 40; // pixels the change may take up or down
+
+/** How much taller than the densities the change is drawn: the largest of 1, 2, 5, 10, 20, ... that fits its place. */
+export function magnification(it: { densityIn: ArrayLike<number>; densityOut: ArrayLike<number> }): number {
+  let top = 0;
+  for (let j = 0; j < it.densityIn.length; j++)
+    top = Math.max(top, Math.abs(it.densityOut[j]! - it.densityIn[j]!));
+  const most = CHANGE_ROOM / (top * DENSITY_PX);
+  const e = 10 ** Math.floor(Math.log10(most));
+  return Math.max(1, Math.round((most >= 5 * e ? 5 : most >= 2 * e ? 2 : 1) * e));
+}
+
+/** 20 as it is, 200000 as 2 x 10^5. */
+const times = (v: number) => {
+  const e = Math.floor(Math.log10(v) + 1e-9);
+  return e < 3 ? String(v) : `${Math.round(v / 10 ** e)}×10^${e}`;
+};
+
+function draw(p: Params) {
   const { r, it, i } = iterationOf(p);
   const stage = Math.round(Number(p.stage));
-  const layers: Layer[] = [
-    curve(lane(r, it.densityIn, LANES.nin, NZ), 'accent', 'n-in', {
-      name: 'Density in',
-      tube: stage === 0 ? 0.06 : 0.035,
+  const st = smooth(p, 'stage');
+  // the first turn is walked step by step, later turns run round without a stop
+  const turn = st >= 3 ? smooth(p, 'it') % 1 : 0;
+  const u = st < 1 ? st / 4 : st < 2 ? 0.25 + (st - 1) / 2 : st < 3 ? 0.75 + (st - 2) / 4 : turn;
+  const show = [1, grown(st, 0), grown((st - 1) * 2, 0), grown((st - 1) * 2, 1)];
+  const now =
+    turn > 0 ? Math.floor(u * 4 + 0.5) % 4 : [0, 1, st < 1.75 ? 2 : 3, 0][Math.min(3, Math.ceil(st))]!;
+  const names = ['Density in, $n_{in}$', 'Potential, $V_eff$', 'Orbital, $phi$', 'Density out, $n_{out}$'];
+  const groups = ['n-in', 'v-eff', 'orbital', 'n-out'];
+  const tones: Color[] = ['teal', 'rust', 'orange', 'teal'];
+  const out: Prim[] = [];
+  const body = (k: number, f: (j: number) => number, base: number, h: number) => {
+    const pts: [number, number][] = [];
+    for (let j = 0; j < r.x.length; j += 2)
+      if (Math.abs(r.x[j]!) <= XR)
+        pts.push([AT[k]![0] - 5 + (r.x[j]! / XR) * 88, AT[k]![1] + base - h * f(j)]);
+    return { pts, base: AT[k]![1] + base };
+  };
+
+  // the road the loop runs on, with one arrow per step
+  const road = (a: number, b: number, g: string) => {
+    const [x0, y0] = AT[a]!;
+    const [x1, y1] = AT[b]!;
+    const across = y0 === y1;
+    const s = across ? Math.sign(x1 - x0) : Math.sign(y1 - y0);
+    const live = show[a]! > 0.5 && (b === 0 ? stage >= 3 || st > 2 : show[b]! > 0.02);
+    const c: Color = b === 0 ? 'crimson' : 'ink';
+    out.push(
+      ...(across
+        ? arrow2(x0 + (s * FW) / 2 + 6 * s, y0, x1 - (s * FW) / 2 - 6 * s, y1, c, 4, {
+            g,
+            op: live ? 1 : 0.18,
+          })
+        : arrow2(x0, y0 + (s * FH) / 2 + 6 * s, x1, y1 - (s * FH) / 2 - 6 * s, c, 4, {
+            g,
+            op: live ? 1 : 0.18,
+          })),
+    );
+  };
+  road(0, 1, 'flow');
+  road(1, 2, 'flow');
+  road(2, 3, 'flow');
+  road(3, 0, 'mix');
+  out.push(
+    text('build', 300, 74, 14, { anchor: 'middle' }),
+    text('solve', 492, 204, 14),
+    text('square', 300, 338, 14, { anchor: 'middle' }),
+    text(`mix, $alpha$ = ${fmt(Number(p.alpha), 1)}`, 108, 204, 14, {
+      anchor: 'end',
+      fill: 'crimson',
+      g: 'mix',
     }),
-  ];
-  if (stage >= 1)
-    layers.push(
-      curve(lane(r, it.potential, LANES.veff, VZ), 'ink', 'v-eff', {
-        name: 'Potential built from it',
-        tube: 0.04,
-      }),
-      arrows([[0, LANES.nin - 0.4, 1.6]], [[0, -1.6, 0]], 'muted', 'flow', {
-        name: 'Build the potential',
-        thickness: 0.03,
-      }),
-    );
-  if (stage >= 2)
-    layers.push(
-      curve(lane(r, it.densityOut, LANES.nout, NZ), 'neg', 'n-out', { name: 'Density out', tube: 0.045 }),
-      arrows([[0, LANES.veff - 0.4, 1.6]], [[0, -1.6, 0]], 'muted', 'flow', {
-        name: 'Solve for the orbital',
-        thickness: 0.03,
-      }),
-    );
-  if (stage >= 3)
-    layers.push(
-      arrows([[XR + 0.6, LANES.nout, 0.8]], [[0, LANES.nin - LANES.nout, 0]], 'pos', 'mix', {
-        name: 'Mix and go round again',
-        thickness: 0.04,
-      }),
-    );
-  layers.push(
-    labels(
-      [
-        { text: 'n in', at: [-XR - 0.8, LANES.nin, 0] },
-        ...(stage >= 1 ? [{ text: 'V_eff', at: [-XR - 0.8, LANES.veff, 0] as Vec3 }] : []),
-        ...(stage >= 2 ? [{ text: 'n out', at: [-XR - 0.8, LANES.nout, 0] as Vec3 }] : []),
-        ...(stage >= 3 ? [{ text: 'mix', at: [XR + 1.2, 0, 1.4] as Vec3 }] : []),
-      ],
-      'labels',
-    ),
   );
+
+  AT.forEach(([x, y], k) => {
+    const on = k === now;
+    const x0 = x - FW / 2;
+    const y0 = y - FH / 2;
+    out.push(rect(x0, y0, FW, FH, { fill: 'paper', g: groups[k]! }));
+    if (on) out.push(rect(x0, y0, FW, FH, { fill: tones[k]!, op: 0.13, g: groups[k]! }));
+    out.push(
+      rect(x0, y0, FW, FH, {
+        stroke: on ? tones[k]! : 'muted',
+        w: on ? 3 : 1,
+        op: show[k]! > 0.02 || on ? 1 : 0.5,
+        g: groups[k]!,
+      }),
+      text(names[k]!, x0 + 9, y0 + 19, 14, {
+        fill: show[k]! > 0.02 ? tones[k]! : 'muted',
+        g: groups[k]!,
+      }),
+    );
+  });
+  const din = body(0, (j) => it.densityIn[j]!, 58, DENSITY_PX);
+  out.push(...slab(din.pts, din.base, 'teal', 'n-in'));
+  if (show[1]! > 0.01) {
+    const v = body(1, (j) => it.potential[j]! + 1.6, 58, 60);
+    out.push(...slab(v.pts, v.base, 'rust', 'v-eff', { op: show[1]! }));
+  }
+  if (show[2]! > 0.01) {
+    const f = body(2, (j) => Math.sqrt(it.densityOut[j]! / 2), 58, 110);
+    out.push(...slab(f.pts, f.base, 'orange', 'orbital', { op: show[2]! }));
+  }
+  if (show[3]! > 0.01) {
+    const o = body(3, (j) => it.densityOut[j]!, 58, DENSITY_PX);
+    out.push(...slab(o.pts, o.base, 'teal', 'n-out', { op: show[3]! }));
+  }
+
+  // the comparison in the middle: the change, drawn taller by a stated factor so its shape can be seen
+  if (show[3]! > 0.01) {
+    const op = show[3]!;
+    const mag = magnification(it);
+    const done = it.residual < TOL;
+    const mid = 202;
+    const pts: number[] = [];
+    for (let j = 0; j < r.x.length; j += 2)
+      if (Math.abs(r.x[j]!) <= XR)
+        pts.push(300 + (r.x[j]! / XR) * 74, mid - (it.densityOut[j]! - it.densityIn[j]!) * mag * DENSITY_PX);
+    out.push(
+      text('change $n_{out}$ − $n_{in}$', 300, 152, 14, {
+        anchor: 'middle',
+        fill: 'blue',
+        op,
+        g: 'change',
+      }),
+      {
+        k: 'path',
+        p: [226, mid, ...pts, 374, mid],
+        closed: true,
+        fill: 'blue',
+        op: 0.75 * op,
+        g: 'change',
+      },
+      line(226, mid, 374, mid, 'ink', 1.2, { op, g: 'change' }),
+      text(mag > 1 ? `${times(mag)} times taller` : 'same scale', 300, 256, 12, {
+        anchor: 'middle',
+        fill: 'muted',
+        op,
+        g: 'change',
+      }),
+      text(sci(it.residual), 300, 276, 16, {
+        anchor: 'middle',
+        weight: 600,
+        fill: done ? 'green' : 'blue',
+        op,
+        g: 'change',
+      }),
+    );
+    if (done)
+      out.push(
+        text('converged', 300, 296, 14, { anchor: 'middle', weight: 600, fill: 'green', op, g: 'change' }),
+      );
+  }
+  const [tx, ty] = track(u);
+  if (st > 0.001 && (turn > 0 || st < 3)) out.push(dot2(tx, ty, 8, 'amber'));
+  out.push(text(`turn ${i}`, 300, 26, 17, { anchor: 'middle', weight: 600 }));
+
   return {
-    layers,
+    prims: out,
     describe:
-      `Iteration ${i} of ${r.iterations.length} with mixing ${fmt(Number(p.alpha), 1)}. At the back the density that goes in` +
-      (stage >= 1 ? ', in the middle the potential built from it' : '') +
-      (stage >= 2 ? ', at the front the density of the new orbital' : '') +
-      (stage >= 3 ? ', and an arrow that mixes the two and goes round again' : '') +
+      `Iteration ${i} of ${r.iterations.length} with mixing ${fmt(Number(p.alpha), 1)}. Four stations in a ring, read clockwise. ` +
+      `Top left, the density that goes in` +
+      (stage >= 1 ? '; top right, the potential built from it' : '') +
+      (stage >= 2
+        ? '; bottom right, the orbital solved in that potential; bottom left, its density. In the middle, their difference, drawn ' +
+          `${magnification(it)} times taller than the densities`
+        : '') +
+      (stage >= 3 ? '; and an arrow that mixes the two densities and goes round again' : '') +
       `. The change between in and out is ${it.residual.toExponential(1)}; the loop stops below ${TOL.toExponential(0)}.`,
     readouts: [
       { label: 'iteration', value: `${i} of ${r.iterations.length}` },
       { label: 'energy', value: `${fmt(it.totalEnergy, 5)} hartree` },
-      { label: 'change in n', value: it.residual.toExponential(1) },
+      { label: 'change in $n$', value: sci(it.residual) },
     ],
-    camera: { eye: [10, -12, 8] as Vec3, up: [0, 0, 1] as Vec3 },
-    bounds: { center: [0, 0, 0] as Vec3, radius: 8 },
-    axes: ['x (bohr)', '', ''] as [string, string, string],
   };
 }
 
@@ -136,51 +270,83 @@ export const explainer: ExplainerDef = {
       physics: true,
     },
   ],
-  equation: String.raw`\htmlData{term=nin}{n_{\text{in}}} \to \htmlData{term=veff}{V_{\text{eff}}[n]} \to \varphi \to \htmlData{term=nout}{n_{\text{out}}}, \qquad \htmlData{term=mix}{n_{\text{next}} = (1-\alpha)\,n_{\text{in}} + \alpha\,n_{\text{out}}}`,
+  equation: String.raw`\htmlData{term=nin}{n_{\text{in}}} \to \htmlData{term=veff}{V_{\text{eff}}[n]} \to \htmlData{term=phi}{\varphi} \to \htmlData{term=nout}{n_{\text{out}}}, \qquad \htmlData{term=mix}{n_{\text{next}} = (1-\alpha)\,n_{\text{in}} + \alpha\,n_{\text{out}}}`,
   terms: [
-    { id: 'nin', label: 'n in', meaning: 'The density this turn starts from.', groups: ['n-in'] },
+    {
+      id: 'nin',
+      color: 'teal',
+      label: 'n in',
+      meaning: 'The density this turn starts from.',
+      groups: ['n-in'],
+    },
     {
       id: 'veff',
+      color: 'rust',
       label: 'V_eff',
       meaning: 'The potential built from that density: the nucleus plus the repulsion of the electrons.',
       groups: ['v-eff'],
     },
     {
+      id: 'phi',
+      color: 'orange',
+      label: 'phi',
+      meaning: 'The lowest orbital in that potential. Both electrons sit in it.',
+      groups: ['orbital'],
+    },
+    {
       id: 'nout',
+      color: 'teal',
       label: 'n out',
       meaning: 'The density of the orbital solved in that potential.',
       groups: ['n-out'],
     },
     {
       id: 'mix',
+      color: 'crimson',
       label: 'mixing',
       meaning: 'The next input is part old, part new. A small alpha is safer and slower.',
-      groups: ['mix', 'residual'],
+      groups: ['mix', 'now'],
     },
   ],
-  views: [{ id: 'main', title: 'One turn of the loop', build }],
+  views: [],
+  lead: 'ring',
+  art: [{ id: 'ring', title: 'The loop', build: draw }],
   plots: [
     {
       id: 'conv',
       title: 'Convergence',
       build(p) {
         const { r, i, it } = iterationOf(p);
+        const slow = loop(0.3);
+        const curveOf = (q: ScfResult) =>
+          q.iterations.map((v) => [v.iteration, Math.log10(v.residual)] as [number, number]);
         return {
-          xLabel: 'iteration',
-          yLabel: 'log10 of the change in n',
+          xLabel: 'turn',
+          yLabel: 'log_10 change',
           xRange: [0, 31],
           yRange: [-7, 0],
           series: [
+            ...(r === slow
+              ? []
+              : [
+                  {
+                    id: 'slow',
+                    label: '$alpha$ = 0.3',
+                    points: curveOf(slow),
+                    color: 'muted' as const,
+                    dashed: true,
+                  },
+                ]),
             {
               id: 'residual',
-              label: `alpha ${fmt(Number(p.alpha), 1)}`,
-              points: r.iterations.map((q) => [q.iteration, Math.log10(q.residual)] as [number, number]),
-              color: 'accent',
+              label: `$alpha$ = ${fmt(Number(p.alpha), 1)}`,
+              points: curveOf(r),
+              color: 'blue',
             },
           ],
           markers: [
-            { id: 'tol', h: Math.log10(TOL), label: 'threshold', color: 'muted' },
-            { id: 'now', x: i, y: Math.log10(it.residual), label: `iteration ${i}`, color: 'neg' },
+            { id: 'tol', h: Math.log10(TOL), label: 'stop below', color: 'green' },
+            { id: 'now', x: i, y: Math.log10(it.residual), color: 'crimson' },
           ],
           describe:
             `The change in the density at each iteration, on a log scale, for mixing ${fmt(Number(p.alpha), 1)}: it falls ` +
@@ -195,17 +361,18 @@ export const explainer: ExplainerDef = {
       title: 'Iteration log',
       build(p) {
         const { r, i } = iterationOf(p);
-        const from = Math.max(1, i - 5);
+        const from = Math.max(1, i - 4);
         return {
-          columns: ['iteration', 'E (hartree)', 'dE (hartree)', 'change in n'],
+          columns: ['turn', '$E$ (Ha)', '$Delta E$ (Ha)', 'change'],
+          hot: i - from,
           rows: r.iterations.slice(from - 1, i).map((q, j, all) => {
             const prev = r.iterations[from - 2 + j];
             return {
               cells: [
                 String(q.iteration),
-                fmt(q.totalEnergy, 6),
-                prev ? (q.totalEnergy - prev.totalEnergy).toExponential(1) : '',
-                q.residual.toExponential(1),
+                fmt(q.totalEnergy, 5),
+                prev ? sci(q.totalEnergy - prev.totalEnergy) : '',
+                sci(q.residual),
               ],
               group: j === all.length - 1 ? 'row-now' : 'rows',
             };
@@ -222,7 +389,7 @@ export const explainer: ExplainerDef = {
         'Start from a guess for the density: here, the electrons placed in the bare atom as if they did not repel.',
       to: { it: 1, stage: 0, alpha: '0.3' },
       ms: 0,
-      hold: 1800,
+      hold: 3400,
       terms: ['nin'],
     },
     {
@@ -230,9 +397,8 @@ export const explainer: ExplainerDef = {
       narration:
         'Build the potential from that density: the pull of the nucleus, softened by the repulsion of the electrons.',
       to: { stage: 1 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2000,
+      ms: 1500,
+      hold: 3000,
       terms: ['veff'],
     },
     {
@@ -240,19 +406,17 @@ export const explainer: ExplainerDef = {
       narration:
         'Solve for the orbital in that potential and square it: a new density, a little wider than the guess.',
       to: { stage: 2 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2000,
-      terms: ['nout'],
+      ms: 2600,
+      hold: 3200,
+      terms: ['phi', 'nout'],
     },
     {
       id: 'mix',
       narration:
-        'The next input mixes the old and the new density, 70 percent old and 30 percent new, and the loop goes round again.',
+        'The two densities differ, so go round again. The next input is 70 percent old and 30 percent new.',
       to: { stage: 3 },
-      ms: 0,
-      ease: 'cut',
-      hold: 2000,
+      ms: 1500,
+      hold: 3000,
       terms: ['mix'],
     },
     {
@@ -260,19 +424,29 @@ export const explainer: ExplainerDef = {
       narration:
         'Each turn the change shrinks. After 30 turns it is below one in a million and the density is self-consistent.',
       to: { it: 30 },
-      ms: 4000,
-      ease: 'linear',
-      terms: ['mix', 'nin', 'nout'],
+      ms: 13000,
+      hold: 3000,
+      terms: ['nin', 'veff', 'phi', 'nout', 'mix'],
     },
     {
       id: 'alpha',
       narration:
-        'Take all of the new density each time (alpha 1) and this easy case converges in 7 turns. In harder systems that can oscillate instead.',
-      to: { alpha: '1', it: 7 },
+        'Start again from the same guess, but take all of the new density each time: alpha is now 1.',
+      to: { alpha: '1', it: 1 },
       ms: 0,
       ease: 'cut',
       hold: 2600,
       terms: ['mix'],
+    },
+    {
+      id: 'seven',
+      narration:
+        'This easy case converges in 7 turns. In harder systems such bold steps can make the density swing back and forth instead.',
+      to: { it: 7 },
+      ms: 6000,
+      ease: 'linear',
+      hold: 3600,
+      terms: ['nin', 'veff', 'phi', 'nout', 'mix'],
     },
   ],
 };

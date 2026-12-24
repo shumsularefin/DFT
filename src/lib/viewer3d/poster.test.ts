@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { atoms, lines } from './kit';
 import { resolveColor } from './palette3d';
@@ -15,11 +16,14 @@ describe('posterSVG', () => {
       expect(svg).not.toMatch(/NaN|Infinity|undefined/);
       expect(svg.startsWith('<svg')).toBe(true);
       const c = posterCounts(svg);
-      expect(c.polygon).toBeLessThanOrEqual(POSTER_LIMITS.triangles + POSTER_LIMITS.segments);
-      expect(c.circle).toBeLessThanOrEqual(POSTER_LIMITS.atoms + POSTER_LIMITS.points);
-      expect(svg.length).toBeLessThan(160_000);
+      // surfaces are merged down to the budget; edges, curves and arrows add their own lines
+      expect(c.path, def.id).toBeLessThanOrEqual(POSTER_LIMITS.triangles + 1200);
+      // a ball is three circles (body, two highlights)
+      expect(c.circle, def.id).toBeLessThanOrEqual(3 * POSTER_LIMITS.points);
+      expect(c.text, def.id).toBeLessThanOrEqual(24);
+      expect(gzipSync(svg).length, `${def.id}: compressed size`).toBeLessThan(40 * 1024);
     }
-  });
+  }, 60_000);
 
   it('paints far to near, so the nearer atom is drawn last', () => {
     const near = resolveColor('c0', 'light');
@@ -65,7 +69,7 @@ describe('posterSVG', () => {
       ],
       describe: 'An atom and an edge.',
     };
-    expect(posterCounts(posterSVG(frame, { groups: ['a'] })).line).toBe(0);
-    expect(posterSVG(frame)).toContain('class="v3p-ink-stroke"');
+    expect(posterCounts(posterSVG(frame, { groups: ['a'] })).path).toBe(0);
+    expect(posterSVG(frame)).toContain('class="fs-ink"');
   });
 });

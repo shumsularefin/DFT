@@ -599,13 +599,13 @@ const encutScene: SceneDef = {
       sphereLayer([0, 0, 0], Math.max(gc, 1e-3), {
         group: 'sphere',
         name: 'Cutoff sphere',
-        color: 'pos',
-        opacity: 0.14,
+        color: 'crimson',
+        opacity: 0.1,
         segments: 28,
       }),
       sphereLayer([0, 0, 0], Math.max(gc, 1e-3), {
         group: 'sphere',
-        color: 'pos',
+        color: 'crimson',
         wireframe: true,
         opacity: 0.3,
         segments: 14,
@@ -766,7 +766,7 @@ const smearing: SceneDef = {
       ),
       ...axesLayers(
         [8.8, Y(SMEAR.sMax) + 0.8, zs * (occ ? 1.25 : 0.75)],
-        ['energy minus E_F (eV)', 'SIGMA (eV)', occ ? 'occupation f' : 'delta x sigma'],
+        ['energy minus E_F (eV)', 'SIGMA (eV)', occ ? 'occupation f' : 'delta × sigma'],
         [-4, 0, 0],
       ),
       labels(
@@ -800,7 +800,7 @@ const smearing: SceneDef = {
         atoms(pos, 0.09, 'accent', 'levels', {
           name: 'Levels',
           labels: es.map(
-            (e) => `level at ${fmt(e, 1)} eV, ${occ ? 'f' : 'delta x sigma'} = ${fmt(fn(e, sigma), 3)}`,
+            (e) => `level at ${fmt(e, 1)} eV, ${occ ? 'f' : 'delta × sigma'} = ${fmt(fn(e, sigma), 3)}`,
           ),
         }),
         lines(
@@ -830,7 +830,7 @@ const smearing: SceneDef = {
     return {
       layers,
       describe,
-      axes: ['energy minus E_F (eV)', 'SIGMA (eV)', occ ? 'occupation' : 'delta x sigma'],
+      axes: ['energy minus E_F (eV)', 'SIGMA (eV)', occ ? 'occupation' : 'delta × sigma'],
       readouts: [
         { label: 'Scheme', value: info.ismear === null ? info.label : `ISMEAR = ${info.ismear}` },
         { label: 'f at E_F + SIGMA', value: fmt(fAbove, 3) },
@@ -851,9 +851,10 @@ export const PAW = { rMax: 5, nr: 110, nphi: 64, z: 3 } as const;
 export function revolvedLayer(
   g: (r: number) => number,
   phiMax: number,
-  o: { group: string; name: string; color: Color; opacity?: number; wireframe?: boolean },
+  o: { group: string; name: string; color: Color; opacity?: number; wireframe?: boolean; rEnd?: number },
 ): MeshLayer {
-  const { rMax, nr, nphi, z } = PAW;
+  const { nr, nphi, z } = PAW;
+  const rMax = o.rEnd ?? PAW.rMax;
   const nph = Math.max(4, Math.round((nphi * phiMax) / (2 * Math.PI)));
   const positions: number[] = [];
   const values: number[] = [];
@@ -955,6 +956,8 @@ const paw: SceneDef = {
           color: 'neg',
           opacity: 0.7,
           wireframe: true,
+          // outside r_c both functions are one: two surfaces in one place would only fight for it
+          ...(show === 'both' ? { rEnd: rc } : {}),
         }),
         curve(prof(pseudo), 'neg', 'profile', { name: 'Radial profiles', tube: 0.03 }),
       );
@@ -1104,7 +1107,7 @@ const dftu: SceneDef = {
         group: 'surface',
         name: energy ? 'Penalty surface' : 'Potential surface',
         zScale: zs,
-        colormap: energy ? 'sequential' : 'diverging',
+        colormap: energy ? 'energy' : 'diverging',
         opacity: 0.85,
       });
       for (let i = 0; i < raw.positions.length; i += 3) raw.positions[i] = X(raw.positions[i]!);
@@ -1214,7 +1217,7 @@ const xcSurface = (form: XcForm, o: { wire?: boolean } = {}): MeshLayer => {
       group: o.wire ? 'lda' : 'surface',
       name: o.wire ? 'LDA for comparison' : 'Enhancement factor',
       zScale: XC.zScale,
-      colormap: o.wire ? false : 'sequential',
+      colormap: o.wire ? false : 'amount',
       color: o.wire ? 'muted' : 'accent',
       opacity: o.wire ? 0.5 : 0.88,
     });
@@ -1353,7 +1356,7 @@ export const VDW = {
   dMin: 2.8,
   dMax: 5,
   /** Landscape placement: beside the bilayer, sliding across and spacing back, energy up. */
-  x0: 8,
+  x0: 11.5,
   y0: -4.5,
   xLen: 8,
   yLen: 9,
@@ -1424,7 +1427,7 @@ const vdw: SceneDef = {
       const raw = surfaceLayer((xb, dd) => E(dd, xb * BOND), [0, 3], [VDW.dMin, VDW.dMax], 24, 24, {
         group: 'landscape',
         name: 'Energy landscape',
-        colormap: 'sequential',
+        colormap: 'energy',
         opacity: 0.88,
       });
       const vals = raw.values!;

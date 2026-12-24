@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InstancedMesh, Mesh, type Object3D } from 'three';
+import { InstancedMesh, Mesh, Vector3, type Object3D } from 'three';
 import type { Environment } from '../three/SceneController';
 import { viewDirection } from './arcball';
 import { arrows, atoms, labels, surfaceLayer } from './kit';
 import { angleBetween, normalize, type Vec3 } from './math';
 import { SCENES } from './scenes/eager';
-import type { SceneFrame } from './types';
-import { buildLayers, cameraForSpec, disposeTree, FOV, sameShape, Viewer3D } from './Viewer3D';
+import { buildFigure } from './figure3d';
+import { sameShape } from './mixLayers';
+import { dressStage, FIT, fitStage } from './stageView';
+import type { AtomsLayer, Layer, SceneFrame } from './types';
+import { cameraForSpec, disposeTree, FOV, Viewer3D } from './Viewer3D';
 
 type L = (e?: unknown) => void;
 
@@ -139,10 +142,43 @@ describe('Viewer3D', () => {
     expect(angleBetween(dirOf(v), [0, 1, 0])).toBeLessThan(1e-9);
     v.goTo('side', false);
     expect(angleBetween(dirOf(v), [-1, 0, 0])).toBeLessThan(1e-9);
-    // the whole frame fits: distance gives the bounding sphere the vertical field of view
-    const r = 0.5 + Math.hypot(1, 1, 1) * 1; // atoms at the corners of a 2 A tetrahedron, centre about (0.5, 0.5, 0.5)
-    expect(v.state.dist).toBeGreaterThan((r / Math.sin((FOV * Math.PI) / 360)) * 0.8);
+    // the picture fills the box to its margin and no further, seen from any side
+    for (const spec of ['side', 'top', 'iso'] as const) {
+      v.goTo(spec, false);
+      v.setOrtho(true);
+      v.camera.updateMatrixWorld();
+      let reach = 0;
+      for (const p of (cube.layers[0] as AtomsLayer).positions) {
+        const q = new Vector3(...p).project(v.camera);
+        reach = Math.max(reach, Math.abs(q.x) + 0.5 / v.ortho.right, Math.abs(q.y) + 0.5 / v.ortho.top);
+      }
+      expect(reach).toBeGreaterThan(0.8);
+      expect(reach).toBeLessThan(1);
+    }
   });
+
+  it('shows every scene at the place and size its still has (M18): the picture does not move when it goes live', () => {
+    const { v, container } = setup({ reduced: true });
+    container.clientWidth = FIT.W;
+    container.clientHeight = FIT.H;
+    for (const def of SCENES.values()) {
+      const frame = def.build(Object.fromEntries(def.params.map((p) => [p.id, p.value])));
+      v.setFrame(frame);
+      v.setOrtho(true);
+      v.camera.updateMatrixWorld();
+      const still = fitStage(dressStage(frame, null, frame.camera), null, frame.camera, FIT);
+      const { R, U, c, ox, oy, s } = still;
+      const at = (p: Vec3, a: Vec3, o: number) =>
+        (p[0] - c[0]) * a[0] + (p[1] - c[1]) * a[1] + (p[2] - c[2]) * a[2] - o;
+      const r = v.state.dist * 0.2;
+      for (const p of [c, [c[0] + r, c[1], c[2]], [c[0], c[1] - r, c[2] + r]] as Vec3[]) {
+        const q = new Vector3(...p).project(v.camera);
+        expect(Math.abs((q.x * FIT.W) / 2 - at(p, R, ox) * s), def.id).toBeLessThan(0.1);
+        expect(Math.abs((q.y * FIT.H) / 2 - at(p, U, oy) * s), def.id).toBeLessThan(0.1);
+      }
+    }
+    v.dispose();
+  }, 60_000);
 
   it('views along lattice directions and plane normals when the frame has a lattice', () => {
     const { v } = setup({ reduced: true });
@@ -178,22 +214,42 @@ describe('Viewer3D', () => {
     expect(b.v.isReducedMotion).toBe(true);
   });
 
-  it('morphs to a new option of the same picture (old shrinks, new grows) and settles at full size (D-131)', () => {
+  it('glides between two pictures with the same parts, point by point, and settles on the new one (M18)', () => {
     const { v, drain, run } = setup();
     v.setFrame(cube);
     drain();
-    const inner = v as unknown as {
-      morph?: unknown;
-      built?: { root: { scale: { x: number }; position: { x: number } } };
+    const inner = v as unknown as { morph?: unknown; shownNow: Layer[] };
+    const wider: SceneFrame = {
+      ...cube,
+      layers: cube.layers.map((l) =>
+        l.kind === 'atoms'
+          ? { ...l, positions: l.positions.map((p) => [p[0] * 1.5, p[1], p[2]] as Vec3) }
+          : l,
+      ),
     };
-    v.setFrame(cube, null, 'refit', true);
+    v.setFrame(wider, null, 'refit', true);
     expect(inner.morph).toBeDefined();
-    run(50);
-    expect(inner.built!.root.scale.x).toBeLessThan(1);
+    run(225);
+    const x = (inner.shownNow[0] as AtomsLayer).positions[1]![0];
+    expect(x).toBeGreaterThan(2);
+    expect(x).toBeLessThan(3);
     drain();
     expect(inner.morph).toBeUndefined();
-    expect(inner.built!.root.scale.x).toBe(1);
-    expect(inner.built!.root.position.x).toBe(0);
+    expect((inner.shownNow[0] as AtomsLayer).positions[1]![0]).toBe(3);
+  });
+  it('a picture with other parts stands ready at full size at once (the old one fades over it)', () => {
+    const { v, drain } = setup();
+    v.setFrame(cube);
+    drain();
+    v.setFrame({ ...cube, layers: [cube.layers[0]!] }, null, 'refit', true);
+    const inner = v as unknown as {
+      morph?: unknown;
+      shownNow: Layer[];
+      built: { root: { scale: { x: number } } };
+    };
+    expect(inner.morph).toBeUndefined();
+    expect(inner.shownNow).toHaveLength(1);
+    expect(inner.built.root.scale.x).toBe(1);
   });
   it('switches at once under reduced motion (no morph)', () => {
     const { v } = setup({ reduced: true });
@@ -207,7 +263,7 @@ describe('Viewer3D', () => {
     v.rotate(30, 15);
     v.zoom(0.8);
     const dir = dirOf(v);
-    const d1 = v.state.dist;
+    const d1 = v.apparentDistance;
     const big: SceneFrame = {
       layers: [
         atoms(
@@ -226,26 +282,33 @@ describe('Viewer3D', () => {
     };
     v.setFrame(big, null, 'refit');
     expect(angleBetween(dirOf(v), dir)).toBeLessThan(1e-9);
-    // about ten times further, so the bigger picture fills the view as the small one did
-    expect(v.state.dist / d1).toBeGreaterThan(7);
-    expect(v.state.dist / d1).toBeLessThan(12);
-    // centred on the new picture: the same point the reset view turns about
-    const centre = [...v.state.target];
+    // 21 A across with its balls instead of 3 A: seven times further, less the room the small one gave its label
+    expect(v.apparentDistance / d1).toBeGreaterThan(5.5);
+    expect(v.apparentDistance / d1).toBeLessThan(8);
+    // centred on the new picture: all of it is in view, and it spans the view (the reader had zoomed in to 0.8)
+    v.camera.updateMatrixWorld();
+    const seen = (big.layers[0] as AtomsLayer).positions.map((p) => new Vector3(...p).project(v.camera));
+    const span = (k: 'x' | 'y') => Math.max(...seen.map((q) => q[k])) - Math.min(...seen.map((q) => q[k]));
+    const middle = (k: 'x' | 'y') =>
+      (Math.max(...seen.map((q) => q[k])) + Math.min(...seen.map((q) => q[k]))) / 2;
+    expect(Math.max(span('x'), span('y'))).toBeGreaterThan(1.8);
+    expect(Math.max(span('x'), span('y'))).toBeLessThan(2.5);
+    expect(Math.abs(middle('x'))).toBeLessThan(0.15);
+    expect(Math.abs(middle('y'))).toBeLessThan(0.15);
     v.reset(false);
-    expect(Math.hypot(...v.state.target.map((t, i) => t - centre[i]!))).toBeLessThan(1e-9);
     v.setFrame(cube, null, 'refit');
     v.setFrame(big, null, 'refit');
     v.setFrame(cube, null, 'refit');
     // reset at the big picture gives a full view of it, so back on the cube the zoom is the full-view zoom again
-    expect(v.state.dist).toBeGreaterThan(d1);
+    expect(v.apparentDistance).toBeGreaterThan(d1);
     // the reset view is the frame's own camera framed on the new bounds, not the old one
     v.setFrame(big, null, 'refit');
     v.reset(false);
-    expect(v.state.dist / d1).toBeGreaterThan(7);
+    expect(v.apparentDistance / d1).toBeGreaterThan(5.5);
     // false still keeps the camera exactly
-    const kept = v.state.dist;
+    const kept = v.apparentDistance;
     v.setFrame(cube, null, false);
-    expect(v.state.dist).toBe(kept);
+    expect(v.apparentDistance).toBe(kept);
   });
 
   it('refits with a tween unless reduced motion', () => {
@@ -328,7 +391,10 @@ describe('Viewer3D', () => {
     drain();
     const overlay = container.children[1] as ReturnType<typeof fakeEl>;
     const label = overlay.children[0] as ReturnType<typeof fakeEl>;
-    expect(label.textContent).toBe('origin');
+    // set as mathematics, with its halo underneath
+    expect((label as unknown as { innerHTML: string }).innerHTML).toBe(
+      '<span class="v3d-halo">origin</span><span>origin</span>',
+    );
     expect(label.style.transform).toMatch(/translate\(-50%, -50%\) translate\([\d.-]+px, [\d.-]+px\)/);
   });
 
@@ -336,11 +402,11 @@ describe('Viewer3D', () => {
     const { v } = setup({ reduced: true });
     v.setFrame(cube);
     const start = dirOf(v);
-    const d = v.state.dist;
+    const d = v.apparentDistance;
     v.rotate(90, 0);
     expect(angleBetween(dirOf(v), start)).toBeCloseTo(Math.PI / 2, 6);
     v.zoom(0.5);
-    expect(v.state.dist).toBeCloseTo(d * 0.5, 6);
+    expect(v.apparentDistance).toBeCloseTo(d * 0.5, 6);
     v.reset(false);
     expect(angleBetween(dirOf(v), start)).toBeLessThan(1e-9);
   });
@@ -376,7 +442,7 @@ describe('cameraForSpec', () => {
   });
 });
 
-describe('buildLayers', () => {
+describe('buildFigure', () => {
   it('builds and disposes every scene frame in the registry, and colours by theme', () => {
     const doc = { createElement: () => fakeEl(undefined) } as unknown as Document;
     let objects = 0;
@@ -384,7 +450,7 @@ describe('buildLayers', () => {
       const params = Object.fromEntries(def.params.map((p) => [p.id, p.value]));
       const frame = def.build(params as never);
       for (const theme of ['light', 'dark'] as const) {
-        const built = buildLayers(frame.layers, theme, doc);
+        const built = buildFigure(frame.layers, theme, doc);
         built.root.traverse(() => objects++);
         const geos: { dispose: () => void }[] = [];
         built.root.traverse((o: Object3D) => {
@@ -396,7 +462,7 @@ describe('buildLayers', () => {
       }
     }
     expect(objects).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('draws a highlight shell around picked atoms', () => {
     const doc = { createElement: () => fakeEl(undefined) } as unknown as Document;
@@ -411,14 +477,14 @@ describe('buildLayers', () => {
         'a',
       ),
     ];
-    const plain = buildLayers(layers, 'light', doc);
-    const lit = buildLayers(layers, 'light', doc, new Set(['a:1']));
+    const plain = buildFigure(layers, 'light', doc);
+    const lit = buildFigure(layers, 'light', doc, new Set(['a:1']));
     const count = (b: typeof plain) => b.root.children.filter((o) => o instanceof InstancedMesh).length;
     expect(count(lit)).toBe(count(plain) + 1);
   });
 });
 
-describe('Viewer3D frame updates and emphasis (M17.2)', () => {
+describe('Viewer3D frame updates (M17.2)', () => {
   const wave = (phase: number, label = 'k'): SceneFrame => ({
     layers: [
       surfaceLayer((x, y) => Math.cos(x + y - phase), [-2, 2], [-2, 2], 12, 12, {
@@ -441,8 +507,9 @@ describe('Viewer3D frame updates and emphasis (M17.2)', () => {
     v.updateFrame(wave(1, 'k moved'));
     expect(meshOf(v)).toBe(mesh); // same GPU object
     expect((mesh.geometry.getAttribute('position').array as Float32Array)[2]).not.toBe(before);
-    const built = (v as unknown as { built: { labels: { el: { textContent: string } }[] } }).built;
-    expect(built.labels[0]!.el.textContent).toBe('k moved');
+    const built = (v as unknown as { built: { labels: { text: string }[] } }).built;
+    expect(built.labels).toHaveLength(1);
+    expect(built.labels[0]!.text).toBe('k moved');
   });
 
   it('falls back to a full rebuild when the layer list changes shape', () => {
@@ -461,19 +528,6 @@ describe('Viewer3D frame updates and emphasis (M17.2)', () => {
     const s = JSON.stringify(v.state);
     v.updateFrame(wave(0.3));
     expect(JSON.stringify(v.state)).toBe(s);
-  });
-
-  it('dims every group but the emphasised ones, and restores them', () => {
-    const { v } = setup();
-    v.setFrame(wave(0));
-    const mat = meshOf(v).material as { opacity: number };
-    v.emphasize(['k']);
-    expect(mat.opacity).toBeLessThan(0.3);
-    v.updateFrame(wave(0.2));
-    expect((meshOf(v).material as { opacity: number }).opacity).toBeLessThan(0.3);
-    v.emphasize(null);
-    expect(mat.opacity).toBe(1);
-    expect(v.emphasized).toBeNull();
   });
 
   it('sameShape compares kinds, groups and label counts only', () => {

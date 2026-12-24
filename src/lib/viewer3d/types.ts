@@ -3,6 +3,7 @@
 // no-WebGL view are drawn from the same layers, and the live engine (Viewer3D) only turns them into GPU meshes.
 // Coordinates are physics coordinates (x, y, z) with z up, in whatever length unit the scene states (usually Angstrom).
 import type { Vec3 } from './math';
+import type { Colormap } from './palette3d';
 
 export type { Vec3 };
 
@@ -11,7 +12,8 @@ export type Badge = 'computed' | 'toy-model' | 'illustrative' | 'sample';
 
 /**
  * A colour: a theme tone that follows light and dark mode, or a literal `#rrggbb`. Tones: ink (text colour), muted (cell
- * edges, guides), accent, pos and neg (two signs: orange and blue, colour-blind safe, S-057), and c0 to c7 (the atom palette).
+ * edges, guides), accent, pos and neg (two signs: orange and blue, colour-blind safe, S-057), paper (the page behind the
+ * picture), the named figure tones rust to purple (M18, D-182: one tone per equation term), and c0 to c7 (the atom palette).
  */
 export type Color =
   | 'ink'
@@ -19,6 +21,15 @@ export type Color =
   | 'accent'
   | 'pos'
   | 'neg'
+  | 'paper'
+  | 'rust'
+  | 'orange'
+  | 'amber'
+  | 'green'
+  | 'blue'
+  | 'crimson'
+  | 'teal'
+  | 'purple'
   | 'c0'
   | 'c1'
   | 'c2'
@@ -58,6 +69,8 @@ export interface LinesLayer extends LayerBase {
   dashed?: boolean;
   /** Draw as tubes of this radius instead of hairlines (bonds). */
   tube?: number;
+  /** Drawn figures (M18): line width in pixels. */
+  px?: number;
 }
 
 /** A path through space: a k-path, a trajectory, a wave, a curve over a parameter. */
@@ -68,6 +81,8 @@ export interface CurveLayer extends LayerBase {
   closed?: boolean;
   /** Tube radius; hairline when absent. */
   tube?: number;
+  /** Drawn figures (M18): line width in pixels. */
+  px?: number;
 }
 
 /** Arrows: spins, forces, lattice vectors, fields. `head: 'open'` draws a wire cone (spin down), not colour alone. */
@@ -79,6 +94,8 @@ export interface ArrowsLayer extends LayerBase {
   head?: 'solid' | 'open' | ('solid' | 'open')[];
   /** Shaft radius as a fraction of the arrow length (default 0.04). */
   thickness?: number;
+  /** Drawn figures (M18): shaft width in pixels. */
+  px?: number;
 }
 
 /**
@@ -91,13 +108,20 @@ export interface MeshLayer extends LayerBase {
   indices?: number[];
   color: Color;
   values?: number[];
-  colormap?: 'diverging' | 'sequential';
+  colormap?: Colormap;
   /** Range of `values` mapped onto the colormap; defaults to the data range (symmetric about 0 for diverging). */
   range?: [number, number];
   opacity?: number;
   wireframe?: boolean;
   /** Also draw the triangle edges as lines (polyhedra, zone faces). */
   edges?: boolean;
+  /** Drawn figures (M18): `flat` keeps the pure colour (no light), so a face reads as its tone. */
+  flat?: boolean;
+  /** Drawn figures (M18): ink outline of the shape's creases and rim. Default: on, unless coloured by a map. */
+  outline?: boolean;
+  /** Drawn figures (M18): a closed solid whose triangles wind counter-clockwise seen from outside. Its far faces are left
+   *  out, so they can never show through the near ones. Ignored while the mesh is see-through. */
+  solid?: boolean;
 }
 
 /** Many small dots: an electron cloud, a k-mesh, sampled points. */
@@ -113,7 +137,19 @@ export interface PointsLayer extends LayerBase {
 /** Text placed in 3D (real HTML over the canvas, read by screen readers through the description). */
 export interface LabelsLayer extends LayerBase {
   kind: 'labels';
-  items: { text: string; at: Vec3 }[];
+  /** `color` and `size` (pixels) are read by drawn figures (M18); the WebGL overlay keeps its own style. */
+  /** Drawn figures (M18): numbers that belong to the scene, hidden by what is in front of them. */
+  inScene?: boolean;
+  items: {
+    text: string;
+    at: Vec3;
+    op?: number;
+    color?: Color;
+    size?: number;
+    anchor?: 'start' | 'middle' | 'end';
+    /** Stages (M18): keep it although a solid covers its place, because it names that very solid. */
+    front?: boolean;
+  }[];
 }
 
 export type Layer =
@@ -148,6 +184,8 @@ export interface SceneFrame {
   lattice?: [Vec3, Vec3, Vec3];
   /** Default camera for this frame (a state may override it). */
   camera?: CameraSpec;
+  /** What "iso" means here, when the usual three-quarter view hides the subject (a path in a valley behind its rim). */
+  iso?: Exclude<CameraSpec, string>;
   /** Orthographic projection by default (crystals, like VESTA). Perspective otherwise. */
   ortho?: boolean;
   /** Centre and radius to frame; computed from the layers when absent. */
@@ -212,6 +250,8 @@ export interface SceneDef {
   params: ParamDef[];
   /** Shown as a visible banner (sample or synthetic data, toy models). */
   banner?: string;
+  /** Groups that stay on in every state, beside the ones the state names: what gives the rest its meaning, such as axes and atoms. */
+  context?: readonly string[];
   build(p: Params): SceneFrame;
 }
 

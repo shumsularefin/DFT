@@ -75,17 +75,7 @@ export class IslandView {
    * picture, M16.5), a camera spec moves there without a tween.
    */
   show(frame: SceneFrame, camera: boolean | CameraSpec | 'refit' = true): void {
-    if (camera === 'refit') this.viewer.setFrame(frame, null, 'refit', true);
-    else if (camera === true) {
-      // a frame that names no projection is drawn in perspective, whatever the previous frame asked for
-      if (frame.ortho === undefined) this.viewer.setOrtho(false);
-      this.viewer.setFrame(frame, null, true);
-    } else if (camera === false) this.viewer.setFrame(frame, null, false);
-    else {
-      this.viewer.setFrame(frame, null, false);
-      this.viewer.setOrtho(frame.ortho ?? false);
-      this.viewer.goTo(camera, false);
-    }
+    this.viewer.setFrame(frame, null, camera, camera === 'refit');
     this.write();
     // the view becomes a focusable, labelled group only once it is live and has a camera to report
     if (!this.labelled) {

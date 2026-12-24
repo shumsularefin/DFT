@@ -329,7 +329,7 @@ const SIGMA = ['xx', 'yy', 'zz', 'yz', 'xz', 'xy'];
 const CUBE = 4; // edge of the drawn volume element, Angstrom
 const EXAGGERATE = 10; // strains are drawn ten times larger than they are
 const GPA_TO_MEV_A3 = 1000 / EV_PER_A3_IN_GPA;
-const ELASTIC_SURF: Vec3 = [10, 2, 0]; // center of the energy surface or the modulus surface
+const ELASTIC_SURF: Vec3 = [13, 2, 0]; // center of the energy surface or the modulus surface
 
 export function elasticState(tensor: string, strain: string, percent: number) {
   const { c } = ELASTIC_TENSORS[tensor] ?? ELASTIC_TENSORS.cubic!;
@@ -508,7 +508,7 @@ const elastic: SceneDef = {
         positions: raw.positions.map((x, i) => x * k + ELASTIC_SURF[i % 3]! + (i % 3 === 2 ? 2 : 0)),
         indices: raw.indices,
         values: raw.values,
-        colormap: raw.min < 0 ? 'diverging' : 'sequential',
+        colormap: raw.min < 0 ? 'diverging' : 'amount',
         color: 'accent',
         opacity: 0.85,
       };
@@ -657,7 +657,7 @@ const eos: SceneDef = {
         [yOf(pLo), yOf(pHi)],
         40,
         30,
-        { group: 'enthalpy', name: 'Enthalpy surface H(V, P)', colormap: 'sequential', opacity: 0.7 },
+        { group: 'enthalpy', name: 'Enthalpy surface H(V, P)', colormap: 'energy', opacity: 0.7 },
       );
       layers.push(surf);
     }
@@ -869,7 +869,7 @@ const dielectric: SceneDef = {
       color: 'accent',
       opacity: 0.45,
       ...(hi - lo > 1e-9
-        ? { values: vals, colormap: 'sequential' as const, range: [lo, hi] as [number, number] }
+        ? { values: vals, colormap: 'amount' as const, range: [lo, hi] as [number, number] }
         : {}),
     };
     const dTip = scale(dvec, EPS_SCALE);
@@ -1062,7 +1062,7 @@ const optics: SceneDef = {
       surfaceLayer(z, [E_MIN, E_MAX], [0, 8], 98, 24, {
         group: 'spectrum',
         name: `${qn.label} surface`,
-        colormap: 'sequential',
+        colormap: 'amount',
         opacity: 0.85,
       }),
       curve(
@@ -1696,7 +1696,7 @@ function effectiveMassFrame(t: number) {
     [-kmax * TB_K, kmax * TB_K],
     40,
     40,
-    { group: 'band', name: 'Band E(kx, ky)', colormap: 'sequential', opacity: 0.85 },
+    { group: 'band', name: 'Band E(kx, ky)', colormap: 'energy', opacity: 0.85 },
   );
   const mStar = effectiveMass(t);
   const kp = 0.55 * kmax;

@@ -61,6 +61,7 @@ import {
   sliceLayer,
 } from '../kit';
 import { elementTone } from './bondsTwoTone';
+import type { Colormap } from '../palette3d';
 import type { Color, Layer, MeshLayer, SceneDef, Vec3 } from '../types';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -110,7 +111,7 @@ function sheet(
   o: {
     group: string;
     name?: string;
-    colormap: 'diverging' | 'sequential';
+    colormap: Colormap;
     range?: [number, number];
     opacity?: number;
   },
@@ -349,6 +350,7 @@ const bands: SceneDef = {
       physics: true,
     },
   ],
+  context: ['zone', 'path', 'bands', 'ticks', 'labels', 'axes', 'outline', 'cut'],
   build(p) {
     const v = Number(p.mix);
     const d = bandData(String(p.model), v);
@@ -529,6 +531,8 @@ const bands: SceneDef = {
           opacity: 0.95,
         }),
       );
+      // seen from the front a ribbon is edge on: the line keeps the band and its tone in sight
+      layers.push(curve(centres, bandTone(m, b), 'bands', { tube: 0.02 * Rz }));
     }
     const all = ePlot.flat();
     const zlo = Math.min(...all) * E_PLOT - 0.2 * Rz;
@@ -567,7 +571,7 @@ const bands: SceneDef = {
             text: t.label === 'G' ? 'Γ' : t.label,
             at: [X(t.index), 0, zlo - 0.15 * Rz] as Vec3,
           })),
-          { text: twoBand ? 'E = 0 (VBM)' : 'E = 0 (EF)', at: [PLOT_X0 + PLOT_W + 0.6 * Rz, 0, 0] as Vec3 },
+          { text: twoBand ? 'E = 0 (VBM)' : 'E = 0 (E_F)', at: [PLOT_X0 + PLOT_W + 0.6 * Rz, 0, 0] as Vec3 },
         ],
         'labels',
       ),
@@ -624,7 +628,7 @@ const bands: SceneDef = {
       (twoBand
         ? `This model has ${gapText.startsWith('indirect') ? 'an' : 'a'} ${gapText}.`
         : `The band is half filled, so the Fermi level (E = 0) crosses it: a metal.`);
-    return { layers, describe, readouts, camera: 'iso', ortho: false };
+    return { layers, describe, readouts, camera: 'iso' };
   },
 };
 
@@ -709,6 +713,7 @@ const dos: SceneDef = {
       digits: 2,
     },
   ],
+  context: ['reference'],
   build(p) {
     const d = bandData(String(p.model), 0);
     const m = d.model;
@@ -753,7 +758,7 @@ const dos: SceneDef = {
         base,
         top,
         D.map((x) => Math.min(x, D_CLIP)),
-        { group: 'dos', name: 'DOS sheet', colormap: 'sequential', range: [0, D_CLIP], opacity: 0.9 },
+        { group: 'dos', name: 'DOS sheet', colormap: 'density', range: [0, D_CLIP], opacity: 0.9 },
       ),
     );
     layers.push(curve(top, 'ink', 'dos'));
@@ -804,14 +809,15 @@ const dos: SceneDef = {
     layers.push(
       labels(
         [
-          { text: nb === 1 ? 'EF' : 'VBM', at: [x0 + D_CLIP * D_SCALE + 0.3, y0, 0] },
           { text: 'D(E)', at: [x0 + D_CLIP * D_SCALE + 0.3, y0, emin * E_SURF] },
-          { text: `${fmt(Ecut, 2)} eV`, at: [x0 - 0.7, y0, zc] },
+          { text: 'E (eV)', at: [x0, y0, emax * E_SURF + 0.35] },
         ],
-        'labels',
+        'dos',
       ),
+      labels([{ text: nb === 1 ? 'E_F' : 'VBM', at: [x0 + D_CLIP * D_SCALE + 0.3, y0, 0] }], 'reference'),
+      labels([{ text: `${fmt(Ecut, 2)} eV`, at: [x0 - 0.7, y0, zc] }], 'cut'),
+      ...axesLayers([R * 0.8, R * 0.8, 1.2], ['kx (1/Å)', 'ky (1/Å)', 'E'], [-R, -R, zlo - 0.4], 'surface'),
     );
-    layers.push(...axesLayers([R * 0.8, R * 0.8, 1.2], ['kx (1/Å)', 'ky (1/Å)', 'E'], [-R, -R, zlo - 0.4]));
     // numbers
     const dE = (emax - emin) / (nedos - 1);
     const below = grid.map((E, i) => (E <= 0 ? D[i]! : 0));
@@ -974,6 +980,7 @@ const density: SceneDef = {
       digits: 1,
     },
   ],
+  context: ['atoms'],
   build(p) {
     const R = Number(p.bond);
     const g = densityGrids(R);
@@ -1042,7 +1049,7 @@ const density: SceneDef = {
     const f = show === 'total' ? ds.bond : show === 'atoms' ? ds.atoms : ds.diff;
     const off = Number(p.offset);
     const sliceRange: [number, number] = show === 'difference' ? [-vmax, vmax] : [0, vmax];
-    const cmap = show === 'difference' ? 'diverging' : 'sequential';
+    const cmap = show === 'difference' ? 'diverging' : 'density';
     let sliceText = '';
     if (p.slice === 'along') {
       const y = Math.max(g.lo[1], Math.min(g.hi[1], off));
@@ -1205,6 +1212,7 @@ const forces: SceneDef = {
       ],
     },
   ],
+  context: ['atoms', 'cell', 'labels'],
   build(p) {
     const ref = fccSupercell(A_LJ, 2);
     const centre = ref.positions.findIndex(
@@ -1291,7 +1299,8 @@ const forces: SceneDef = {
           thickness: 0.05,
         }),
       );
-    layers.push(labels([{ text: 'displaced atom', at: add3(pos[centre]!, [0, 0, 0.8]) }], 'labels'));
+    if (disp > 0)
+      layers.push(labels([{ text: 'displaced atom', at: add3(pos[centre]!, [0, 0, 0.8]) }], 'labels'));
     const dE = (r.energy - r0.energy) / pos.length;
     const sxx = r.stress.map((row) => row.map((x) => -x * toGPa * 10));
     const describe =
@@ -1417,6 +1426,7 @@ const relaxation: SceneDef = {
       digits: 3,
     },
   ],
+  context: ['atoms', 'cell', 'vacancy'],
   build(p) {
     const method = String(p.method) as Optimizer;
     const potim = Number(p.potim);
@@ -1485,17 +1495,19 @@ const relaxation: SceneDef = {
       ),
     );
     // the force trace beside the cell: step along x, log10 Fmax up, the EDIFFG line dashed
-    const gx0 = L + 2.5;
+    const gx0 = L + 2;
+    // behind the right-hand edge of the cell, so the panel stands clear of the atoms in the standard view
+    const gy = L;
     const gw = 6;
     const zOf = (f: number) => ((Math.log10(Math.max(f, 1e-4)) + 4) / 4.5) * L;
-    const trace = traj.map((t, i) => [gx0 + (gw * i) / RELAX_STEPS, 0, zOf(t.fmax)] as Vec3);
+    const trace = traj.map((t, i) => [gx0 + (gw * i) / RELAX_STEPS, gy, zOf(t.fmax)] as Vec3);
     layers.push(curve(trace, 'ink', 'trace', { name: 'Max force trace', tube: 0.03 }));
     layers.push(
       lines(
         [
           [
-            [gx0, 0, zOf(crit)],
-            [gx0 + gw, 0, zOf(crit)],
+            [gx0, gy, zOf(crit)],
+            [gx0 + gw, gy, zOf(crit)],
           ],
         ],
         'neg',
@@ -1507,12 +1519,12 @@ const relaxation: SceneDef = {
       lines(
         [
           [
-            [gx0, 0, 0],
-            [gx0, 0, L],
+            [gx0, gy, 0],
+            [gx0, gy, L],
           ],
           [
-            [gx0, 0, 0],
-            [gx0 + gw, 0, 0],
+            [gx0, gy, 0],
+            [gx0 + gw, gy, 0],
           ],
         ],
         'muted',
@@ -1525,13 +1537,13 @@ const relaxation: SceneDef = {
     layers.push(
       labels(
         [
-          { text: 'log10 Fmax', at: [gx0, 0, L + 0.4] },
-          { text: 'ionic step', at: [gx0 + gw, 0, -0.5] },
-          { text: `|EDIFFG| ${fmt(crit, 3)}`, at: [gx0 + gw + 0.8, 0, zOf(crit)] },
-          { text: 'vacancy', at: [vac[0], vac[1], vac[2] + 0.7] },
+          { text: 'log10 Fmax', at: [gx0, gy, L + 0.4] },
+          { text: 'ionic step', at: [gx0 + gw, gy, -0.5] },
+          { text: `|EDIFFG| ${fmt(crit, 3)}`, at: [gx0 + gw + 0.8, gy, zOf(crit)] },
         ],
-        'labels',
+        'trace',
       ),
+      labels([{ text: 'vacancy', at: [vac[0], vac[1], vac[2] + 0.7] }], 'vacancy'),
     );
     const status =
       stop < 0
@@ -1616,6 +1628,7 @@ const cohp: SceneDef = {
       physics: true,
     },
   ],
+  context: ['atoms', 'levels', 'electrons', 'cohp', 'fermi', 'labels'],
   build(p) {
     const ne = Number(p.electrons);
     const beta = -Number(p.hop);
@@ -1852,6 +1865,7 @@ const wannierScene: SceneDef = {
       physics: true,
     },
   ],
+  context: ['atoms', 'bonds', 'centre'],
   build(p) {
     const dm = Number(p.dimer);
     const c = { v: 1 + dm, w: 1 - dm, n: Math.round(Number(p.nk)) };
@@ -1947,13 +1961,11 @@ const wannierScene: SceneDef = {
         : 'on the bond across the cell boundary';
     layers.push(
       labels(
-        [
-          { text: 'Bloch states, k = 0 at the front', at: [xmax + 0.4, 1.2, 0.6] },
-          { text: 'Wannier function', at: [xmax + 0.4, 0, 0.6] },
-          { text: `centre ${fmt(wf.centre, 2)}`, at: [wf.centre, 0, -1.9] },
-        ],
-        'labels',
+        [{ text: 'Bloch states, k = 0 at the front', at: [xmin, 1.2 + 0.55 * (c.n - 1), 1.5] }],
+        'bloch',
       ),
+      labels([{ text: 'Wannier function', at: [xmin, 0, 0.7] }], 'wannier'),
+      labels([{ text: `centre ${fmt(wf.centre, 2)}`, at: [wf.centre, 0, -1.9] }], 'centre'),
     );
     const g = gap(c);
     const E0 = lowerBand(c, 0).E;

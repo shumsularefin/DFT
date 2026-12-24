@@ -1,4 +1,4 @@
-// D-126: text inside a card runs to the card's own margin, the right rail never draws one card over another, the
+// D-126: text inside a card runs to the card's own margin, the bars and rails never draw one over another, the
 // previous and next buttons stand out from the text, and a Workflow step has the handbook's stage beside its text.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -107,9 +107,11 @@ test.describe('text width and rails', () => {
     });
 
   for (const url of PAGES)
-    test(`${url}: rail cards and their entries do not overlap`, async ({ page }) => {
+    test(`${url}: the reading bar, the open list and the text do not overlap`, async ({ page }) => {
       await page.setViewportSize(WIDE);
       await page.goto(url);
+      await page.locator('[data-rail-toggle]').click();
+      await expect(page.locator('.hb-rail')).toBeVisible();
       const overlaps = await page.evaluate(() => {
         const hit = (a: DOMRect, b: DOMRect) =>
           a.left < b.right - 0.5 &&
@@ -117,27 +119,24 @@ test.describe('text width and rails', () => {
           a.top < b.bottom - 0.5 &&
           b.top < a.bottom - 0.5;
         const found: string[] = [];
-        const cards = [...document.querySelectorAll<HTMLElement>('.hb-rail .card')].filter(
-          (c) => c.offsetParent,
-        );
-        cards.forEach((a, i) =>
-          cards.slice(i + 1).forEach((b) => {
-            if (hit(a.getBoundingClientRect(), b.getBoundingClientRect()))
-              found.push(`${a.className} / ${b.className}`);
-          }),
-        );
-        const items = [...document.querySelectorAll<HTMLElement>('.hb-aside li')].filter(
-          (l) => l.offsetParent,
-        );
-        items.forEach((a, i) =>
-          items.slice(i + 1).forEach((b) => {
-            if (hit(a.getBoundingClientRect(), b.getBoundingClientRect()))
-              found.push(`${a.textContent?.trim()} / ${b.textContent?.trim()}`);
-          }),
-        );
+        const check = (els: HTMLElement[]) =>
+          els.forEach((a, i) =>
+            els.slice(i + 1).forEach((b) => {
+              if (hit(a.getBoundingClientRect(), b.getBoundingClientRect()))
+                found.push(
+                  `${a.className || a.textContent?.trim()} / ${b.className || b.textContent?.trim()}`,
+                );
+            }),
+          );
+        const all = (sel: string) =>
+          [...document.querySelectorAll<HTMLElement>(sel)].filter((e) => e.checkVisibility());
+        check(all('.hb-bar, .hb-rail, .topic-text, .stage-col'));
+        check(all('.hb-toggle, .hb-bar li'));
+        check(all('.hb-rail a, .hb-rail summary'));
         return found;
       });
       expect(overlaps).toEqual([]);
+      expect(await page.locator('.hb-bar li').count()).toBeGreaterThan(3);
     });
 
   test('previous and next are filled buttons: next in the accent colour, set off from the text', async ({
@@ -234,15 +233,128 @@ test.describe('main column text fills the row (D-181)', () => {
       '.track-station .xp',
     ]))
       expect(Math.abs(g.gap ?? Infinity), g.s).toBeLessThan(2);
+    // the linked panels sit beside the main one, and the figure plays in that very place
     const card = page.locator('[data-explainer="list-grid-cube"]');
-    const eq = await card.locator('[data-xp-eq]').boundingBox();
-    const poster = await card.locator('[data-xp-poster]').boundingBox();
-    expect(poster!.x).toBeGreaterThan(eq!.x + eq!.width);
-    expect(poster!.y).toBeLessThan(eq!.y + eq!.height);
-    // while it plays in its own view, the view takes the picture's place beside the equation
-    await card.locator('[data-xp-play]').click();
+    const main = (await card.locator('.xp-main').boundingBox())!;
+    const side = (await card.locator('.xp-sides').boundingBox())!;
+    expect(side.x).toBeGreaterThan(main.x + main.width);
+    expect(Math.abs(side.y - main.y)).toBeLessThan(2);
+    const view = card.locator('[data-xp-panel="main"]');
+    await view.scrollIntoViewIfNeeded();
     await expect(card).toHaveAttribute('data-xp-state', 'live', { timeout: 30_000 });
-    const view = await card.locator('.xp-own').boundingBox();
-    expect(view!.x).toBeGreaterThan(eq!.x + eq!.width);
+    const [box, canvas] = [(await view.boundingBox())!, (await view.locator('canvas').boundingBox())!];
+    expect(canvas).toEqual(box);
   });
+});
+
+// M18 (D-182): one reading column of a comfortable measure with its picture beside it. The list of topics stays shut
+// until it is asked for, on all but very wide windows, and the choice is remembered.
+test.describe('reading layout', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop only (D-105)');
+  const TOPIC = '/handbook/12-properties/elastic-constants/';
+
+  /** Characters of running text that fit on one line of the first section. */
+  const measure = (page: Page) =>
+    page.evaluate(() => {
+      const p = [...document.querySelectorAll<HTMLElement>('.topic-section > p')].find(
+        (e) => e.getBoundingClientRect().height > 60,
+      )!;
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.font = getComputedStyle(p).font;
+      const text = p.textContent!.trim();
+      return p.clientWidth / (ctx.measureText(text).width / text.length);
+    });
+
+  for (const [width, lo, hi] of [
+    [1440, 60, 85],
+    [1650, 60, 90],
+    [1920, 60, 90],
+    [2560, 60, 90],
+  ] as const)
+    test(`${width} px: a readable line, and a picture of at least 400 px beside it`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(TOPIC);
+      const n = await measure(page);
+      expect(n).toBeGreaterThan(lo);
+      expect(n).toBeLessThan(hi);
+      const text = (await page.locator('.topic-text').boundingBox())!;
+      const stage = (await page.locator('[data-stage]').boundingBox())!;
+      expect(stage.x).toBeGreaterThan(text.x + text.width - 1);
+      expect(stage.width).toBeGreaterThan(400);
+    });
+
+  test('the list of topics is shut below 1680 px, opens from the keyboard, and is remembered', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(TOPIC);
+    const rail = page.locator('.hb-rail');
+    const button = page.getByRole('button', { name: 'Modules', exact: true });
+    await expect(rail).toBeHidden();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(rail).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(rail.locator('[aria-current="page"]')).toBeInViewport();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.goto('/workflow/relaxation/');
+    await expect(rail).toBeVisible();
+    await page.getByRole('button', { name: 'All steps' }).click();
+    await expect(rail).toBeHidden();
+    await page.reload();
+    await expect(rail).toBeHidden();
+  });
+
+  test('a very wide window shows the list from the start', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(TOPIC);
+    await expect(page.locator('.hb-rail')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Modules', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  test('without JavaScript the list is simply there', async ({ browser }) => {
+    const ctx = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await ctx.newPage();
+    await page.goto(TOPIC);
+    await expect(page.locator('.hb-rail')).toBeVisible();
+    await expect(page.locator('.hb-toggle')).toBeHidden();
+    await ctx.close();
+  });
+
+  test('"On this page" stays in view, marks the section being read, and its links land below the bars', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(TOPIC);
+    const toc = page.getByRole('navigation', { name: 'On this page' });
+    await toc.getByRole('link', { name: 'Common mistakes' }).click();
+    await expect(toc.locator('[aria-current="location"]')).toHaveText('Common mistakes');
+    await expect(toc.locator('[aria-current="location"]')).toBeInViewport();
+    const bar = (await page.locator('.hb-bar').boundingBox())!;
+    const head = page.locator('#mistakes h2');
+    await expect.poll(async () => (await head.boundingBox())!.y).toBeLessThan(400);
+    expect((await head.boundingBox())!.y).toBeGreaterThan(bar.y + bar.height);
+  });
+
+  for (const url of [
+    '/learn/',
+    '/learn/shapes-of-the-math/',
+    '/handbook/',
+    TOPIC,
+    '/workflow/',
+    '/practice/',
+    '/progress/',
+  ])
+    test(`${url}: nothing runs out of the window at 1024 px`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto(url);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
 });

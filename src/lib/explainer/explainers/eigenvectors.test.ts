@@ -43,4 +43,14 @@ describe('eigenvectors numbers', () => {
         .replace(/, (?=[^,]*$)/, ' and ')} eV`,
     );
   });
+  it('counts the arrows it draws: the fan without the eigenvectors themselves', () => {
+    const f = explainer.views[0]!.build({
+      ...Object.fromEntries(explainer.params.map((q) => [q.id, q.value])),
+      t: 0,
+    });
+    const fan = f.layers.find((l) => l.kind === 'arrows' && l.group === 'fan');
+    const n = fan?.kind === 'arrows' ? fan.vectors.length : 0;
+    expect(explainer.beats[0]!.narration).toContain(`${n} arrows`);
+    expect(f.describe).toContain(`${n} arrows`);
+  });
 });

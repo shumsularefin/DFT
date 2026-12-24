@@ -379,9 +379,9 @@ const groundState: SceneDef = {
     );
     const lowest = ranking.rows[0]!;
     const gap = ranking.rows[1] ? (ranking.rows[1].perIon - lowest.perIon) * 1000 : 0;
-    const zPer = 0.12; // Angstrom of height per meV
+    const zPer = 0.6; // Angstrom of height per meV
     const side = 2 * A0;
-    const spacing = side + 5;
+    const spacing = side + 2.6;
     const layers: Layer[] = [];
     const items: { text: string; at: Vec3 }[] = [];
     const guides: [Vec3, Vec3][] = [];
@@ -403,9 +403,10 @@ const groundState: SceneDef = {
         [off[0] + side / 2, side / 2, z - 0.9],
       ]);
       items.push({
-        text: `${x.kind}: ${signWord(x.meV)}${fmt(x.meV, 1)} meV${isLow ? ' (lowest)' : ''}`,
-        at: [off[0] + side / 2, side / 2, z + side + 1.2],
+        text: `${x.kind}: ${signWord(x.meV)}${fmt(x.meV, 1)} meV`,
+        at: [off[0] + side / 2, side / 2, z + side + 1.4],
       });
+      if (isLow) items.push({ text: 'lowest', at: [off[0] + side / 2, side / 2, z - 2.3] });
     });
     const width = 3 * spacing + side;
     layers.push(
@@ -426,13 +427,13 @@ const groundState: SceneDef = {
         { dashed: true },
       ),
     );
-    items.push({ text: 'E0: uncorrelated spins', at: [width + 2, side / 2, -0.9] });
+    items.push({ text: 'E0', at: [width + 2.4, side / 2, -0.9] });
     layers.push(labels(items, 'labels'));
     const list = e.map((x) => `${x.kind} ${signWord(x.meV)}${fmt(x.meV, 1)}`).join(', ');
     const describe =
       `The four orderings FM, A, C and G drawn on one common 2 x 2 x 2 cell (8 Mn), each lifted by its Heisenberg ` +
       `energy per Mn for J1 = ${fmt(j1, 1)} meV and J2 = ${fmt(j2, 2)} meV (H = -sum J Si.Sj, unit spins, so J > 0 is ` +
-      `ferromagnetic): ${list} meV relative to uncorrelated spins. ` +
+      `ferromagnetic): ${list} meV relative to uncorrelated spins (the dashed level E0). ` +
       `${NAMED_LABEL[lowest.label as NamedKind]} is lowest` +
       (ranking.rows[1] ? `, ${fmt(gap, 1)} meV per Mn below ${ranking.rows[1].label}.` : '.') +
       (gap < 1 ? ' The two lowest are within 1 meV per Mn: settings this close can swap the order.' : '');
@@ -526,7 +527,7 @@ const stoner: SceneDef = {
         [0, I_MAX * SY],
         60,
         40,
-        { group: 'surface', name: 'Energy surface', zScale: SZ, opacity: 0.85 },
+        { group: 'surface', name: 'Energy surface', colormap: 'energy', zScale: SZ, opacity: 0.85 },
       ),
     ];
     // the valley: m* for every I (both signs), and m = 0 where it is the minimum
@@ -1085,7 +1086,7 @@ const noncollinear: SceneDef = {
     const j1 = kind === 'canted' ? -1 : 1;
     const j2 = Number(p.j2);
     const J = [j1, j2];
-    const len = 1.6;
+    const len = 4;
     const local = Array.from({ length: SITES }, (_, j) => textureSpin(tp, j));
     const cart = local.map((s) => saxisToCartesian(s, saxis));
     const sites: Vec3[] = cart.map((_, j) => [j * A_NC, 0, 0]);
@@ -1101,7 +1102,7 @@ const noncollinear: SceneDef = {
     ]) as Vec3[];
     const up = local.map((s) => s[2] >= 0);
     const layers: Layer[] = [
-      atoms(sites, 0.22, 'muted', 'atoms', { name: 'Sites', labels: sites.map((_, j) => `site ${j + 1}`) }),
+      atoms(sites, 0.4, 'muted', 'atoms', { name: 'Sites', labels: sites.map((_, j) => `site ${j + 1}`) }),
       arrows(
         from,
         cart.map((s) => [s[0] * len, s[1] * len, s[2] * len] as Vec3),
@@ -1161,6 +1162,8 @@ const noncollinear: SceneDef = {
       layers,
       describe,
       camera: 'iso',
+      // close to square on the chain, which would shrink to a thin slanted line in the usual view
+      iso: { eye: [0.45, -1.4, 0.6] },
       readouts: [
         { label: 'Net moment per site', value: fmt(netLen, 2) },
         { label: 'Energy per spin', value: `${fmt(e, 3)} |J1|` },

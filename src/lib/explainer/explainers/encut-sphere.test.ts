@@ -8,6 +8,15 @@ describe('ENCUT sphere numbers', () => {
     const e = energies(4);
     for (const c of [0, 10, 55, 100, 400]) expect(countAt(e, c)).toBe(gVectorsWithin(cubic(4), c).count);
   });
+  it('the counts and the sphere radius drawn are those of the library for other cells too', () => {
+    for (const a of [3.5, 4.37, 5, 5.5])
+      for (const encut of [10, 100, 233, 420]) {
+        const set = gVectorsWithin(cubic(a), encut);
+        const drawn = explainer.views[0]!.build({ a, encut }).readouts!.map((r) => r.value);
+        expect(drawn).toContain(String(set.count));
+        expect(drawn).toContain(`${set.gCut.toFixed(2)} 1/Å`);
+      }
+  });
   it('G = 0 and the six neighbours first', () => {
     expect(countAt(energies(4), 10)).toBe(7);
   });

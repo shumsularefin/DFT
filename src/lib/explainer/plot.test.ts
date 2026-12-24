@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { niceTicks, plotSvg, sampleFn, yRangeOf } from './plot';
+import { niceTicks, sampleFn, yRangeOf } from './plot';
 
 describe('plot helpers', () => {
   it('samples a function and drops poles', () => {
@@ -22,46 +22,5 @@ describe('plot helpers', () => {
     ]);
     expect(lo).toBe(0);
     expect(hi).toBeGreaterThan(3);
-  });
-  it('tags every item with its group and marks lit and dim items', () => {
-    const svg = plotSvg(
-      {
-        xLabel: 'r',
-        yLabel: 'R',
-        xRange: [0, 1],
-        yRange: [-1, 1],
-        series: [
-          {
-            id: 're',
-            label: 'Re',
-            points: [
-              [0, 0],
-              [1, 1],
-            ],
-            color: 'pos',
-          },
-        ],
-        markers: [{ id: 'm', x: 0.5, y: 0.5, color: 'neg', label: 'r' }],
-        describe: 'a test plot with one line',
-      },
-      { width: 200, height: 120 },
-      ['m'],
-    );
-    expect(svg).toContain('data-group="re"');
-    expect(svg).toMatch(/data-group="m" class="xp-item is-lit"/);
-    expect(svg).toMatch(/data-group="re" class="xp-item is-dim/);
-    expect(svg).toContain('aria-hidden="true"');
-    expect(svg).not.toMatch(/NaN|undefined/);
-  });
-  it('escapes labels', () => {
-    const svg = plotSvg({
-      xLabel: '<x>',
-      yLabel: 'y',
-      xRange: [0, 1],
-      yRange: [0, 1],
-      series: [],
-      describe: 'empty plot here',
-    });
-    expect(svg).toContain('&lt;x&gt;');
   });
 });

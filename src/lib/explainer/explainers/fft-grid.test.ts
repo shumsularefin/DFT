@@ -1,7 +1,7 @@
 // E28 numbers: the G = 0 coefficient is the average density (6 electrons in 16 square Angstrom), the transform keeps
 // everything (Parseval), the transform back on the grid returns the samples, and the narrated cutoff shares.
 import { describe, expect, it } from 'vitest';
-import { A, density, kept, keptShare, rebuilt, transform } from './fft-grid';
+import { A, density, kept, keptShare, rebuilt, rebuiltGrid, transform } from './fft-grid';
 
 describe('fft-grid numbers', () => {
   it('c(0) is the average density, 6 / 16 = 0.375 per square Angstrom', () => {
@@ -28,5 +28,15 @@ describe('fft-grid numbers', () => {
     expect(Math.round(1000 * keptShare(16, 2)) / 10).toBe(89.4);
     expect(kept(16, 5)).toHaveLength(81);
     expect(keptShare(16, 5)).toBeGreaterThan(0.9999);
+  });
+  it('the sheet drawn is the series through the kept coefficients', () => {
+    const cs = kept(16, 2);
+    const z = rebuiltGrid(16, cs, () => 1);
+    for (const [i, j] of [
+      [0, 0],
+      [3, 11],
+      [8, 8],
+    ])
+      expect(z[i! + 16 * j!]!).toBeCloseTo(rebuilt(cs, (A * i!) / 16, (A * j!) / 16), 10);
   });
 });

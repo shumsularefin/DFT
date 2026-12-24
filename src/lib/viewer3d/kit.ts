@@ -189,10 +189,85 @@ export function surfaceLayer(
   };
   if (o.colormap !== false) {
     layer.values = values;
-    layer.colormap = o.colormap ?? 'sequential';
+    layer.colormap = o.colormap ?? 'amount';
   }
   if (o.opacity !== undefined) layer.opacity = o.opacity;
   return layer;
+}
+
+/**
+ * An energy landscape z = f(x, y) cut off cleanly at the height `cap`, with its rim as a line. Where f is above the cap there
+ * is no surface at all, so no flat lid hides what lies in the valleys. `cap` is a value of f; `zScale` only scales the drawing.
+ */
+export function basinLayers(
+  f: (x: number, y: number) => number,
+  xr: [number, number],
+  yr: [number, number],
+  n: number,
+  cap: number,
+  o: Parameters<typeof surfaceLayer>[5] = {},
+): [MeshLayer, LinesLayer] {
+  const full = surfaceLayer(f, xr, yr, n, n, { ...o, colormap: o.colormap ?? 'energy' });
+  const P = full.positions;
+  const zs = o.zScale ?? 1;
+  const top = cap * zs;
+  const positions: number[] = [];
+  const kept = new Map<string, number>();
+  const at = (i: number): Vec3 => [P[3 * i]!, P[3 * i + 1]!, P[3 * i + 2]!];
+  // a corner of the surface (i = j), or the point of the edge i-j at the height of the cap
+  const vertex = (i: number, j: number): number => {
+    const [a, b] = i < j ? [i, j] : [j, i];
+    const key = `${a} ${b}`;
+    const known = kept.get(key);
+    if (known !== undefined) return known;
+    const p = at(a);
+    const q = at(b);
+    const t = a === b ? 0 : (top - p[2]) / (q[2] - p[2]);
+    const id = positions.length / 3;
+    positions.push(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]), a === b ? p[2] : top);
+    kept.set(key, id);
+    return id;
+  };
+  const indices: number[] = [];
+  const rim: [Vec3, Vec3][] = [];
+  const pos = (i: number): Vec3 => [positions[3 * i]!, positions[3 * i + 1]!, positions[3 * i + 2]!];
+  const tri = full.indices!;
+  for (let k = 0; k < tri.length; k += 3) {
+    const t = [tri[k]!, tri[k + 1]!, tri[k + 2]!];
+    const poly: number[] = [];
+    const cut: number[] = [];
+    for (let e = 0; e < 3; e++) {
+      const i = t[e]!;
+      const j = t[(e + 1) % 3]!;
+      const inside = P[3 * i + 2]! <= top;
+      if (inside) poly.push(vertex(i, i));
+      if (inside !== P[3 * j + 2]! <= top) {
+        const v = vertex(i, j);
+        poly.push(v);
+        cut.push(v);
+      }
+    }
+    for (let e = 1; e + 1 < poly.length; e++) indices.push(poly[0]!, poly[e]!, poly[e + 1]!);
+    if (cut.length === 2) rim.push([pos(cut[0]!), pos(cut[1]!)]);
+  }
+  const mesh: MeshLayer = { ...full, positions, indices };
+  if (full.values)
+    mesh.values = Array.from({ length: positions.length / 3 }, (_, i) => positions[3 * i + 2]! / zs);
+  return [mesh, { kind: 'lines', group: mesh.group, segments: rim, color: 'muted' }];
+}
+
+/** A path of straight moves in x and y, laid over the surface z(x, y): the moves stay straight seen from above. */
+export function drape(path: readonly Vec3[], z: (x: number, y: number) => number, pieces = 12): Vec3[] {
+  const out: Vec3[] = path.length ? [path[0]!] : [];
+  for (let k = 1; k < path.length; k++) {
+    const [a, b] = [path[k - 1]!, path[k]!];
+    for (let i = 1; i <= pieces; i++) {
+      const x = a[0] + ((b[0] - a[0]) * i) / pieces;
+      const y = a[1] + ((b[1] - a[1]) * i) / pieces;
+      out.push([x, y, z(x, y)]);
+    }
+  }
+  return out;
 }
 
 /**
@@ -389,7 +464,7 @@ export function sliceLayer(
     indices,
     color: 'accent',
     values,
-    colormap: o.colormap ?? 'sequential',
+    colormap: o.colormap ?? 'density',
   };
   if (o.range) layer.range = o.range;
   if (o.opacity !== undefined) layer.opacity = o.opacity;

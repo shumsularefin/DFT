@@ -107,7 +107,7 @@ const twoElectron: SceneDef = {
         {
           group: 'wavefunction',
           name: 'Wavefunction psi(x1, x2)',
-          colormap: 'sequential',
+          colormap: 'density',
           range: [0, maxAbs(s0.psi)],
         },
       ),
@@ -262,7 +262,7 @@ const wall: SceneDef = {
         positions,
         indices,
         values,
-        colormap: 'sequential',
+        colormap: 'amount',
         color: 'accent',
         opacity: 0.9,
       },
@@ -568,7 +568,7 @@ const projection: SceneDef = {
       gridSurface(idx, x, p2, (a, b, v) => [a * S, b * S, v * zs], {
         group: 'probability',
         name: 'Probability |psi(x1, x2)|^2',
-        colormap: 'sequential',
+        colormap: 'density',
         colorBy: (i, j) => (x[j]! <= cut + 1e-9 || sweep >= 1 ? p2(i, j) : 0),
         opacity: 0.9,
       }),

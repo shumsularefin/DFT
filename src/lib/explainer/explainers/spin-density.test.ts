@@ -1,6 +1,6 @@
 // E29 numbers: 16 electrons whatever the moment, m integrates to the total moment, and the narrated totals.
 import { describe, expect, it } from 'vitest';
-import { moment, SITES, spinDensities, totalMoment } from './spin-density';
+import { explainer, moment, SITES, spinDensities, totalMoment } from './spin-density';
 
 const integrate = (f: (x: number) => number) => {
   let s = 0;
@@ -28,5 +28,17 @@ describe('spin-density numbers', () => {
   });
   it('1 Bohr magneton: 1.5 electrons up and 0.5 down per atom', () => {
     expect(integrate((x) => spinDensities(1, 'fm', x).up) / SITES).toBeCloseTo(1.5, 6);
+  });
+  it('nothing in the plot is cut, up to the full moment of 2, where one spin peaks at 2 / (sqrt(2 pi) 0.35) = 2.28', () => {
+    expect(spinDensities(2, 'fm', -0.8).up).toBeCloseTo(2.28, 2);
+    for (const order of ['fm', 'afm', 'helix'])
+      for (const mu of [0, 1, 2]) {
+        const d = explainer.plots![0]!.build({ mu, order });
+        for (const s of d.series)
+          for (const [, y] of s.points) {
+            expect(y).toBeLessThan(d.yRange![1]);
+            expect(y).toBeGreaterThan(d.yRange![0]);
+          }
+      }
   });
 });

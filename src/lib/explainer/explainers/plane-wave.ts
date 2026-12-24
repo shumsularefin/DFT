@@ -1,15 +1,17 @@
-// E7: a plane wave and its wave vector (M17.4, D-177). The real part of psi = exp(i (k.r - omega t)) is drawn as a
-// corrugated sheet over a square of the plane; crest lines on the floor mark k.r - omega t = 2 pi n; the k arrow, the point r
-// and the wavelength bracket are the terms of the equation. A 1D cut along k shows Re psi and Im psi with the same point.
+// E7: a plane wave and its wave vector (M17.4, D-177). The real part of psi = exp(i (k.r - omega t)) is a corrugated
+// sheet over a square of the plane, with its crest lines (k.r - omega t = 2 pi n) drawn on the ridges. Above it run the
+// arrows of the equation: k across the crests, the point r, and the wavelength from crest to crest. A 1D cut along k
+// shows Re psi and Im psi with the same point.
 // @source S-047 (free particle, plane wave e^{ikx}, lambda = 2 pi / k), S-049 (plane waves e^{i k.r} in solids)
-import { arrows, atoms, fmt, labels, lines, surfaceLayer } from '../../viewer3d/kit';
-import type { Layer, Params, Vec3 } from '../../viewer3d/types';
+import { arrows, atoms, fmt, labels, lines } from '../../viewer3d/kit';
+import type { Layer, MeshLayer, Params, Vec3 } from '../../viewer3d/types';
 import { sampleFn } from '../plot';
 import type { ExplainerDef } from '../types';
 
 const H = 5; // half side of the square, Angstrom
 const FLOOR = -1.6; // height of the floor drawings
-const ARROW = 2; // drawn length of k per 1/Angstrom
+const ARROW = 2.4; // drawn length of k per 1/Angstrom
+const UP = 1.6; // height of the arrows, just above the crests
 
 export interface PlaneWaveState {
   k: Vec3;
@@ -68,56 +70,134 @@ export function clipToSquare(u: Vec3, s: number): [Vec3, Vec3] | null {
   ];
 }
 
+/**
+ * The sheet, cut into strips that run along the crests and travel with them: few shapes, sharp folds. The narrow strip
+ * on top of each ridge is the crest line.
+ */
+function sheet(s: PlaneWaveState, u: Vec3, shift: number): MeshLayer[] {
+  const reach = H * (Math.abs(u[0]) + Math.abs(u[1])) - 1e-6;
+  const line = 0.07; // half width of a crest line
+  const PER = 12; // strips per wavelength
+  const ACROSS = 8;
+  const cuts: { d: number; crest: boolean }[] = [];
+  const first = Math.floor((-reach * s.kmag - shift) / TAU);
+  for (let n = first; (n * TAU + shift) / s.kmag < reach + line; n++) {
+    const c = (n * TAU + shift) / s.kmag;
+    cuts.push({ d: c - line, crest: true });
+    for (let i = 0; i < PER; i++)
+      cuts.push({ d: c + line + ((s.lambda - 2 * line) * i) / PER, crest: false });
+  }
+  const make = (group: string, color: MeshLayer['color'], name: string) => ({
+    kind: 'mesh' as const,
+    positions: [] as number[],
+    indices: [] as number[],
+    color,
+    group,
+    name,
+    outline: false,
+  });
+  const wave = make('wave', 'orange', 'Re psi (sheet)');
+  const crests = make('crests', '#6b2a06', 'Crests (phase 2 pi n)');
+  const row = (d: number): Vec3[] => {
+    const [a, b] = clipToSquare(u, d)!;
+    const z = Math.cos(s.kmag * d - shift);
+    return Array.from({ length: ACROSS + 1 }, (_, j) => {
+      const t = j / ACROSS;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z];
+    });
+  };
+  cuts.forEach(({ d, crest }, i) => {
+    const lo = Math.max(-reach, d);
+    const hi = Math.min(reach, cuts[i + 1]?.d ?? reach);
+    if (hi - lo < 1e-6) return;
+    const m = crest ? crests : wave;
+    const at = m.positions.length / 3;
+    for (const q of [...row(lo), ...row(hi)]) m.positions.push(...q);
+    for (let j = 0; j < ACROSS; j++) {
+      const [a, b] = [at + j, at + j + ACROSS + 1];
+      m.indices.push(a, b, b + 1, a, b + 1, a + 1);
+    }
+  });
+  return [wave, crests];
+}
+
 function build(p: Params) {
   const s = planeWave(p);
   const u: Vec3 = [s.k[0] / s.kmag, s.k[1] / s.kmag, 0];
   const shift = TAU * Number(p.t);
-  const re = (x: number, y: number) => Math.cos(s.k[0] * x + s.k[1] * y - shift);
-  const crestSegs = s.crests.map((c) => clipToSquare(u, c)).filter((x): x is [Vec3, Vec3] => !!x);
+  const d = Number(p.d);
+  // a point a distance `along` k and `aside` of it
+  const at = (along: number, aside: number, z: number): Vec3 => [
+    along * u[0] - aside * u[1],
+    along * u[1] + aside * u[0],
+    z,
+  ];
   // the wavelength bracket: between the first two crests at or beyond the origin
   const c0 = s.crests.find((c) => c >= -1e-9) ?? s.crests[0]!;
-  const a: Vec3 = [c0 * u[0], c0 * u[1], FLOOR + 0.05];
-  const lam: Vec3 = [s.lambda * u[0], s.lambda * u[1], 0];
+  const [K, R, LAM] = [2.4, 0, -2.4]; // the three arrows run side by side along k
+  const mid = at(c0 + s.lambda / 2, LAM, UP);
+  const re = Math.cos(s.kmag * d - shift);
+  const tipK = at(s.kmag * ARROW, K, UP);
   const layers: Layer[] = [
-    surfaceLayer(re, [-H, H], [-H, H], 60, 60, {
-      group: 'wave',
-      name: 'Re psi (sheet)',
-      colormap: 'diverging',
+    ...sheet(s, u, shift),
+    arrows([at(0, K, UP)], [at(s.kmag * ARROW, 0, 0)], 'crimson', 'k', { name: 'Wave vector k', px: 7 }),
+    arrows([mid, mid], [at(s.lambda / 2, 0, 0), at(-s.lambda / 2, 0, 0)], 'green', 'lambda', {
+      name: 'Wavelength',
+      px: 3.4,
     }),
-    lines(crestSegs, 'pos', 'crests', { name: 'Crests (phase 2 pi n)' }),
-    arrows([[0, 0, FLOOR]], [[s.k[0] * ARROW, s.k[1] * ARROW, 0]], 'accent', 'k', {
-      name: 'Wave vector k',
-      thickness: 0.05,
-    }),
-    arrows([a], [lam], 'ink', 'lambda', { name: 'Wavelength', thickness: 0.03 }),
-    arrows([[0, 0, FLOOR]], [[s.r[0], s.r[1], 0]], 'neg', 'r', { name: 'Position r', thickness: 0.035 }),
-    atoms([[s.r[0], s.r[1], Math.cos(s.kmag * Number(p.d) - shift)]], 0.22, 'neg', 'probe', {
-      name: 'psi at r',
-    }),
+    lines(
+      [c0, c0 + s.lambda].map((c): [Vec3, Vec3] => [at(c, LAM, 1), at(c, LAM, UP + 0.35)]),
+      'green',
+      'lambda',
+      { px: 2 },
+    ),
+    atoms([at(d, R, re + 0.6)], 0.36, 'amber', 'probe', { name: 'psi at r' }),
     labels(
       [
-        { text: 'k', at: [s.k[0] * ARROW * 1.08, s.k[1] * ARROW * 1.08, FLOOR + 0.3] },
-        { text: `lambda = ${fmt(s.lambda)} A`, at: [a[0] + lam[0] / 2, a[1] + lam[1] / 2, FLOOR - 0.45] },
+        {
+          text: '$*k*$',
+          at: [tipK[0] + 0.55 * u[0], tipK[1] + 0.55 * u[1], UP + 0.25],
+          color: 'crimson',
+          size: 26,
+        },
       ],
-      'labels',
+      'k',
+    ),
+    labels(
+      [
+        {
+          text: `$lambda$ = ${fmt(s.lambda)} Å`,
+          at: at(c0 + s.lambda / 2, LAM - 1.2, UP),
+          color: 'green',
+          size: 17,
+        },
+      ],
+      'lambda',
     ),
   ];
+  if (d > 0.3)
+    layers.push(
+      atoms([at(0, R, UP)], 0.16, 'ink', 'r', { name: 'Origin' }),
+      arrows([at(0, R, UP)], [at(d, 0, 0)], 'amber', 'r', { name: 'Position r', px: 4.5 }),
+      lines([[at(d, R, UP), at(d, R, re)]], 'amber', 'r', { px: 1.6 }),
+    );
+  layers.push(labels([{ text: '$*r*$', at: at(d, R, UP + 1.05), color: 'amber', size: 21 }], 'r'));
   const deg = Number(p.angle);
   return {
     layers,
     describe:
-      `A plane wave over a 10 by 10 Angstrom square. The sheet's height is the real part of psi; orange crest lines on the ` +
-      `floor mark where it peaks. The wave vector k has length ${fmt(s.kmag)} per Angstrom and points ${fmt(deg, 0)} degrees ` +
+      `A plane wave over a 10 by 10 Angstrom square. The sheet's height is the real part of psi; dark lines mark its ` +
+      `crests. The wave vector k (thick arrow) has length ${fmt(s.kmag)} per Angstrom and points ${fmt(deg, 0)} degrees ` +
       `from x, so the crests stand at right angles to it, ${fmt(s.lambda)} Angstrom apart. The point r is ` +
-      `${fmt(Number(p.d))} Angstrom along k, where the phase k.r minus omega t is ${fmt(s.phase)} radians.`,
+      `${fmt(d)} Angstrom along k, where the phase k.r minus omega t is ${fmt(s.phase)} radians.`,
     readouts: [
-      { label: '|k|', value: `${fmt(s.kmag)} 1/A` },
-      { label: 'lambda = 2 pi / |k|', value: `${fmt(s.lambda)} A` },
-      { label: 'phase at r', value: `${fmt(s.phase)} rad` },
+      { label: '$|*k*|$', value: `${fmt(s.kmag)} per Å` },
+      { label: '$lambda = 2 pi / |*k*|$', value: `${fmt(s.lambda)} Å` },
+      { label: 'phase at $*r*$', value: `${fmt(s.phase)} rad` },
     ],
-    camera: { eye: [9, -13, 9] as Vec3, up: [0, 0, 1] as Vec3 },
+    camera: { eye: [9, -13, 13] as Vec3, up: [0, 0, 1] as Vec3 },
     bounds: { center: [0, 0, 0] as Vec3, radius: 7.6 },
-    axes: ['x (A)', 'y (A)', 'Re psi'] as [string, string, string],
+    axes: ['x (Å)', 'y (Å)', 'Re psi'] as [string, string, string],
   };
 }
 
@@ -137,7 +217,7 @@ export const explainer: ExplainerDef = {
       max: 3,
       step: 0.05,
       value: 1,
-      unit: '1/Angstrom',
+      unit: 'per Å',
       digits: 2,
       physics: true,
     },
@@ -161,7 +241,7 @@ export const explainer: ExplainerDef = {
       max: 6,
       step: 0.05,
       value: 0,
-      unit: 'Angstrom',
+      unit: 'Å',
       digits: 2,
       physics: true,
     },
@@ -171,25 +251,35 @@ export const explainer: ExplainerDef = {
   terms: [
     {
       id: 'psi',
+      color: 'orange',
       label: 'psi',
       meaning: 'The wavefunction. The sheet shows its real part; the plot also shows its imaginary part.',
       groups: ['wave', 're', 'im'],
     },
-    { id: 'k', label: 'k', meaning: 'The wave vector: it points across the crests.', groups: ['k'] },
+    {
+      id: 'k',
+      color: 'crimson',
+      label: '$*k*$',
+      meaning: 'The wave vector: it points across the crests.',
+      groups: ['k'],
+    },
     {
       id: 'r',
-      label: 'r',
-      meaning: 'A position in space, here the blue point.',
+      color: 'amber',
+      label: '$*r*$',
+      meaning: 'A position in space, here the yellow ball.',
       groups: ['r', 'probe', 'probe-cut'],
     },
     {
       id: 'omega',
+      color: 'rust',
       label: 'omega t',
       meaning: 'The phase that time adds: it moves the crests along k.',
       groups: ['crests'],
     },
     {
       id: 'lambda',
+      color: 'green',
       label: 'lambda',
       meaning: 'The wavelength: the distance between neighbouring crests.',
       groups: ['lambda', 'crests', 'lambda-cut'],
@@ -206,7 +296,7 @@ export const explainer: ExplainerDef = {
         const d = Number(p.d);
         const c0 = s.crests.find((c) => c >= -1e-9) ?? 0;
         return {
-          xLabel: 'distance along k (A)',
+          xLabel: 'distance along $*k*$ (Å)',
           yLabel: 'psi',
           xRange: [-1, 7],
           yRange: [-1.25, 1.25],
@@ -215,20 +305,20 @@ export const explainer: ExplainerDef = {
               id: 're',
               label: 'Re psi',
               points: sampleFn((x) => Math.cos(s.kmag * x - shift), -1, 7, 240),
-              color: 'pos',
+              color: 'orange',
             },
             {
               id: 'im',
               label: 'Im psi',
               points: sampleFn((x) => Math.sin(s.kmag * x - shift), -1, 7, 240),
-              color: 'neg',
+              color: 'blue',
               dashed: true,
             },
           ],
           markers: [
-            { id: 'probe-cut', x: d, y: Math.cos(s.kmag * d - shift), label: 'r', color: 'neg' },
+            { id: 'probe-cut', x: d, y: Math.cos(s.kmag * d - shift), label: '$*r*$', color: 'amber' },
             ...(c0 + s.lambda <= 7
-              ? [{ id: 'lambda-cut', x: c0 + s.lambda, label: 'next crest', color: 'muted' as const }]
+              ? [{ id: 'lambda-cut', x: c0 + s.lambda, label: '$lambda$', color: 'green' as const }]
               : []),
           ],
           describe:
@@ -243,26 +333,28 @@ export const explainer: ExplainerDef = {
     {
       id: 'sheet',
       narration:
-        'This sheet is a plane wave: its height is the real part of psi. The orange lines on the floor mark the crests, where the wave peaks.',
+        'This sheet is a plane wave: its height is the real part of psi. The dark lines are its crests. The red arrow is the wave vector k, which holds everything there is to know about the shape.',
       to: { kmag: 1, angle: 0, d: 0, t: 0 },
       ms: 0,
-      hold: 1800,
+      hold: 3800,
       terms: ['psi'],
     },
     {
       id: 'turn',
       narration:
-        'Turn the wave vector k and the whole pattern turns with it. The crests always stand at right angles to k: k says which way the wave runs.',
+        'Turn k and the whole pattern turns with it. The crests always stand at right angles to k: k says which way the wave runs.',
       to: { angle: 60 },
-      ms: 2200,
+      ms: 3200,
+      hold: 2400,
       terms: ['k'],
     },
     {
       id: 'shorten',
       narration:
-        'Make k twice as long and the crests come twice as close. The wavelength is 2 pi over the length of k: 6.28 Angstrom becomes 3.14 Angstrom.',
+        'Make k twice as long and the crests come twice as close. The wavelength is 2 pi over the length of k: 6.28 Å becomes 3.14 Å.',
       to: { kmag: 2 },
-      ms: 2400,
+      ms: 3000,
+      hold: 2600,
       terms: ['k', 'lambda'],
     },
     {
@@ -270,17 +362,19 @@ export const explainer: ExplainerDef = {
       narration:
         'Walk the point r along k. The phase k dot r grows steadily, and after one wavelength it has gained 2 pi, so psi is back where it started.',
       to: { d: 3.14 },
-      ms: 3000,
+      ms: 4200,
       ease: 'linear',
+      hold: 2200,
       terms: ['r'],
     },
     {
       id: 'travel',
       narration:
         'Let time run. The phase omega t slides every crest along k, yet the size of psi is 1 everywhere: a plane wave favours no place in space.',
-      to: { t: 1 },
-      ms: 3200,
+      to: { t: 3 },
+      ms: 9000,
       ease: 'linear',
+      hold: 600,
       terms: ['omega', 'psi'],
     },
   ],

@@ -233,7 +233,9 @@ test.describe('navigation', () => {
   test('topic page has sidebar, breadcrumbs and the module link', async ({ page }) => {
     await page.goto(TOPIC);
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Why DFT exists');
-    await expect(page.getByRole('navigation', { name: 'Handbook modules' })).toBeAttached();
+    // the module list waits behind its button below 1680 px (D-182), so the text and the picture have the room
+    await page.getByRole('button', { name: 'Modules', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Handbook modules' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'On this page' })).toBeVisible();
   });
 

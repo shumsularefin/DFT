@@ -248,11 +248,11 @@ const oszicar: SceneDef = {
         layers.push(
           curve(pts, 'accent', 'path', {
             name: i === 0 ? 'Electronic steps per ionic step' : undefined,
-            tube: 0.06,
+            tube: 0.1,
           }),
         );
       layers.push(
-        points(pts, 'accent', 0.16, 'steps', {
+        points(pts, 'accent', 0.24, 'steps', {
           name: 'Electronic steps',
           labels: l.dE.map((d, n) => `ionic ${i + 1}, step ${n + 1}: dE ${d.toExponential(2)} eV`),
         }),
@@ -268,7 +268,7 @@ const oszicar: SceneDef = {
       });
     });
     layers.push(
-      atoms(ends, 0.3, endTone, 'ends', {
+      atoms(ends, 0.38, endTone, 'ends', {
         name: 'Last step of each loop',
         highlight: verdicts.map((v, i) => (v === 'converged' ? -1 : i)).filter((i) => i >= 0),
       }),
@@ -283,6 +283,15 @@ const oszicar: SceneDef = {
         color: 'neg',
         opacity: 0.22,
       }),
+    );
+    layers.push(
+      quadLayer([0, -0.75, 0], [W, 0, 0], [0, D, 0], {
+        group: 'room',
+        name: 'Floor and wall',
+        color: 'muted',
+        opacity: 0.12,
+      }),
+      quadLayer([0, D - 0.75, 0], [W, 0, 0], [0, 0, 9.5], { group: 'room', color: 'muted', opacity: 0.08 }),
     );
     layers.push(...axesLayers([W, D, 10], ['electronic step', 'ionic step', 'log10 |dE|'], [0, -0.75, 0]));
     items.push({ text: `EDIFF = 1E${Number(p.ediff)}`, at: [W, D - 0.75, zE + 0.3] });

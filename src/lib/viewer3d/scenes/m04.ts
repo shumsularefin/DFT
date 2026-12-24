@@ -7,7 +7,7 @@ import { runScf, type ScfResult } from '../../physics/scf1d';
 import { HARTREE_TO_EV } from '../../physics/units';
 import { lowestState2d, potentialFromDensity2d, type Grid2D } from '../../physics/solver2d';
 import { nonInteractingDensity, xcHole } from '../../physics/twoelectron1d';
-import { atoms, axesLayers, curve, fmt, labels, lines, points } from '../kit';
+import { atoms, axesLayers, curve, fmt, labels, lines, points, quadLayer } from '../kit';
 import type { Layer, MeshLayer, Params, SceneDef, Vec3 } from '../types';
 import { dashedPolyline, gridSurface, kohnSham, model, windowIndices, windowOf } from './toy1d';
 
@@ -151,7 +151,7 @@ const hohenbergKohn: SceneDef = {
         {
           group: 'density',
           name: 'Density n(x, y)',
-          colormap: 'sequential',
+          colormap: 'density',
           range: [0, maxAbs(ref.n)],
         },
       ),
@@ -304,13 +304,13 @@ const kohnShamScene: SceneDef = {
         {
           group: 'interacting',
           name: 'Interacting electrons: exact psi(x1, x2)',
-          colormap: 'sequential',
+          colormap: 'density',
         },
       ),
       gridSurface(idx, x, helper, (a, b, v) => [R + a * S, b * S, v * zs], {
         group: 'helper',
         name: 'Helper electrons: phi(x1) phi(x2)',
-        colormap: 'sequential',
+        colormap: 'density',
       }),
       curve(
         idx.map((i) => [L + x[i]! * S, wallY, s.density[i]! * zn]),
@@ -716,11 +716,24 @@ const scfPath: SceneDef = {
     ];
     const path = Array.from({ length: k }, (_, m) => at(m));
     const now = path[k - 1]!;
-    const layers: Layer[] = [];
+    // the floor (residual 1e-13) and a back wall, so the height and the place of a step can be read
+    const layers: Layer[] = [
+      quadLayer([-5.5, -5.5, 0], [11, 0, 0], [0, 11, 0], {
+        group: 'room',
+        name: 'Floor and wall',
+        color: 'muted',
+        opacity: 0.12,
+      }),
+      quadLayer([-5.5, 5.5, 0], [11, 0, 0], [0, 0, zOfR(1)], {
+        group: 'room',
+        color: 'accent',
+        opacity: 0.08,
+      }),
+    ];
     if (path.length > 1) {
       layers.push(
-        curve(path, 'accent', 'path', { name: 'The iterations', tube: 0.04 }),
-        points(path, 'accent', 0.08, 'path'),
+        curve(path, 'accent', 'path', { name: 'The iterations', tube: 0.09 }),
+        points(path, 'accent', 0.16, 'path'),
         dashedPolyline(
           path.map((q) => [q[0], q[1], 0]),
           'muted',
@@ -730,7 +743,7 @@ const scfPath: SceneDef = {
       );
     }
     layers.push(
-      atoms([now], 0.24, 'pos', 'current', { name: 'This iteration', labels: [`step ${k}`], highlight: [0] }),
+      atoms([now], 0.34, 'pos', 'current', { name: 'This iteration', labels: [`step ${k}`], highlight: [0] }),
       lines(
         [
           [
@@ -738,7 +751,7 @@ const scfPath: SceneDef = {
             [0, 0, zOfR(1)],
           ],
         ],
-        'ink',
+        'muted',
         'target',
         { name: 'The self-consistent density', tube: 0.04 },
       ),

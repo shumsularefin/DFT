@@ -1,15 +1,16 @@
 ---
-// An animated explainer card (M17.3, D-177). Everything a reader needs without JavaScript is drawn here on the server:
-// the equation with its named terms, a still of the first beat (3D poster and every plot, built by the same pure
-// functions the player uses), the story as an ordered list, and the sources. Play loads the player, which borrows the
-// page's live stage (one canvas per page, D-058) or opens a view in the card.
+// An animated explainer (M17.3, redrawn in M18, D-182). The whole figure is drawn here on the server at time 0: every
+// panel as an SVG still, the equation with its terms in the tones of the shapes they name, the story and the sources. The
+// player paints the same shapes on a canvas in the same boxes, so nothing moves when it takes over; it starts by itself
+// when the figure scrolls into view and the Pause button, reduced motion and a hidden tab all stop it.
 import Badge from '../ui/Badge.astro';
+import { Board } from '../../lib/figure/board';
+import { mathHtml, mathPlain } from '../../lib/figure/mathtext';
+import { toSvg } from '../../lib/figure/prim';
 import { getExplainer } from '../../lib/explainer/eager';
 import { renderEquation } from '../../lib/explainer/equation';
-import { plotSvg } from '../../lib/explainer/plot';
-import { compile } from '../../lib/explainer/timeline';
-import { posterSVG } from '../../lib/viewer3d/poster';
 import sources from '../../data/sources.json';
+import '../figure/figure.css';
 import './explainer.css';
 
 interface Props {
@@ -17,31 +18,88 @@ interface Props {
 }
 const { id } = Astro.props;
 const def = getExplainer(id);
-const c = compile(def);
-const first = c.ends[0]!;
-const frame = def.views[0]!.build(first);
-const poster = posterSVG(frame, { groups: def.beats[0]!.groups ?? null, camera: def.beats[0]!.camera });
-const plots = (def.plots ?? []).map((p) => ({ p, d: p.build(first) }));
-const labels = Object.fromEntries(def.terms.map((t) => [t.id, `${t.label}: ${t.meaning}`]));
-const eq = renderEquation(def.equation, labels);
+const board = new Board(def);
+const still = board.render(0, undefined, { maxTriangles: 900 });
+const labels = Object.fromEntries(def.terms.map((t) => [t.id, mathPlain(t.meaning)]));
+const tones = Object.fromEntries(def.terms.map((t) => [t.id, t.color]));
+// one formula per part, so a line of several formulas wraps between them instead of running out of a narrow card
+const eq = splitEquation(def.equation)
+  .map((part) => renderEquation(part, labels, tones))
+  .join('');
+// Every readout keeps the room of its longest value over the whole story, so no line moves or wraps as numbers run.
+const slots: { label: string; value: string }[] = [];
+for (const [i, start] of board.c.starts.entries())
+  for (const k of [0.02, 0.35, 0.7, 1]) {
+    const t = start + k * board.c.spans[i]!.ms;
+    board.render(t, undefined, { maxTriangles: 60 }).readouts.forEach((x, j) => {
+      const slot = (slots[j] ??= { label: '', value: '' });
+      for (const key of ['label', 'value'] as const)
+        if (mathPlain(x[key]).length > mathPlain(slot[key]).length) slot[key] = x[key];
+    });
+  }
 const cited = def.sources
   .map((sid) => (sources as { id: string; citation: string }[]).find((s) => s.id === sid))
   .filter((s): s is { id: string; citation: string } => !!s);
 const uid = `xp-${def.id}`;
+const n = def.beats.length;
+
+/** Cut TeX at the \quad or \qquad that stand between formulas (never inside braces). */
+function splitEquation(tex: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (const m of tex.matchAll(/\\q?quad(?![a-z])|\\.|[{}]/g)) {
+    if (m[0] === '{') depth++;
+    else if (m[0] === '}') depth--;
+    else if (m[0].endsWith('quad') && depth === 0) {
+      parts.push(tex.slice(from, m.index));
+      from = m.index + m[0].length;
+    }
+  }
+  return [...parts, tex.slice(from)];
+}
+const total = Math.round(board.c.total);
 ---
 
-<section class="xp" id={uid} data-explainer={def.id} data-xp-state="idle" aria-labelledby={`${uid}-title`}>
-  <div class="xp-body">
-    <div class="xp-main">
-      <div class="xp-head">
-        <h3 class="xp-title" id={`${uid}-title`}>
-          <span class="xp-kicker">Animated explainer</span>
-          {def.title}
-        </h3>
-        <Badge variant={def.badge} />
+<section
+  class="xp"
+  id={uid}
+  data-explainer={def.id}
+  data-xp-state="idle"
+  data-xp-playing="false"
+  aria-label={`Animated figure: ${def.title}`}
+>
+  <header class="xp-head">
+    <h3 class="xp-title">{def.title}</h3>
+    <Badge variant={def.badge} />
+    <button
+      type="button"
+      class="xp-icon xp-full js-only"
+      data-xp-full
+      aria-label="Fill the screen"
+      data-tip="Fill the screen (F)"
+      disabled
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+      </svg>
+    </button>
+  </header>
+  <p class="xp-summary" set:html={mathHtml(def.summary)} />
+  {def.banner && <p class="xp-banner" set:html={mathHtml(def.banner)} />}
+  <div class="xp-board" data-xp-board>
+    <div class="xp-main fg-panel">
+      <div
+        class="fg-view fg-view-main"
+        data-xp-panel="main"
+        tabindex="0"
+        role="group"
+        aria-roledescription="figure"
+        aria-label={`${def.title}. Drag, or use the arrow keys, to turn it. Space plays or pauses, [ and ] step.`}
+        aria-describedby={`${uid}-describe`}
+      >
+        <Fragment set:html={toSvg(still.panels[0]!)} />
       </div>
-      <p class="xp-summary">{def.summary}</p>
-      {def.banner && <p class="xp-banner">{def.banner}</p>}
       <div
         class="xp-eq"
         data-xp-eq
@@ -50,84 +108,167 @@ const uid = `xp-${def.id}`;
         tabindex="0"
         set:html={eq}
       />
-      <ul class="xp-terms" aria-label="Terms of the equation">
-        {def.terms.map((t) => (
-          <li>
-            <button type="button" class="xp-term-btn" data-term={t.id} aria-pressed="false" disabled>
-              <strong>{t.label}</strong> <span>{t.meaning}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-    <div class="xp-side">
-      <figure class="xp-poster" data-xp-poster>
-        <div class="xp-poster-view" set:html={poster} />
-        {plots.length > 0 && (
-          <div class="xp-poster-plots">
-            {plots.map(({ p, d }) => (
-              <div class="xp-plotbox">
-                <p class="xp-plot-title">{p.title}</p>
-                <Fragment set:html={plotSvg(d, { width: 320, height: 190 })} />
-              </div>
-            ))}
+      <dl class="xp-readouts" data-xp-readouts>
+        {slots.map((slot, i) => (
+          <div class:list={[!still.readouts[i] && 'is-off']}>
+            <dt>
+              <span set:html={mathHtml(still.readouts[i]?.label ?? '')} />
+              <span class="xp-room" aria-hidden="true" set:html={mathHtml(slot.label)} />
+            </dt>
+            <dd>
+              <span set:html={mathHtml(still.readouts[i]?.value ?? '')} />
+              <span class="xp-room" aria-hidden="true" set:html={mathHtml(slot.value)} />
+            </dd>
           </div>
-        )}
-        <figcaption>
-          Still of the first step. {frame.describe}
-          {plots.map(({ d }) => ` ${d.describe}`)}
-        </figcaption>
-      </figure>
+        ))}
+      </dl>
     </div>
-    <div class="xp-rest">
-      <p class="xp-actions js-only">
-        <button type="button" class="btn btn-primary" data-xp-play>
-          Play the explainer
-        </button>
-        <span class="xp-status" data-xp-status aria-live="polite"></span>
-      </p>
+    <div class="xp-story">
       <ol class="xp-beats" data-xp-beats aria-label="The story, step by step">
         {def.beats.map((b, i) => (
-          <li data-beat={i}>
-            <span class="xp-beat-n">{i + 1}</span> {b.narration}
+          <li data-beat={i} class:list={[i === 0 && 'is-current']}>
+            <span class="xp-beat-n">{i + 1}</span>
+            <span set:html={mathHtml(b.narration)} />
           </li>
         ))}
       </ol>
-      {cited.length > 0 && (
-        <details class="xp-sources">
-          <summary>Sources</summary>
-          <ul>
-            {cited.map((s) => (
-              <li>
-                <span class="xp-sid">{s.id}</span> {s.citation}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <p class="sr-only" role="status" data-xp-status></p>
     </div>
+    {board.side.length > 0 && (
+      <div class="xp-sides">
+        {board.side.map((p, i) => (
+          <figure class:list={['fg-panel', p.wide && 'is-wide']}>
+            <figcaption class="fg-title" set:html={mathHtml(p.title)} />
+            <div class:list={['fg-view', p.wide ? 'fg-view-wide' : 'fg-view-half']} data-xp-panel={p.id}>
+              <Fragment set:html={toSvg(still.panels[i + 1]!)} />
+            </div>
+          </figure>
+        ))}
+      </div>
+    )}
+    <div class="xp-bar js-only" role="group" aria-label="Player">
+      <button
+        type="button"
+        class="xp-icon"
+        data-xp-prev
+        aria-label="Previous step"
+        data-tip="Previous step ([)"
+        disabled
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path class="solid" d="M12 3v10L5 8z" />
+          <path d="M4 3v10" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="xp-icon xp-play"
+        data-xp-toggle
+        aria-label="Play"
+        data-tip="Play (Space)"
+        disabled
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path class="solid xp-i-play" d="M4.5 2.5v11l9-5.5z" />
+          <path class="solid xp-i-pause" d="M4 3h3v10H4zM9 3h3v10H9z" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="xp-icon"
+        data-xp-next
+        aria-label="Next step"
+        data-tip="Next step (])"
+        disabled
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path class="solid" d="M4 3v10l7-5z" />
+          <path d="M12 3v10" />
+        </svg>
+      </button>
+      <div class="xp-track">
+        {def.beats.map((_, i) => (
+          <span
+            class="xp-seg"
+            data-xp-seg
+            style={`flex-grow:${Math.round(board.c.spans[i]!.ms + board.c.spans[i]!.hold)}`}
+          >
+            <span />
+          </span>
+        ))}
+        <input
+          type="range"
+          min="0"
+          max={total}
+          step="10"
+          value="0"
+          data-xp-scrub
+          aria-label="Position in the story"
+          aria-valuetext={`Step 1 of ${n}`}
+          disabled
+        />
+      </div>
+      <button type="button" class="xp-speed" data-xp-speed aria-label="1× speed" data-tip="Speed" disabled>
+        1×
+      </button>
+      <button
+        type="button"
+        class="xp-speed"
+        data-xp-all
+        aria-pressed="false"
+        data-tip="Read every step"
+        disabled
+      >
+        All steps
+      </button>
+    </div>
+  </div>
+  <ul class="xp-terms" aria-label="What each term means">
+    {def.terms.map((t) => (
+      <li>
+        <button type="button" class="xp-term-btn" data-term={t.id} aria-pressed="false" disabled>
+          <strong class:list={[t.color && `xc-${t.color}`]} set:html={mathHtml(t.label)} />
+          <span set:html={mathHtml(t.meaning)} />
+        </button>
+      </li>
+    ))}
+  </ul>
+  <div class="xp-foot">
+    <details>
+      <summary>Describe this picture</summary>
+      <p id={`${uid}-describe`} data-xp-describe>
+        {mathPlain(still.describe)}
+      </p>
+    </details>
+    {cited.length > 0 && (
+      <details>
+        <summary>Sources</summary>
+        <ul>
+          {cited.map((s) => (
+            <li>
+              <span class="xp-sid">{s.id}</span> {s.citation}
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
   </div>
 </section>
 
 <script>
-  for (const card of document.querySelectorAll<HTMLElement>('[data-explainer]')) {
-    const btn = card.querySelector<HTMLButtonElement>('[data-xp-play]');
-    const status = card.querySelector<HTMLElement>('[data-xp-status]');
-    btn?.addEventListener('click', () => {
-      if (card.dataset.xpState === 'loading') return;
-      card.dataset.xpState = 'loading';
-      if (status) status.textContent = 'Loading the explainer';
-      import('../../lib/explainer/mount')
-        .then((m) => m.mountExplainer(card))
-        .then(() => {
-          if (status) status.textContent = '';
-        })
-        .catch(() => {
-          card.dataset.xpState = 'failed';
-          if (status)
-            status.textContent =
-              'The explainer could not start. The still and the steps above tell the same story.';
-        });
-    });
-  }
+  // The player loads when a figure comes near the window, so a page costs nothing for figures nobody scrolls to.
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const card = e.target as HTMLElement;
+        near.unobserve(card);
+        import('../../lib/explainer/mount')
+          .then((m) => m.mountExplainer(card))
+          .catch(() => (card.dataset.xpState = 'failed'));
+      }
+    },
+    { rootMargin: '300px 0px' },
+  );
+  for (const card of document.querySelectorAll<HTMLElement>('[data-explainer]')) near.observe(card);
 </script>

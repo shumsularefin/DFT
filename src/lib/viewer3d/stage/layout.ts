@@ -44,8 +44,22 @@ export function initLayout(stage: HTMLElement, onMode?: (m: StageMode) => void):
   const saved = load(KEY_MODE);
   if (saved === 'text' || saved === 'focus') setMode(saved, false);
   else setMode('split', false);
+  // the menu closes on Escape (and gives the focus back), on a click elsewhere, and after a choice of layout
+  const menu = stage.querySelector<HTMLDetailsElement>('[data-stage-menu]');
+  const close = (refocus: boolean) => {
+    if (!menu?.open) return false;
+    menu.open = false;
+    if (refocus) menu.querySelector('summary')?.focus();
+    return true;
+  };
+  stage.ownerDocument.addEventListener('pointerdown', (e) => {
+    if (!menu?.contains(e.target as Node)) close(false);
+  });
+  for (const b of menu?.querySelectorAll('[data-mode]') ?? [])
+    b.addEventListener('click', () => close(false));
   stage.ownerDocument.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && row?.getAttribute('data-stage-mode') === 'focus') setMode('split');
+    if (e.key !== 'Escape' || close(true)) return;
+    if (row?.getAttribute('data-stage-mode') === 'focus') setMode('split');
   });
 
   const split = row?.querySelector<HTMLElement>('[data-stage-splitter]');
@@ -79,7 +93,7 @@ export function initLayout(stage: HTMLElement, onMode?: (m: StageMode) => void):
     split.addEventListener('pointerup', end);
     split.addEventListener('pointercancel', end);
     split.addEventListener('keydown', (e) => {
-      const now = Number(split.getAttribute('aria-valuenow') || 42) / 100;
+      const now = Number(split.getAttribute('aria-valuenow') || 45) / 100;
       const d = e.key === 'ArrowLeft' ? 0.02 : e.key === 'ArrowRight' ? -0.02 : 0;
       if (e.key === 'Home') apply(0.66, true);
       else if (e.key === 'End') apply(0.28, true);

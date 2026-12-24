@@ -22,6 +22,17 @@ describe('PlayerClock', () => {
     expect(k.t).toBe(3000);
     expect(k.playing).toBe(false);
   });
+  it('starts again at the end while looping, and counts the restarts', () => {
+    const k = new PlayerClock(c);
+    k.loop = true;
+    k.play(0);
+    for (let now = 0; now <= 3000; now += 100) k.tick(now);
+    expect(k.playing).toBe(true);
+    expect(k.wrapped).toBe(1);
+    expect(k.t).toBe(0);
+    k.tick(3100);
+    expect(k.t).toBe(100);
+  });
   it('treats a long gap as at most 250 ms', () => {
     const k = new PlayerClock(c);
     k.play(0);
